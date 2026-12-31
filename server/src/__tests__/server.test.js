@@ -1391,6 +1391,79 @@ async function runTests() {
       assert.strictEqual(uncertainResponse.statusCode, 503);
       assert.strictEqual(uncertainOutput.errorCode, 'OUTCOME_UNCERTAIN');
       assert.strictEqual(ambiguousPostCount, 1, 'Ambiguous outcome must never trigger another provider POST');
+
+      // Audio route parity: mock all provider calls. A 503 must not replay; the
+      // selected model is used first and a successful manual request can follow.
+      for (const target of ['render','vercel']) {
+        const audioPosts = [];
+        const audioGets = [];
+        const fixtureKey = ['AI','zaSyAudioFixture','NotAnActualKey123456789'].join('');
+        const audioPayload = {
+          audioDataUrl: 'data:audio/webm;codecs=opus;base64,' + Buffer.alloc(1024, 1).toString('base64'),
+          language:'auto',
+          credentials:[{key: fixtureKey, provider:'gemini',model:'gemini-3.5-flash-lite'},
+            {key:['gsk','fixture_audio_123456789'].join('_'),provider:'groq'}],
+        };
+        const invokeAudio = async () => {
+          const mock = makeMockVercelRes();
+          const req = { method:'POST',url:'/api/ai/transcribe-audio',query:{action:'transcribe-audio'},
+            headers:{origin:'https://buyo-studio.vercel.app','content-type':'application/json'},
+            socket:{remoteAddress:'127.0.0.9'},body:audioPayload };
+          if (target === 'render') await handleApiRequest(req,mock);
+          else await vercelAiHandler(req,mock);
+          return mock;
+        };
+        globalThis.fetch = async (url, init) => {
+          if (init?.method === 'POST') {
+            audioPosts.push(String(url));
+            return new Response(JSON.stringify({error:{message:'Overloaded'}}),{status:503});
+          }
+          audioGets.push(String(url));
+          throw new Error('No model discovery expected for selected model');
+        };
+        const unavailable = await invokeAudio();
+        assert.strictEqual(unavailable.statusCode,503,target + ': audio 503 status');
+        assert.strictEqual(unavailable.body.errorCode,'OUTCOME_UNCERTAIN');
+        assert.strictEqual(unavailable.body.errorCategory,'UPSTREAM_OVERLOAD');
+        assert.strictEqual(audioPosts.length,1,target + ': do not replay uncertain/billable audio');
+        assert.ok(audioPosts[0].includes('/gemini-3.5-flash-lite:generateContent'),target + ': configured model first');
+        assert.strictEqual(audioGets.length,0);
+        globalThis.fetch = async (_url, init) => {
+          audioPosts.push(String(_url));
+          assert.strictEqual(init.method,'POST');
+          return new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:'Giá 36.900 đ'}]}}]}),{status:200});
+        };
+        const explicit = await invokeAudio();
+        assert.strictEqual(explicit.statusCode,200,target + ': a fresh user-authorized audio request succeeds');
+        assert.strictEqual(explicit.body.text,'Giá 36.900 đ');
+        assert.strictEqual(audioPosts.length,2);
+        globalThis.fetch = async () => { throw new DOMException('fake timeout','TimeoutError'); };
+        const timeout = await invokeAudio();
+        assert.strictEqual(timeout.statusCode,503);
+        assert.strictEqual(timeout.body.errorCategory,'TIMEOUT');
+        // Explicit quota rejection permits a single safe fallback to an eligible
+        // different provider; a malformed success must never replay.
+        let quotaPosts = 0;
+        globalThis.fetch = async (url, init) => {
+          quotaPosts++;
+          if (String(url).includes('googleapis.com')) return new Response(JSON.stringify({error:{message:'Quota exceeded'}}),{status:429});
+          assert.ok(String(url).includes('api.groq.com'));
+          assert.strictEqual(init.body.get('model'),'whisper-large-v3-turbo');
+          assert.strictEqual(init.body.has('language'),false,'auto must not force Vietnamese');
+          return new Response(JSON.stringify({text:'Hello, xin chào'}),{status:200});
+        };
+        const safeFallback = await invokeAudio();
+        assert.strictEqual(safeFallback.statusCode,200);
+        assert.strictEqual(safeFallback.body.provider,'groq');
+        assert.strictEqual(quotaPosts,2);
+        let malformedPosts = 0;
+        globalThis.fetch = async () => { malformedPosts++; return new Response(JSON.stringify({broken:true}),{status:200}); };
+        const malformed = await invokeAudio();
+        assert.strictEqual(malformed.statusCode,503);
+        assert.strictEqual(malformed.body.errorCode,'OUTCOME_UNCERTAIN');
+        assert.strictEqual(malformedPosts,1);
+
+      }
     } finally {
       globalThis.fetch = origGlobalFetch;
     }

@@ -76,6 +76,7 @@ Buyo/
 ### Note multimedia regression gates
 - Exercise distinct image files, identical image uploads, broken/unsupported image inputs, per-occurrence edit/delete and reload; never replace a failed decode with another image.
 - Exercise each Office format routed by the shared validator, TSV, empty formula cache vs legitimate zero, identical filenames/sizes and equal prefix with different suffixes, and sheet switch isolation.
+- Verify the empty image text hint is not editable/exported, the frame and hint update during Vietnamese IME typing and clearing, and text remains WYSIWYG at multiple zoom levels.
 - Verify card removal affects only the selected card and does not erase shared content-addressed attachments. Never execute uploaded macros or active SVG for preview.
 
 **QA Google authorization key (AQ):** Kiểm thử Gemini Developer API trước, Vertex Express sau từ chối rõ ràng; khẳng định 429/503/timeout không phát sinh yêu cầu sang endpoint khác. Không dùng khóa thật trong mã, fixture hoặc log.
@@ -84,3 +85,9 @@ Buyo/
 - Kiểm tra OCR trên dữ liệu ảnh tổng hợp tiếng Việt nhiều cột và nền sáng/tối; kiểm tra mã/số, độ đầy đủ, tọa độ vùng chữ, thời gian nguội/ấm, cache theo nội dung và đảm bảo quét mặc định không gọi AI. Chỉ đưa model mới vào luồng ưu tiên khi kiểm tra kích thước, tính toàn vẹn và bảng ký tự đều PASS.
 - Kiểm thử Notes có nhiều task trong cửa sổ thường/thu gọn, kích thước thấp và bàn phím di động. Xác minh khả năng cuộn, bàn phím, focus và chỉ một điều khiển mở/đóng danh sách xuất hiện tại mỗi thời điểm.
 - So sánh OCR theo thời gian từ thao tác mở đến kết quả xem trước, thời gian toàn bộ lượt nhận dạng, mở lại từ cache và độ chính xác nhãn/ô trên cùng ảnh tổng hợp. Báo rõ model đã tải sẵn hay chưa; không suy luận tốc độ/độ chính xác dịch vụ khác từ một video thiếu khung nhận dạng.
+
+- Kiểm thử lỗi Voice AI 503/timeout trên cả Vercel và Render, chỉ gửi lại khi người dùng xác nhận; bản ghi tạm trong RAM được xóa khi hết hạn, bỏ hoặc đổi ghi chú.
+
+- Đo OCR trên bộ dữ liệu có vùng chữ gốc, ghi CER/WER, tỷ lệ vùng có văn bản, độ chính xác tọa độ và thời gian lượt đầu/cuối; kiểm thử chuỗi số giống điện thoại nhưng không có ngữ cảnh. Không cache kết quả quét bổ sung chưa hoàn tất như kết quả cuối.
+
+- Kiểm thử lưới Camera đúng vùng object-contain, torch/flash theo khả năng và trạng thái thực của thiết bị, đèn màn hình tùy chọn, thu hồi camera/đèn khi đóng, khung native/fallback đúng ghi chú, giải mã giới hạn và tăng nét không đổi kích thước hoặc tạo chi tiết giả.

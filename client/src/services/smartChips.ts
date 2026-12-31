@@ -63,7 +63,7 @@ function trimBalancedUrlEnd(raw: string): string {
  * Repairs common OCR glitches: fullwidth punctuation, wrapped multi-line URLs/emails,
  * spaces around @/dots/schemes, and O/0 or l/1 confusions after phone labels.
  */
-export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
+export function extractSmartChipsFromText(fullText: string, options?: { unverifiedOcr?: boolean }): SmartOcrChip[] {
   if (!fullText || !fullText.trim()) return [];
   const chips: SmartOcrChip[] = [];
   const seen = new Set<string>();
@@ -253,7 +253,7 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
   };
 
   // Mask URLs & emails before scanning for phones, and repair O/0 + l/1 right after explicit phone labels
-  const phoneSource = textWithoutEmailsAndUrls.replace(
+  const phoneSource = options?.unverifiedOcr ? textWithoutEmailsAndUrls : textWithoutEmailsAndUrls.replace(
     /((?:SĐT|SDT|ĐT|DT|Tel|Phone|Hotline|Zalo|Mobile|Fax|LH|Liên\s*hệ|Gọi)(?:[^\n:|]{0,20}?[:.]\s*|\s+))([+\d(OolI][\dOolI\s./()_-]{6,22})/gi,
     (full, prefix: string, num: string) => {
       const digitCount = (num.match(/\d/g) ?? []).length;
@@ -268,12 +268,27 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
     return NON_PHONE_PREFIX_RE.test(before);
   };
 
+  // OCR is an unverified reading of a screenshot, not user-authored text.
+  // A bare number may be an order, account, snapshot timestamp or table
+  // cell. Only make a telephone action when the visible same-line label
+  // identifies it as a telephone. Never repair O/l into digits in OCR mode,
+  // join numerals across lines or extract an ID substring.
+  const hasVerifiedOcrPhoneContext = (src: string, index: number, raw: string): boolean => {
+    if (!options?.unverifiedOcr) return true;
+    if (/[\r\n]/.test(raw)) return false;
+    const previous = src[index - 1] ?? '', following = src[index + raw.length] ?? '';
+    if (/[\p{L}\p{N}_]/u.test(previous) || /[\p{L}\p{N}_]/u.test(following)) return false;
+    const lineStart = src.lastIndexOf('\n', index - 1) + 1;
+    const prefix = src.slice(lineStart, index);
+    return /(?:^|[^\p{L}\p{N}])(?:SĐT|SDT|ĐT|DT|Số\s*điện\s*thoại|Điện\s*thoại|Tel(?:ephone)?|Phone|Hotline|Mobile|Di\s*động|Zalo|Fax|Liên\s*hệ|Gọi)[ \t]*[:：.]?[ \t]*$/iu.test(prefix);
+  };
+
   // 3a. Vietnamese mobile (03/05/07/08/09, +84, (+84), 84, 0084, (+84) 0...), landlines (024/028 & 02xx 4-digit), hotlines (1800/1900)
   const vnPhoneRegex =
     /(?<![\d.])(?:(?:\(?(?:\+84|0084|84)\)?[\s\u200B-\u200D\uFEFF./_-]*0?|\(?0)(?:3|5|7|8|9)\)?(?:[\s\u200B-\u200D\uFEFF./_-]?\d){8}|(?:\(?(?:\+84|0084|84)\)?[\s\u200B-\u200D\uFEFF./_-]*0?|\(?0)2\d{1,2}\)?(?:[\s\u200B-\u200D\uFEFF./_-]?\d){7,8}|(?:1800|1900)(?:[\s\u200B-\u200D\uFEFF./_-]?\d){4,6})(?!\d)/g;
   let vnMatch: RegExpExecArray | null;
   while ((vnMatch = vnPhoneRegex.exec(phoneSource)) !== null) {
-    if (isNonPhoneContext(phoneSource, vnMatch.index)) continue;
+    if (isNonPhoneContext(phoneSource, vnMatch.index) || !hasVerifiedOcrPhoneContext(phoneSource, vnMatch.index, vnMatch[0])) continue;
     const rawDigits = vnMatch[0].replace(/[\s\u200B-\u200D\uFEFF./()_-]/g, '');
     let normalizedLocal = rawDigits;
     if (normalizedLocal.startsWith('+840')) {
@@ -306,7 +321,7 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
   const intlPhoneRegex = /(?<![\d.])\+(?!84\b)(?:[1-9]\d{0,2})(?:[\s./_-]*\(?\d{1,4}\)?){2,5}(?!\d)/g;
   let intlMatch: RegExpExecArray | null;
   while ((intlMatch = intlPhoneRegex.exec(phoneSource)) !== null) {
-    if (isNonPhoneContext(phoneSource, intlMatch.index)) continue;
+    if (isNonPhoneContext(phoneSource, intlMatch.index) || !hasVerifiedOcrPhoneContext(phoneSource, intlMatch.index, intlMatch[0])) continue;
     const e164 = `+${intlMatch[0].replace(/[^\d]/g, '')}`;
     const digitCount = e164.length - 1;
     if (digitCount >= 9 && digitCount <= 15) {
@@ -360,4 +375,23 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
   }
 
   return chips;
+}
+
+
+/** A recognized phone must also have high-confidence measured digit tokens.
+ * User-authored/edited note text can still use the normal smart-chip parser. */
+export function extractOcrSmartChips(
+  fullText: string,
+  lines: readonly { text: string; confidence?: number; words: readonly {text: string; confidence?: number}[] }[],
+): SmartOcrChip[] {
+  const verified = new Set<string>();
+  for (const line of lines) {
+    const numbers = line.words.filter(word => /\d/u.test(word.text));
+    if ((line.confidence ?? 0) < 85 || !numbers.length || numbers.some(word => (word.confidence ?? 0) < 85)) continue;
+    for (const chip of extractSmartChipsFromText(line.text, { unverifiedOcr: true })) {
+      if (chip.type === 'phone') verified.add(chip.value);
+    }
+  }
+  return extractSmartChipsFromText(fullText, { unverifiedOcr: true })
+    .filter(chip => chip.type !== 'phone' || verified.has(chip.value));
 }

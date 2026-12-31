@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { SFArrowUpRight, SFDocumentOnDocument, SFSquareOnSquare } from '@/components/ui/AppleIcon';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { motionTokens } from '@/lib/motion';
-import { extractSmartChipsFromText, type SmartOcrChip } from '@/services/smartChips';
+import { extractSmartChipsFromText, extractOcrSmartChips, type SmartOcrChip } from '@/services/smartChips';
 import {
   extractTabularTextFromLines,
   getCachedLiveTextSync,
@@ -153,13 +153,14 @@ interface SelectionPillState {
 function statusFromLiveTextResult(res: LiveTextResult): LiveTextStatus {
   const hasText = res.lines.length > 0 || res.fullText.trim().length > 0;
   return {
-    state: hasText ? 'ready' : 'empty',
+    state: res.qualityIncomplete ? 'error' : hasText ? 'ready' : 'empty',
+    ...(res.qualityIncomplete ? { error: 'Chưa quét hết vùng chữ mờ; đang giữ văn bản đã nhận diện. Thử lại để đọc bổ sung.' } : {}),
     fullText: res.fullText,
     lineCount: res.lines.length,
     tabularText: hasText ? extractTabularTextFromLines(res.lines) || res.fullText : '',
     engine: res.engine,
     latencyMs: res.latencyMs,
-    smartChips: hasText ? extractSmartChipsFromText(res.fullText) : [],
+    smartChips: hasText ? extractOcrSmartChips(res.fullText, res.lines) : [],
   };
 }
 
@@ -881,7 +882,8 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
             : activePill.placement === 'above'
               ? 'apple-popover-bc'
               : 'apple-popover-tc';
-          const smartChip = extractSmartChipsFromText(activePill.text)[0] ?? null;
+          const smartChip = extractSmartChipsFromText(activePill.text, { unverifiedOcr: true }).find(chip =>
+            chip.type !== 'phone' || status.smartChips?.some(verified => verified.type === 'phone' && verified.value === chip.value)) ?? null;
           const poSkuMatch = !smartChip ? activePill.text.match(/\b(?:PO|SKU)[-_ ]?[A-Z0-9]{3,}\b/i) : null;
           const smartLabel =
             smartChip?.type === 'url'

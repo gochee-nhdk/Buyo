@@ -2433,9 +2433,33 @@
   backface-visibility: hidden;
 }
 
-/* Empty editor chrome is independent of the exported annotation typography. */
+/* Editing controls are always on a dark image stage, regardless of app theme.
+   Only the empty hint uses a translucent backing; typed glyphs remain WYSIWYG. */
+.apple-inline-text-actions {
+  background: rgba(28, 28, 30, 0.96);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 6px 18px rgba(0, 0, 0, 0.30);
+}
+.apple-inline-text-frame {
+  --inline-ui-scale-safe: var(--inline-ui-scale, 1);
+  border-radius: calc(10px * var(--inline-ui-scale-safe));
+  background: transparent;
+  box-shadow: 0 0 0 calc(1px * var(--inline-ui-scale-safe)) #0A84FF,
+              0 0 0 calc(2px * var(--inline-ui-scale-safe)) rgba(0, 0, 0, 0.24);
+  transition: background-color var(--motion-duration-hover) var(--motion-ease-fluid);
+}
+.apple-inline-text-frame[data-empty="true"] {
+  background: rgba(28, 28, 30, 0.92);
+  padding-inline: calc(10px * var(--inline-ui-scale-safe));
+  padding-block: calc(7px * var(--inline-ui-scale-safe));
+}
+.apple-inline-text-input:focus,
+.apple-inline-text-input:focus-visible {
+  outline: none !important; /* The enclosing frame is the single focus indicator. */
+  box-shadow: none !important;
+}
 .apple-inline-text-input[data-empty="true"] {
   min-height: var(--inline-placeholder-line, 20px) !important;
+  font: 500 var(--inline-placeholder-font, 14px)/var(--inline-placeholder-line, 20px) system-ui, sans-serif !important;
   filter: none !important;
   text-shadow: none !important;
   -webkit-text-stroke: 0 !important;
@@ -2443,21 +2467,29 @@
   text-transform: none !important;
   text-decoration: none !important;
 }
-
-.apple-inline-text-input[data-empty="true"]::before {
-  content: attr(data-placeholder);
+.apple-inline-text-placeholder {
+  display: none;
+  position: absolute;
+  inset-inline: calc(10px * var(--inline-ui-scale-safe));
+  inset-block-start: calc(7px * var(--inline-ui-scale-safe));
+  color: rgba(245, 245, 247, 0.78);
   font: 500 var(--inline-placeholder-font, 14px)/var(--inline-placeholder-line, 20px) system-ui, sans-serif;
-  color: #52657c;
-  background: rgba(255, 255, 255, 0.94);
-  padding-inline: 0.25em;
-  border-radius: 0.25em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  display: block;
-  max-width: 100%;
-  width: max-content;
   pointer-events: none;
+  user-select: none;
+}
+.apple-inline-text-input[data-empty="true"] + .apple-inline-text-placeholder {
+  display: block;
+}
+.apple-inline-text-handle {
+  background: #0A84FF;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85), 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+.apple-inline-text-corner {
+  background: #f5f5f7;
+  box-shadow: 0 0 0 1.5px #0A84FF, 0 1px 3px rgba(0, 0, 0, 0.28);
 }
 
 @keyframes appleInlineTextExit {

@@ -24,6 +24,9 @@ export interface QuickNoteVoiceBarProps {
   isStopping: boolean;
   isOpen: boolean;
   errorMessage: string | null;
+  hasRetryAudio: boolean;
+  onRetryAudio: () => void;
+  onDiscardRetryAudio: () => void;
   onStart: () => void;
   onCancel: () => void;
   isTranscribingAi: boolean;
@@ -46,6 +49,9 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
   isStopping,
   isOpen,
   errorMessage,
+  hasRetryAudio,
+  onRetryAudio,
+  onDiscardRetryAudio,
   onStart,
   onCancel,
   isTranscribingAi,
@@ -61,9 +67,10 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
 }) => {
   const isVisible = isOpen || isListening || isStarting || isStopping || isTranscribingAi;
   const busy = isStarting || isListening || isStopping || isTranscribingAi;
+  const settingsDisabled = busy || hasRetryAudio;
   const statusText = isStarting ? 'Đang mở micro…' : isStopping ? 'Đang hoàn tất…' :
     isTranscribingAi ? 'Đang chép bằng AI…' : isListening ?
-      (engine === 'ai' ? 'Đang ghi âm AI' : 'Đang nghe') : 'Nhập giọng nói';
+      (engine === 'ai' ? 'Đang ghi âm AI' : 'Đang nghe') : hasRetryAudio ? 'Bản ghi đang chờ thử lại' : 'Nhập giọng nói';
   const { shouldRender, isExiting } = useAnimatedPresence(isVisible, motionTokens.duration.exit);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const { shouldRender: shouldRenderLangMenu, isExiting: isLangMenuExiting } = useAnimatedPresence(
@@ -74,10 +81,10 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
   const langButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (langMenuOpen && !busy) {
+    if (langMenuOpen && !settingsDisabled) {
       langMenuRef.current?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.focus();
     }
-  }, [langMenuOpen, busy]);
+  }, [langMenuOpen, settingsDisabled]);
 
   useEffect(() => {
     if (!langMenuOpen) return;
@@ -102,10 +109,10 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
   }, [langMenuOpen]);
 
   useEffect(() => {
-    if ((!isVisible || busy) && langMenuOpen) {
+    if ((!isVisible || settingsDisabled) && langMenuOpen) {
       setLangMenuOpen(false);
     }
-  }, [isVisible, busy, langMenuOpen]);
+  }, [isVisible, settingsDisabled, langMenuOpen]);
 
   if (!shouldRender) return null;
 
@@ -172,12 +179,12 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
             <button
               type="button"
               ref={langButtonRef}
-              disabled={busy}
+              disabled={settingsDisabled}
               aria-label={`Ngôn ngữ: ${currentLangOption.label}`}
               aria-haspopup="listbox"
               aria-expanded={langMenuOpen}
               onClick={() => setLangMenuOpen((prev) => !prev)}
-              title={busy ? "Dừng trước khi đổi ngôn ngữ" : `Ngôn ngữ nhận diện: ${currentLangOption.label}`}
+              title={hasRetryAudio ? "Xử lý bản ghi cũ trước khi đổi ngôn ngữ" : busy ? "Dừng trước khi đổi ngôn ngữ" : `Ngôn ngữ nhận diện: ${currentLangOption.label}`}
               className="h-9 sm:h-8 px-2.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#eaeaee] dark:hover:bg-[#363639] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] inline-flex items-center gap-1 active:scale-95 transition-[background-color,transform] duration-micro ease-spring cursor-pointer disabled:opacity-50 touch-manipulation"
             >
               <span>{currentLangOption.shortLabel}</span>
@@ -242,7 +249,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
           {isSpeechApiSupported && (
             <button
               type="button"
-              disabled={busy}
+              disabled={settingsDisabled}
               aria-label={`Chế độ: ${engine === 'ai' ? 'AI Chuẩn' : 'Tức thì'}`}
               onClick={() => onChangeEngine(engine === 'live' ? 'ai' : 'live')}
               className={cn(
@@ -252,7 +259,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
                   : 'bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/[0.06] dark:border-white/[0.1] hover:bg-[#eaeaee] dark:hover:bg-[#363639]'
               )}
               aria-pressed={engine === 'ai'}
-              title={busy ? "Dừng trước khi đổi chế độ" : "Chuyển giữa Tức thì và AI Chuẩn (Groq / OpenAI / Gemini)"}
+              title={hasRetryAudio ? "Bỏ bản ghi cũ trước khi đổi chế độ" : busy ? "Dừng trước khi đổi chế độ" : "Chuyển giữa Tức thì và AI Chuẩn (Groq / OpenAI / Gemini)"}
             >
               <SFSparkles size={11} />
               <span>{engine === 'ai' ? 'AI Chuẩn' : 'Tức thì'}</span>
@@ -264,7 +271,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
               className="h-9 sm:h-8 px-3 rounded-full bg-[#ff3b30] hover:bg-[#e5352b] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-micro ease-spring">
               <SFStopFill size={9.5} /><span>Dừng</span>
             </button>
-          ) : !busy ? (
+          ) : !busy && !hasRetryAudio ? (
             <button type="button" onClick={onStart} aria-label="Bắt đầu nhập giọng nói"
               className="h-9 sm:h-8 px-3 rounded-full bg-[#0071e3] hover:bg-[#0065cc] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-micro ease-spring">
               <SFMicrophoneFill size={13} /><span>Bắt đầu</span>
@@ -278,6 +285,19 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
       </div>
 
       {errorMessage && !busy && <p role="alert" className="px-3.5 pb-2 text-[12px] text-rose-700 dark:text-rose-300 break-words">{errorMessage}</p>}
+      {hasRetryAudio && !busy && (
+        <div className="flex flex-wrap items-center gap-2 px-3.5 pb-2.5">
+          <button type="button" onClick={onRetryAudio}
+            className="h-8 px-3 rounded-full bg-[#0071e3] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-micro ease-spring">
+            <SFArrowClockwise size={12} /><span>Thử lại bản ghi</span>
+          </button>
+          <button type="button" onClick={onDiscardRetryAudio}
+            className="h-8 px-3 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#636366] dark:text-white text-[12px] font-semibold hover:bg-black/10">
+            Bỏ bản ghi
+          </button>
+          <span className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">Giữ tạm 5 phút; không tự gửi lại.</span>
+        </div>
+      )}
       {/* Hairline-Separated Live Interim Transcript Preview */}
       {interimText && (
         <div className="px-3.5 py-2 border-t border-black/[0.06] dark:border-white/[0.08]">

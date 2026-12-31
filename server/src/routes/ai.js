@@ -115,6 +115,9 @@ const MAX_MODEL_CACHE_SIZE = 100;
 const MODEL_CACHE_TTL_MS = 10 * 60 * 1000;
 const PER_ATTEMPT_TIMEOUT_MS = 12000;
 const OVERALL_TIME_BUDGET_MS = 20000;
+// Audio can contain several minutes of speech. Stay below Vercel's 30s function cap.
+const AUDIO_TOTAL_BUDGET_MS = 25000;
+const AUDIO_ATTEMPT_TIMEOUT_MS = 22000;
 const MAX_AI_ATTEMPTS = 3;
 const SAFE_MODEL_NAME_RE = /^[a-zA-Z0-9._-]{1,120}$/;
 
@@ -327,6 +330,14 @@ function sendUncertainAiFailure(res) {
   return sendAiFailure(res, 'OUTCOME_UNCERTAIN', 'Chưa thể xác nhận kết quả AI. Nhà cung cấp có thể đã xử lý và tính hạn mức; không tự động gửi lại.');
 }
 
+function sendAudioUncertainFailure(res, upstreamStatus, err) {
+  const timeout = upstreamStatus === 504 || err?.name === 'TimeoutError' || err?.name === 'AbortError';
+  const errorCategory = timeout ? 'TIMEOUT' : [502, 503].includes(upstreamStatus) ? 'UPSTREAM_OVERLOAD' : 'UPSTREAM_ERROR';
+  const reason = timeout ? 'Nhà cung cấp giọng nói phản hồi quá lâu.' :
+    errorCategory === 'UPSTREAM_OVERLOAD' ? 'Nhà cung cấp giọng nói đang quá tải.' : 'Chưa xác nhận được phản hồi chuyển giọng nói.';
+  return sendAiFailure(res, 'OUTCOME_UNCERTAIN', reason + ' Yêu cầu có thể đã được tính hạn mức; Buyo không tự động gửi lại.', { errorCategory });
+}
+
 function classifyAiError(status, message, err) {
   const msg = String(message || err?.message || '');
   if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || status === 504 || /timeout|timed out|aborted/i.test(msg)) {
@@ -384,7 +395,7 @@ function sendAiFailure(res, errorCode, message, extra = {}) {
   });
 }
 
-async function discoverBestGeminiModels(apiKey) {
+async function discoverBestGeminiModels(apiKey, timeoutMs = 6000) {
   if (!apiKey || apiKey.includes('••••')) {
     return [...FALLBACK_STABLE_FLASH_MODELS];
   }
@@ -412,7 +423,7 @@ async function discoverBestGeminiModels(apiKey) {
         'Content-Type': 'application/json',
         'x-goog-api-key': cleanKey,
       },
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(Math.max(1, Math.min(6000, timeoutMs))),
     });
     if (res.ok) {
       const data = await res.json();
@@ -550,10 +561,13 @@ async function transcribeWithAudioProvider({
       ? String(language).split('-')[0].toLowerCase()
       : null;
 
+  const deadline = Date.now() + timeoutMs;
   let lastStatus = 500;
   let lastError = 'Không thể chuyển đổi giọng nói';
 
   for (const audioModel of candidateModels) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 500) return { ok: false, status: lastStatus, error: lastError };
     const blob = new Blob([buffer], { type: mimeType });
     const formData = new FormData();
     formData.append('file', blob, `audio.${ext}`);
@@ -572,12 +586,12 @@ async function transcribeWithAudioProvider({
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}` },
         body: formData,
-        signal: AbortSignal.timeout(Math.max(1000, timeoutMs)),
+        signal: AbortSignal.timeout(remaining),
       });
       if (fetchRes.ok) {
         const data = await fetchRes.json().catch(() => ({}));
-        const text = String(data?.text || '').trim();
-        return { ok: true, text, model: audioModel, provider };
+        if (typeof data?.text !== 'string') return { ok: false, status: 0, error: 'Phản hồi chuyển giọng nói không hợp lệ' };
+        return { ok: true, text: data.text.trim(), model: audioModel, provider };
       }
       const errJson = await fetchRes.json().catch(() => ({}));
       const errMsg = errJson?.error?.message || errJson?.message || `HTTP ${fetchRes.status}`;
@@ -1320,10 +1334,11 @@ async function handleAiRoute(req, res, pathname) {
 
     const instruction = buildAudioTranscriptionInstruction(language);
 
-    const deadline = Date.now() + OVERALL_TIME_BUDGET_MS;
+    const deadline = Date.now() + AUDIO_TOTAL_BUDGET_MS;
     let attempts = 0;
     let lastErr = null;
     let lastErrorCode = 'UPSTREAM_ERROR';
+    let lastConfirmedRejection = false;
 
     credentialLoop: for (let kIdx = 0; kIdx < audioCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
       const cred = audioCreds[kIdx];
@@ -1342,7 +1357,7 @@ async function handleAiRoute(req, res, pathname) {
           mimeType: parsedAudio.mimeType,
           base64Data: parsedAudio.base64Data,
           language,
-          timeoutMs: Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining),
+          timeoutMs: Math.min(AUDIO_ATTEMPT_TIMEOUT_MS, remaining),
         });
         if (result.ok) {
           return res.status(200).json({
@@ -1356,15 +1371,28 @@ async function handleAiRoute(req, res, pathname) {
         }
         lastErr = result.error || 'Không nhận được nội dung văn bản từ âm thanh';
         lastErrorCode = classifyAiError(result.status, result.error, result.err);
-        if (!isConfirmedAiRejection(result.status)) return sendUncertainAiFailure(res);
+        if (!isConfirmedAiRejection(result.status)) return sendAudioUncertainFailure(res, result.status, result.err);
+        lastConfirmedRejection = true;
         continue;
       }
-      const gModels = await discoverBestGeminiModels(k);
+      const remainingDiscovery = deadline - Date.now();
+      if (remainingDiscovery <= 500) {
+        lastErrorCode = 'TIMEOUT';
+        break;
+      }
+      const requestedModel = String(cred.model || '').replace(/^models\//, '');
+      const preferredModel = SAFE_MODEL_NAME_RE.test(requestedModel) && isStableFlashGeminiModel(requestedModel) ? requestedModel : null;
+      // Use the verified/selected model first instead of an unrelated speculative
+      // newest model. Avoid a model-list network call for an already configured key.
+      const discovered = preferredModel ? FALLBACK_STABLE_FLASH_MODELS : await discoverBestGeminiModels(k, remainingDiscovery);
+      const gModels = [...new Set([...(preferredModel ? [preferredModel] : []), ...discovered])];
       const endpointsToTry = getGeminiGenerateContentEndpoints(k);
-      for (const buildUrl of endpointsToTry) {
+      const blockedEndpoints = new Set();
+      for (const gm of gModels) {
         if (attempts >= MAX_AI_ATTEMPTS || Date.now() >= deadline) break;
-        for (const gm of gModels) {
+        for (const buildUrl of endpointsToTry) {
           if (attempts >= MAX_AI_ATTEMPTS) break;
+          if (blockedEndpoints.has(buildUrl)) continue;
           const remaining = deadline - Date.now();
           if (remaining <= 500) {
             lastErrorCode = 'TIMEOUT';
@@ -1397,15 +1425,20 @@ async function handleAiRoute(req, res, pathname) {
                   ...buildGeminiGenerationConfig(gm, {
                     temperature: 0,
                     thinkingLevel: 'minimal',
-                    maxOutputTokens: 2048,
+                    maxOutputTokens: 4096,
                   }),
                   temperature: 0,
                 },
               }),
-              signal: AbortSignal.timeout(Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining)),
+              signal: AbortSignal.timeout(Math.min(AUDIO_ATTEMPT_TIMEOUT_MS, remaining)),
             });
             if (gRes.ok) {
               const data = await gRes.json();
+              const parts = data?.candidates?.[0]?.content?.parts;
+              if (!Array.isArray(parts)) return sendAudioUncertainFailure(res, 0);
+              if (data.candidates[0].finishReason === 'MAX_TOKENS') {
+                return sendAiFailure(res, 'OUTCOME_UNCERTAIN', 'Bản chép AI bị giới hạn độ dài; chưa chèn nội dung thiếu vào ghi chú.', { errorCategory: 'OUTPUT_TRUNCATED' });
+              }
               const text = extractGeminiText(data);
               setCachedWorkingModel(k, gm);
               return res.status(200).json({
@@ -1421,21 +1454,26 @@ async function handleAiRoute(req, res, pathname) {
               const msg = errJson.error?.message || `HTTP ${gRes.status}`;
               lastErr = msg;
               lastErrorCode = classifyAiError(gRes.status, msg);
-              if (!isConfirmedAiRejection(gRes.status)) return sendUncertainAiFailure(res);
+              if (!isConfirmedAiRejection(gRes.status)) return sendAudioUncertainFailure(res, gRes.status);
+              lastConfirmedRejection = true;
               if ([402, 429].includes(gRes.status)) continue credentialLoop;
-              if ([401, 403].includes(gRes.status)) break;
-              if (lastErrorCode === 'INVALID_KEY') break;
+              if ([401, 403].includes(gRes.status) || lastErrorCode === 'INVALID_KEY') {
+                blockedEndpoints.add(buildUrl);
+                continue;
+              }
             }
           } catch (err) {
             lastErr = err.message;
-            return sendUncertainAiFailure(res);
+            return sendAudioUncertainFailure(res, 0, err);
           }
         }
       }
       if (Date.now() >= deadline) break;
     }
 
-    return sendAiFailure(res, lastErrorCode, redactSecrets(lastErr || 'Không thể chuyển giọng nói thành văn bản'));
+    return sendAiFailure(res, lastErrorCode, redactSecrets(lastErr || 'Không thể chuyển giọng nói thành văn bản'), {
+      ...(lastErrorCode === 'UPSTREAM_ERROR' && lastConfirmedRejection ? { errorCategory: 'CONFIRMED_REJECTION' } : {}),
+    });
   }
 
   // POST /ai/chat

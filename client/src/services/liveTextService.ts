@@ -18,7 +18,7 @@ import {
   shouldPolishOcrLine,
 } from './neuralOcrPostprocess';
 import { logRecoveredError } from '@/lib/logger';
-import { detectDarkUiRegions, selectWeakDarkUiRegions, buildDarkUiCrop, mapDarkUiCropBlocks, mergeRecoveredDarkUiRegion, type TesseractBlockLike, type TesseractWordLike } from './localOcrEnhancement';
+import { detectDarkUiRegions, selectWeakDarkUiRegions, buildDarkUiCrop, mapDarkUiCropBlocks, mergeRecoveredDarkUiRegion, selectFaintUiTiles, buildFaintUiTilePixels, mapFaintTileBlocks, mergeFaintUiLines, type TesseractBlockLike, type TesseractWordLike } from './localOcrEnhancement';
 
 export interface LiveTextBBox {
   x0: number; // normalized [0..1]
@@ -57,6 +57,8 @@ export interface LiveTextResult {
   engine?: LiveTextEngine;
   /** End-to-end scan latency in milliseconds for micro status indicator. */
   latencyMs?: number;
+  /** Optional quality sweep timed out; retained text is useful but not cache-final. */
+  qualityIncomplete?: boolean;
 }
 
 export interface RecognizeLiveTextOptions {
@@ -73,7 +75,7 @@ const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
 const MEMORY_LRU_LIMIT = 40;
-const CACHE_KEY_VERSION = 'v20';
+const CACHE_KEY_VERSION = 'v21';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
 const MIN_UPSCALE_TRIGGER_EDGE = 1200;
@@ -665,8 +667,9 @@ function analyzeBackgroundPolarity(img: HTMLImageElement): { isDarkBg: boolean; 
 
 async function preprocessImageToCanvas(
   imageUrl: string,
-  signal?: AbortSignal
-): Promise<{ canvas: HTMLCanvasElement; invertedCanvas: HTMLCanvasElement | null; width: number; height: number; pad: number }> {
+  signal?: AbortSignal,
+  retainQualitySource = false
+): Promise<{ canvas: HTMLCanvasElement; invertedCanvas: HTMLCanvasElement | null; qualitySource: HTMLCanvasElement | null; width: number; height: number; pad: number }> {
   let img: HTMLImageElement;
   let tempObjectUrl: string | null = null;
 
@@ -737,7 +740,22 @@ async function preprocessImageToCanvas(
     // Mixed light+dark screenshots (e.g. light app + dark browser bar/blue buttons) also prepare an inverted pass
     const invertedCanvas = isMixedPolarity ? renderFilteredCanvas(true) : null;
 
-    return { canvas, invertedCanvas, width, height, pad };
+    // Keep a bounded original-pixel source for faint UI zones. No filter
+    // here: grayscale contrast from the fast pass can wash out weak glyphs.
+    let qualitySource: HTMLCanvasElement | null = null;
+    if (retainQualitySource && longestEdge >= 1400 && !isDarkBg && !isLowPowerModeEnabled()) {
+      const q = document.createElement('canvas');
+      const sourceScale = Math.min(1, 2800 / longestEdge);
+      q.width = Math.max(1, Math.round(naturalWidth * sourceScale));
+      q.height = Math.max(1, Math.round(naturalHeight * sourceScale));
+      const context = q.getContext('2d', { willReadFrequently: true });
+      if (context) {
+        context.fillStyle = '#fff'; context.fillRect(0, 0, q.width, q.height);
+        context.drawImage(img, 0, 0, q.width, q.height);
+        qualitySource = q;
+      } else { q.width = 0; q.height = 0; }
+    }
+    return { canvas, invertedCanvas, qualitySource, width, height, pad };
   } finally {
     if (tempObjectUrl) {
       URL.revokeObjectURL(tempObjectUrl);
@@ -2130,7 +2148,7 @@ async function executeOcrPipeline(
   // Start initialization before image decode; both operations are independent.
   warmupLiveTextWorker();
   // Native detection races local recognition instead of blocking it for up to 4s.
-  const { canvas, invertedCanvas, width, height, pad } = await preprocessImageToCanvas(imageUrl, signal);
+  const { canvas, invertedCanvas, qualitySource, width, height, pad } = await preprocessImageToCanvas(imageUrl, signal, true);
   try {
     if (signal?.aborted) throw createAbortError();
 
@@ -2190,7 +2208,7 @@ async function executeOcrPipeline(
         primaryShown = lines.length > 0;
 
         // Emit primary Tesseract pass immediately so user can select text without waiting for inverted pass
-        if ((invertedCanvas || !nativeState.settled) && lines.length > 0 && !signal?.aborted && options?.onProgressResult) {
+        if ((invertedCanvas || qualitySource || !nativeState.settled) && lines.length > 0 && !signal?.aborted && options?.onProgressResult) {
           const primaryLines = [...lines];
           sortLinesReadingOrder(primaryLines);
           options.onProgressResult({
@@ -2275,6 +2293,61 @@ async function executeOcrPipeline(
           }
         }
 
+        // Recover sparse, faint UI text at native resolution rather than
+        // asking the user to zoom before scanning. Rank tiles from missing
+        // light-ink pixels, so ordinary large documents remain one-pass.
+        let qualityIncomplete = false;
+        if (qualitySource && !signal?.aborted) {
+          let modeChanged = false;
+          const qualityDeadline = Date.now() + 15_000;
+          try {
+            const sourceW = qualitySource.width, sourceH = qualitySource.height;
+            const rgba = qualitySource.getContext('2d')?.getImageData(0, 0, sourceW, sourceH).data;
+            const tiles = rgba ? selectFaintUiTiles(rgba, sourceW, sourceH, lines) : [];
+            if (rgba && tiles.length) {
+              await worker.setParameters({ tessedit_pageseg_mode: '11' as TesseractPSM });
+              modeChanged = true;
+              for (const tile of tiles) {
+                if (signal?.aborted || Date.now() >= qualityDeadline) { qualityIncomplete = true; break; }
+                const raw = document.createElement('canvas'), scaled = document.createElement('canvas');
+                raw.width = tile.x1 - tile.x0; raw.height = tile.y1 - tile.y0;
+                const scale = Math.min(2, Math.sqrt(3_200_000 / (raw.width * raw.height)));
+                const scaledWidth = Math.round(raw.width * scale), scaledHeight = Math.round(raw.height * scale);
+                const tilePad = 16;
+                scaled.width = scaledWidth + tilePad * 2; scaled.height = scaledHeight + tilePad * 2;
+                try {
+                  const ctx = raw.getContext('2d'), dest = scaled.getContext('2d');
+                  if (!ctx || !dest) { qualityIncomplete = true; continue; }
+                  const pixels = ctx.createImageData(raw.width, raw.height);
+                  pixels.data.set(buildFaintUiTilePixels(rgba, sourceW, tile));
+                  ctx.putImageData(pixels, 0, 0);
+                  dest.fillStyle = '#fff'; dest.fillRect(0, 0, scaled.width, scaled.height);
+                  dest.imageSmoothingEnabled = true; dest.imageSmoothingQuality = 'high';
+                  dest.drawImage(raw, tilePad, tilePad, scaledWidth, scaledHeight);
+                  const { data: recovered } = await withTimeout(
+                    worker.recognize(await canvasToFastBlob(scaled), {}, { text: true, blocks: true }),
+                    Math.max(1, Math.min(5000, qualityDeadline - Date.now())),
+                    'Nhận diện chữ mờ quá thời gian.', signal);
+                  const mapped = mapFaintTileBlocks(recovered.blocks ?? [], {
+                    tile, sourceWidth: sourceW, sourceHeight: sourceH, scaledWidth, scaledHeight, pad: tilePad,
+                  }, normWidth, normHeight, pad);
+                  const merged = mergeFaintUiLines(lines, extractTesseractLines(mapped, normWidth, normHeight, pad));
+                  lines.splice(0, lines.length, ...merged);
+                } finally {
+                  raw.width = raw.height = scaled.width = scaled.height = 0;
+                }
+              }
+            }
+          } catch {
+            qualityIncomplete = true;
+            // A timed-out/aborted WASM recognize may still be running. Reset
+            // the singleton before releasing its serialized queue; otherwise
+            // the next viewer could wait for an abandoned quality scan.
+            if (modeChanged) { modeChanged = false; await terminateLiveTextWorker(); }
+          } finally {
+            if (modeChanged) await worker.setParameters({ tessedit_pageseg_mode: '3' as TesseractPSM }).catch(() => undefined);
+          }
+        }
         sortLinesReadingOrder(lines);
 
         const fullText = lines.map((l) => l.text).join('\n');
@@ -2286,6 +2359,7 @@ async function executeOcrPipeline(
           engine: 'tesseract',
           latencyMs: Math.max(1, Date.now() - pipelineStartedAt),
           updatedAt: Date.now(),
+          qualityIncomplete,
         };
       }, signal);
     } catch (err) {
@@ -2345,7 +2419,7 @@ async function executeOcrPipeline(
       tesseractResult = { ...tesseractResult, lines, fullText: lines.map(line => line.text).join('\n') };
     }
     // Persist non-empty Tesseract result so reopening is instant.
-    await writeCache(cacheKey, tesseractResult);
+    if (!tesseractResult.qualityIncomplete) await writeCache(cacheKey, tesseractResult);
     return tesseractResult;
   } finally {
     // Immediately release detached canvas GPU/RAM backing stores (prevents ~40MB/scan retention on mobile Safari/legacy devices)
@@ -2355,6 +2429,7 @@ async function executeOcrPipeline(
       invertedCanvas.width = 0;
       invertedCanvas.height = 0;
     }
+    if (qualitySource) qualitySource.width = qualitySource.height = 0;
   }
 }
 

@@ -26,7 +26,7 @@ import { downloadImage, copyImageToClipboard } from '@/services/noteImageService
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleSlider } from '@/components/ui/AppleSlider';
 import { motionTokens, useAppleTabSpring, useReducedMotion } from '@/lib/motion';
-import { animateInlineTextExit, getInlineTextFrameGeometry, getInlineTextToolbarGeometry } from './image-editor/inlineTextPresentation';
+import { animateInlineTextExit, getInlineTextFrameGeometry, getInlineTextToolbarGeometry, updateInlineTextEmptyChrome } from './image-editor/inlineTextPresentation';
 import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
@@ -762,10 +762,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       const val = overrideText ?? getLiveInlineText();
 
       const viewport = inlineViewportRef.current;
-      const empty = val.length === 0;
-      if (inlineTextareaRef.current) {
-        inlineTextareaRef.current.dataset.empty = String(empty);
-      }
+      const empty = updateInlineTextEmptyChrome(inlineFrameRef.current, inlineTextareaRef.current, val);
       if (inlineFrameRef.current && canvasRef.current) {
         const { w: logicalW, h: logicalH } = getCanvasLogicalSize(canvasRef.current);
         const scale = displayScaleRef.current;
@@ -2902,7 +2899,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                 role="group"
                 aria-label="Thao tác hộp văn bản"
                 style={{ left: toolbarGeometry.left, top: toolbarGeometry.top, scale: String(toolbarGeometry.scale), transformOrigin: 'top left' }}
-                className={cn("absolute z-30 flex items-center justify-between gap-1 h-9 w-[126px] px-1 rounded-full bg-[#1c1c1e] shadow-[0_8px_24px_rgba(0,0,0,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] text-white antialiased", !reduceInlineMotion && "apple-inline-text-enter")}
+                className={cn("apple-inline-text-actions absolute z-30 flex items-center justify-between gap-1 h-9 w-[126px] px-1 rounded-full text-white antialiased", !reduceInlineMotion && "apple-inline-text-enter")}
               >
                 <div
                   onPointerDown={(e) => startInlineDrag(e, 'move')}
@@ -2959,7 +2956,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   aria-label="Hoàn tất (Enter)"
                   title="Hoàn tất (Enter)"
                   className={cn(
-                    'w-8 h-8 rounded-full flex items-center justify-center bg-[#0A84FF] hover:bg-[#0071E3] text-white shadow-[0_2px_8px_rgba(10,132,255,0.45),inset_0_1px_0.5px_rgba(255,255,255,0.35)]',
+                    'w-8 h-8 rounded-full flex items-center justify-center bg-[#0A84FF] hover:bg-[#0071E3] text-white shadow-[0_2px_6px_rgba(10,132,255,0.24)]',
                     SPRING_ICON_BTN
                   )}
                 >
@@ -2985,11 +2982,12 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               >
                 {toolbarEl}
 
-                {/* 100% Pure Transparent Interior + Crisp Apple Freeform Blue Frame */}
+                {/* Empty editing chrome is distinct from transparent image annotation content. */}
                 <div
                   ref={inlineFrameRef}
                   style={{ width: frame.width }}
-                  className={cn("relative z-10 rounded-[10px] bg-transparent px-2.5 py-1.5 shadow-[0_0_0_1px_rgba(10,132,255,0.95),0_0_0_2px_rgba(255,255,255,0.72),0_4px_16px_rgba(10,132,255,0.18)]", !reduceInlineMotion && 'apple-inline-text-enter')}
+                  data-empty={isEmptyHint}
+                  className={cn("apple-inline-text-frame relative z-10 px-2.5 py-1.5", !reduceInlineMotion && 'apple-inline-text-enter')}
                 >
                   {/* Generous Invisible Perimeter Edge Drag Strips - grab ANY border edge to move smoothly */}
                   <div
@@ -3017,7 +3015,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     role="textbox"
                     aria-multiline="true"
                     aria-label="Nhập văn bản trên ảnh"
-                    data-placeholder="Nhập văn bản…"
+                    aria-placeholder="Nhập văn bản…"
                     data-empty={isEmptyHint}
                     spellCheck={false}
                     onCompositionStart={() => {
@@ -3036,7 +3034,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     }}
                     onInput={() => {
                       const el = inlineTextareaRef.current;
-                      // Clean lone trailing <br> left when user deletes all characters so CSS :empty placeholder appears cleanly
+                      // Clean a lone trailing <br> on clear; the separate hint never belongs to editable content.
                       if (el && (el.innerHTML === '<br>' || el.innerHTML === '<div><br></div>')) {
                         el.innerHTML = '';
                       }
@@ -3056,7 +3054,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     style={{
                       color: selectedColor,
                       caretColor: '#007AFF',
-                      colorScheme: 'light',
+                      colorScheme: 'dark',
                       fontSize: `${computedFontSizePx}px`,
                       fontFamily: selectedFontFamily,
                       textAlign: selectedTextAlign,
@@ -3141,6 +3139,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       }
                     }}
                   />
+                  <span aria-hidden="true" className="apple-inline-text-placeholder">
+                    Nhập văn bản…
+                  </span>
 
                   {/* Right-Edge Width Resize Pill Handle (generous 18×28px hit zone; double-click resets to auto-fit) */}
                   <div
@@ -3156,7 +3157,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     style={{ scale: 'var(--inline-ui-scale)' }}
                     className="group absolute -right-[9px] top-1/2 -translate-y-1/2 w-[18px] h-[28px] flex items-center justify-center cursor-ew-resize z-20 touch-none"
                   >
-                    <span className="w-[4.5px] h-[15px] rounded-full !bg-white shadow-[0_1px_4px_rgba(0,0,0,0.26)] transition-transform duration-hover ease-spring group-hover:scale-y-115 group-hover:scale-x-110 group-active:scale-95" />
+                    <span className="apple-inline-text-handle w-[4px] h-[13px] rounded-full transition-transform duration-hover ease-spring group-hover:scale-y-115 group-hover:scale-x-110 group-active:scale-95" />
                   </div>
 
                   {/* Bottom-Right Corner Scale Handle (generous 22×22px hit zone wrapping crisp 11px Apple white knob) */}
@@ -3166,7 +3167,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     style={{ scale: 'var(--inline-ui-scale)' }}
                     className="group absolute -right-[11px] -bottom-[11px] w-[22px] h-[22px] flex items-center justify-center cursor-nwse-resize z-30 touch-none"
                   >
-                    <span className="w-[11px] h-[11px] rounded-full !bg-white border-[2px] border-[#0A84FF] shadow-[0_2px_6px_rgba(0,0,0,0.28)] transition-transform duration-hover ease-spring group-hover:scale-125 group-active:scale-95" />
+                    <span className="apple-inline-text-handle apple-inline-text-corner w-[9px] h-[9px] rounded-full transition-transform duration-hover ease-spring group-hover:scale-125 group-active:scale-95" />
                   </div>
                 </div>
               </div>
