@@ -257,6 +257,65 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     } finally { faults.failReadId = ''; faults.beforeWrite = undefined; }
   });
 
+  it('pin and appearance metadata operations preserve undecodable sealed PINs and serialize repeated toggles', async () => {
+    const row = await noteService.saveNote({title:'Metadata only', content:'<p>Keep unchanged</p>', pinned:false});
+    const sealed = 'fmv2:invalid-ciphertext-for-fault-injection';
+    await idbPut(STORES.NOTES, {...row, isLocked:true, password:sealed});
+    await noteService.changeColor(row.id, 'blue');
+    expect(await idbGetById(STORES.NOTES, row.id)).toMatchObject({password:sealed, isLocked:true, title:row.title, content:row.content, color:'blue'});
+    await noteService.changeBackgroundStyle(row.id, 'graph');
+    expect(await idbGetById(STORES.NOTES, row.id)).toMatchObject({password:sealed, isLocked:true});
+    await noteService.changeAppearance(row.id, 'amber', 'plain');
+    expect(await idbGetById(STORES.NOTES, row.id)).toMatchObject({password:sealed, isLocked:true});
+    await Promise.all([noteService.togglePin(row.id),noteService.togglePin(row.id)]);
+    expect(await idbGetById(STORES.NOTES, row.id)).toMatchObject({password:sealed, isLocked:true, pinned:false, content:row.content});
+  });
+
+  it('appearance changes never rewrite stale note bodies and a removed record cannot be resurrected', async () => {
+    const row = await noteService.saveNote({title:'Original title', content:'<p>Original body</p>'});
+    const read = vi.spyOn(noteService,'getNoteById').mockImplementationOnce(async id => {
+      expect(id).toBe(row.id);
+      await idbPut(STORES.NOTES,{...row,title:'Concurrent title',content:'<p>Concurrent edit</p>'});
+      return row;
+    });
+    try {
+      // Metadata should not use the getNoteById/cache path at all.
+      await noteService.changeColor(row.id,'rose');
+      expect(read).not.toHaveBeenCalled();
+    } finally {read.mockRestore();}
+    expect(await idbGetById(STORES.NOTES,row.id)).toMatchObject({title:row.title,content:row.content,color:'rose'});
+    memStores.get(STORES.NOTES)!.delete(row.id);
+    expect(await noteService.changeColor(row.id,'blue')).toBeNull();
+    expect(await idbGetById(STORES.NOTES,row.id)).toBeUndefined();
+  });
+
+  it('PIN changes refuse a stale verified credential or a newly locked note', async () => {
+    const row = await noteService.saveNote({title:'Lock guard',isLocked:false});
+    await idbPut(STORES.NOTES,{...row,isLocked:true,password:'newer-hash'});
+    await expect(noteService.saveNote({id:row.id,isLocked:false,password:''},{isLocked:true,password:'older-hash'}))
+      .rejects.toThrow('Mã PIN hoặc trạng thái khóa đã thay đổi');
+    await expect(noteService.saveNote({id:row.id,isLocked:true,password:'different-hash'},{isLocked:false,password:''}))
+      .rejects.toThrow('Mã PIN hoặc trạng thái khóa đã thay đổi');
+    expect(await idbGetById(STORES.NOTES,row.id)).toMatchObject({isLocked:true,password:'newer-hash'});
+  });
+
+  it('note deletion never uses the cache or removes a concurrently changed record', async () => {
+    const note = await noteService.saveNote({title:'Delete guard',content:'<p>Keep until confirmed</p>'});
+    try {
+      faults.failReadId = note.id;
+      await expect(noteService.deleteNote(note.id)).rejects.toThrow('authoritative read failure');
+      faults.failReadId = '';
+      faults.beforeWrite = () => {
+        const raw = memStores.get(STORES.NOTES)!.get(note.id)!;
+        memStores.get(STORES.NOTES)!.set(note.id,{...raw,title:'Concurrent edit'});
+      };
+      await expect(noteService.deleteNote(note.id)).rejects.toThrow('guarded write conflict');
+      expect(await idbGetById(STORES.NOTES,note.id)).toMatchObject({title:'Concurrent edit'});
+      await expect(noteService.deleteNote(note.id)).resolves.toBe(true);
+      expect(await idbGetById(STORES.NOTES,note.id)).toBeUndefined();
+    } finally {faults.failReadId='';faults.beforeWrite=undefined;}
+  });
+
   it('a routine save retains hidden compartments of unmigrated protected notes', async () => {
     const row = {id:'legacy-protected', title:'Legacy', noteType:'checklist', content:'<p><strong>Keep this</strong></p>', checklistContent:'- [ ] Task', isLocked:true, createdAt:'2026-01-01', updatedAt:'2026-01-01'};
     await idbPut(STORES.NOTES, row);

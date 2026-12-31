@@ -72,6 +72,12 @@ jobs:
           done
           node scripts/photo-booth-rails-browser.mjs
 
+      - name: Workspace CRUD and credential persistence (desktop and touch)
+        run: node scripts/workspace-crud-browser.mjs
+
+      - name: Note PIN verification and persistence (desktop and touch)
+        run: node scripts/note-pin-browser.mjs
+
       - name: Notes heavy mode switch and draft regression
         run: |
           set -euo pipefail
