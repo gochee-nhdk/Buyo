@@ -1,7 +1,8 @@
 import React from 'react';
+import fs from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SegmentedNavigation } from './SegmentedNavigation';
+import { SegmentedNavigation, segmentedScrollTarget } from './SegmentedNavigation';
 
 const SAMPLE_ITEMS = [
   { id: 'light', label: 'Sáng', icon: <span>L</span> },
@@ -88,5 +89,26 @@ describe('SegmentedNavigation width & empty-tail invariant', () => {
       expect(tokens).toContain('flex-1');
       expect(tokens).toContain('justify-center');
     }
+  });
+});
+
+describe('mobile segmented scroll geometry', () => {
+  it('does not scroll when the active tab is fully visible', () => {
+    expect(segmentedScrollTarget(25, 80, 10, 240, 0, 420)).toBeNull();
+  });
+  it('centers a clipped tab without overflowing its horizontal owner', () => {
+    expect(segmentedScrollTarget(200, 90, 10, 240, 0, 420)).toBe(115);
+    expect(segmentedScrollTarget(360, 90, 10, 240, 0, 420)).toBe(180);
+    expect(segmentedScrollTarget(-20, 90, 10, 240, 50, 420)).toBe(0);
+  });
+});
+
+describe('settings navigation and count read path', () => {
+  it('uses only the shared segmented owner and count-only queries instead of reading the PO list', () => {
+    const source = fs.readFileSync(new URL('../../features/settings/SettingsPage.tsx', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/scrollIntoView\??\.?(?:\(|\?)/);
+    expect(source).toContain('dataService.getWorkspaceCountsFast()');
+    expect(source).not.toContain('poService.getAllPOs()');
+    expect(source).not.toContain('dataService.getWorkspaceSummary()');
   });
 });

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { motionTokens, useReducedMotion } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
 export interface AppleCollapsibleProps {
@@ -21,7 +22,7 @@ export interface AppleCollapsibleProps {
   lazyUnmount?: boolean;
 }
 
-const LAZY_UNMOUNT_MS = 260;
+const LAZY_UNMOUNT_MS = motionTokens.duration.modal + 40;
 
 /**
  * AppleCollapsible - Apple 2027 60-120fps fluid height + spring reveal container.
@@ -39,11 +40,17 @@ export const AppleCollapsible: React.FC<AppleCollapsibleProps> = ({
   contentClassName,
   lazyUnmount = false,
 }) => {
+  const reduce = useReducedMotion();
   const [mounted, setMounted] = useState(open);
   const [visualOpen, setVisualOpen] = useState(open);
 
   useEffect(() => {
     if (!lazyUnmount) return;
+    if (reduce) {
+      setMounted(open);
+      setVisualOpen(open);
+      return;
+    }
     if (open) {
       setMounted(true);
       const rafId = window.requestAnimationFrame(() => {
@@ -56,20 +63,20 @@ export const AppleCollapsible: React.FC<AppleCollapsibleProps> = ({
       setMounted(false);
     }, LAZY_UNMOUNT_MS);
     return () => window.clearTimeout(timer);
-  }, [open, lazyUnmount]);
+  }, [open, lazyUnmount, reduce]);
 
-  if (lazyUnmount && !open && !mounted) {
+  if (lazyUnmount && !open && (reduce || !mounted)) {
     return null;
   }
 
-  const isExpanded = lazyUnmount ? visualOpen : open;
+  const isExpanded = open && (!lazyUnmount || reduce || visualOpen);
 
   return (
     <div
       aria-hidden={!isExpanded}
       inert={!isExpanded || undefined}
       className={cn(
-        'grid transition-[grid-template-rows,opacity,margin] duration-modal ease-spring will-change-[grid-template-rows,opacity]',
+        'grid transition-[grid-template-rows,opacity,margin] duration-modal ease-spring',
         isExpanded
           ? cn('grid-rows-[1fr] opacity-100', openClassName)
           : cn('grid-rows-[0fr] opacity-0 pointer-events-none', closedClassName),
@@ -79,8 +86,8 @@ export const AppleCollapsible: React.FC<AppleCollapsibleProps> = ({
       <div className="overflow-hidden min-h-0">
         <div
           className={cn(
-            'transition-[transform,opacity] duration-modal ease-spring',
-            isExpanded ? 'translate-y-0 opacity-100' : '-translate-y-1.5 opacity-0',
+            'transition-transform duration-modal ease-spring',
+            isExpanded ? 'translate-y-0' : '-translate-y-1.5',
             contentClassName
           )}
         >

@@ -311,3 +311,5 @@ npm run build:all
 - Xóa thẻ tệp khỏi Note không xóa ngay blob dùng chung; ưu tiên an toàn dữ liệu cho các ghi chú khác đang giữ tham chiếu. Chưa có cam kết tự động thu hồi toàn bộ dung lượng gốc khi xóa thẻ.
 
 > **Khóa Google AQ:** Google AI Studio dùng định dạng khóa xác thực AQ. Buyo ưu tiên Gemini Developer API, chỉ thử Vertex AI Express của cùng nhà cung cấp sau phản hồi từ chối xác thực/cấp quyền hoặc model không tương thích. Không tự gửi lại khi không biết kết quả hoặc hết hạn mức.
+
+**Motion và phản hồi tương tác:** Thanh chọn dùng một spring chung, giữ kích thước/động lượng khi chọn liên tiếp hoặc đổi kích thước cửa sổ; chỉ cập nhật transform trong vòng lặp. Tab trên màn hình hẹp cuộn ngang trong vùng chứa khi bị che, không kéo trang dọc. Các bảng thu gọn bỏ hiệu ứng opacity lồng và gợi ý tăng tốc GPU thường trực; chế độ giảm chuyển động bỏ thời gian chờ thu gọn. Cài đặt dùng đếm bản ghi IndexedDB thay vì tải/sắp xếp toàn bộ PO chỉ để hiển thị số lượng. Mục tiêu là chuyển động nhẹ, phù hợp Apple HIG; tốc độ khung hình thực tế phụ thuộc thiết bị.

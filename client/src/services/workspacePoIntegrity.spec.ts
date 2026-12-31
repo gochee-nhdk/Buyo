@@ -2,10 +2,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { AccountItem, QuickNoteItem, SheetPreview } from '@/types/workspace';
 import type { PurchaseOrderItem, PurchaseOrderRecord, StoredPOFile } from '@/types/po';
 
-const { stores, fault, notified } = vi.hoisted(() => ({
+const { stores, fault, notified, fullReads, countReads } = vi.hoisted(() => ({
   stores: new Map<string, Map<string, any>>(),
   fault: { atomic: false, unreadable: false },
   notified: [] as string[][],
+  fullReads: [] as string[],
+  countReads: [] as string[],
 }));
 
 vi.mock('./storage/indexedDb', async (importOriginal) => {
@@ -16,7 +18,8 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
   };
   return {
     ...actual,
-    idbGetAll: async (name: string) => structuredClone([...getStore(name).values()]),
+    idbCount: async (name: string) => { countReads.push(name); return getStore(name).size; },
+    idbGetAll: async (name: string) => { fullReads.push(name); return structuredClone([...getStore(name).values()]); },
     idbGetById: async (name: string, id: string) => structuredClone(getStore(name).get(id)),
     idbPut: async (name: string, record: any) => {
       getStore(name).set(record.id, structuredClone(record));
@@ -113,6 +116,8 @@ beforeEach(() => {
   fault.atomic = false;
   fault.unreadable = false;
   notified.length = 0;
+  fullReads.length = 0;
+  countReads.length = 0;
   vi.restoreAllMocks();
   vi.spyOn(autoBackupManager, 'scheduleSync').mockImplementation(() => {});
   vi.stubGlobal('localStorage', {
@@ -284,5 +289,18 @@ describe('PO edit, revision, and atomic storage integrity', () => {
     expect(parseMoneyNumber('36.900', 'scalar')).toBe(36.9);
     expect(parseMoneyNumber('1.040.498,00')).toBe(1040498);
     expect(parseMoneyNumber('1,040,498.00')).toBe(1040498);
+  });
+});
+
+describe('settings counts avoid expensive PO reads', () => {
+  it('reports all 252 records without reading, sorting or migrating PO objects', async () => {
+    const poRows = new Map<string, any>();
+    for (let i = 0; i < 252; i++) poRows.set(String(i), record({ id: String(i), poNumber: 'PO-' + String(90000 + i) }));
+    stores.set(STORES.PURCHASE_ORDERS, poRows);
+    const counts = await dataService.getWorkspaceCountsFast();
+    expect(counts.totalPOs).toBe(252);
+    expect(countReads.filter(name => name === STORES.PURCHASE_ORDERS)).toHaveLength(1);
+    expect(fullReads).not.toContain(STORES.PURCHASE_ORDERS);
+    expect(poRows.get('0').poNumber).toBe('PO-90000');
   });
 });

@@ -140,6 +140,30 @@ describe('Effective reduced-motion policy', () => {
     }
   });
 
+  it('keeps only the latest WAAPI click pulse during rapid interaction', async () => {
+    setupMedia(false);
+    const finishes: Array<() => void> = [];
+    const cancellations: Array<ReturnType<typeof vi.fn>> = [];
+    const animate = vi.fn(() => {
+      let finish!: () => void;
+      const finished = new Promise<void>((resolve) => { finish = resolve; });
+      const cancel = vi.fn(finish);
+      finishes.push(finish);
+      cancellations.push(cancel);
+      return { finished, cancel };
+    });
+    const target = { animate } as unknown as HTMLElement;
+    triggerLiquidSpringClick(target);
+    triggerLiquidSpringClick(target);
+    await Promise.resolve();
+    expect(cancellations[0]).toHaveBeenCalledTimes(1);
+    expect(cancellations[1]).not.toHaveBeenCalled();
+    triggerLiquidSpringClick(target);
+    expect(cancellations[1]).toHaveBeenCalledTimes(1);
+    finishes[2]();
+    await Promise.resolve();
+  });
+
   it('cancels a running WAAPI click effect when the opted-in preference changes', async () => {
     const media = setupMedia(false);
     useUiStore.getState().setRespectSystemReducedMotion(true);

@@ -17,9 +17,12 @@ class MotionGuardianAgent {
   }
 }
 
+const activeClickAnimations = new WeakMap<HTMLElement, Animation>();
+
 export function triggerLiquidSpringClick(target: HTMLElement | null): void {
   if (!target || shouldReduceMotion()) return;
   try {
+    activeClickAnimations.get(target)?.cancel();
     const animation = target.animate(
       [
         { transform: 'scale3d(1, 1, 1)' },
@@ -36,10 +39,15 @@ export function triggerLiquidSpringClick(target: HTMLElement | null): void {
     // Stop an already-running click pulse when the user changes the setting
     // or the opted-in system motion preference updates.
     if (animation?.finished) {
+      activeClickAnimations.set(target, animation);
       const unsubscribe = subscribeEffectiveReducedMotion(() => {
         if (shouldReduceMotion()) animation.cancel();
       });
-      void animation.finished.then(unsubscribe, unsubscribe);
+      const cleanup = () => {
+        unsubscribe();
+        if (activeClickAnimations.get(target) === animation) activeClickAnimations.delete(target);
+      };
+      void animation.finished.then(cleanup, cleanup);
     }
   } catch (err) { logRecoveredError('motionGuardian', err); }
 }
