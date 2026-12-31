@@ -94,4 +94,4 @@ The local Office preview dispatcher uses the same format recognition as the vali
 
 **UI motion:** Spring geometry, tab scrolling and collapsible transitions remain entirely device-local; these changes add no storage, permission, telemetry or network request.
 
-**PO column filtering:** Search terms, date range, series chips, sorting and note-presence filters run locally. Resetting a PO column filter changes view state only, with no deletion, record write, new network request, or permission.
+**PO column filtering:** Search terms, date range, series chips, sorting and note-presence filters run locally. PO filter typography and shared sidebar disclosure controls only change the local presentation. Notes quick search and smart filters operate in memory; locked note bodies, attachment names, tags and reminder metadata are excluded until unlocked, and protected note bodies are never cached in the search index. Theme interruptions and note mode switches do not add a network request or permission. Resetting a PO column filter changes view state only, with no deletion, record write, new network request, or permission.
