@@ -20,6 +20,49 @@ function findOrigin(event?: React.MouseEvent | MouseEvent) {
   return { x, y, element };
 }
 
+/** Never replay arbitrary controls. Only recover a genuine primary gesture on
+ * the exact visible theme switch when Chromium temporarily targets the root
+ * while capturing the old frame. The normal click always wins if delivered. */
+export function isThemeGestureAt(rect: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>, x: number, y: number) {
+  return Number.isFinite(x) && Number.isFinite(y) && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+
+function recoverCaptureToggle(button: HTMLElement, down: PointerEvent) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const cleanup = () => {
+    if (stopped) return;
+    stopped = true;
+    if (timer !== undefined) clearTimeout(timer);
+    document.removeEventListener('click', onClick, true);
+    document.removeEventListener('pointerdown', cleanup, true);
+    document.removeEventListener('pointercancel', cleanup, true);
+    document.removeEventListener('wheel', cleanup, true);
+    document.removeEventListener('keydown', cleanup, true);
+    document.removeEventListener('visibilitychange', cleanup);
+  };
+  const onClick = (click: MouseEvent) => {
+    cleanup();
+    if (!click.isTrusted || !button.isConnected || button.contains(click.target as Node) ||
+        (click.target !== document.documentElement && click.target !== document.body) ||
+        click.detail < 1 || Math.hypot(click.clientX - down.clientX, click.clientY - down.clientY) > 14 ||
+        !isThemeGestureAt(button.getBoundingClientRect(), click.clientX, click.clientY)) return;
+    // Recheck the actual live hit target after skipTransition. A newly opened
+    // dialog or moving layout must not activate a covered/obsolete button.
+    const hit = document.elementFromPoint(click.clientX, click.clientY);
+    if (!hit || !button.contains(hit)) return;
+    click.stopPropagation();
+    toggleThemeWithIris();
+  };
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('pointerdown', cleanup, true);
+  document.addEventListener('pointercancel', cleanup, true);
+  document.addEventListener('wheel', cleanup, true);
+  document.addEventListener('keydown', cleanup, true);
+  document.addEventListener('visibilitychange', cleanup);
+  timer = setTimeout(cleanup, 700);
+}
+
 /** An even-odd viewport path with a circular hole. Matching arc commands
  * interpolate the radius, not the DOM. Coordinates are in CSS pixels. */
 export function irisHolePath(x: number, y: number, width: number, height: number, radius: number) {
@@ -82,7 +125,7 @@ export function toggleThemeWithIris(targetTheme?: Theme, event?: React.MouseEven
     stopped = true;
     if (timer !== undefined) clearTimeout(timer);
     unsubscribe();
-    document.removeEventListener('pointerdown', settle, true);
+    document.removeEventListener('pointerdown', onPointerDown, true);
     document.removeEventListener('keydown', settle, true);
     document.removeEventListener('wheel', settle, true);
     document.removeEventListener('visibilitychange', onVisibility);
@@ -103,9 +146,17 @@ export function toggleThemeWithIris(targetTheme?: Theme, event?: React.MouseEven
     commit();
     cleanup();
   };
+  const onPointerDown = (pointer: PointerEvent) => {
+    const toggle = document.querySelector<HTMLElement>('[data-theme-toggle]');
+    const lostTarget = phase === 'native' && root.dataset.themeCapturing === 'true' &&
+      pointer.isTrusted && pointer.button === 0 && pointer.target === root &&
+      toggle?.isConnected && isThemeGestureAt(toggle.getBoundingClientRect(), pointer.clientX, pointer.clientY);
+    settle();
+    if (lostTarget && toggle) recoverCaptureToggle(toggle, pointer);
+  };
   const onVisibility = () => { if (document.hidden) settle(); };
   settleActive = settle;
-  document.addEventListener('pointerdown', settle, true);
+  document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('keydown', settle, true);
   document.addEventListener('wheel', settle, { capture: true, passive: true });
   document.addEventListener('visibilitychange', onVisibility);

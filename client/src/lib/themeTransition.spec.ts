@@ -223,6 +223,16 @@ describe('Circular theme reveal and withdrawal', () => {
     expect(f.dataset).toEqual({});
   });
 
+  it('bounds capture-time gesture recovery to the exact visible toggle', async () => {
+    fixture();
+    const { isThemeGestureAt } = await import('./themeTransition');
+    const box = { left: 20, top: 10, right: 60, bottom: 50 };
+    expect(isThemeGestureAt(box, 40, 20)).toBe(true);
+    expect(isThemeGestureAt(box, 61, 20)).toBe(false);
+    expect(isThemeGestureAt(box, 40, 9)).toBe(false);
+    expect(isThemeGestureAt(box, NaN, 20)).toBe(false);
+  });
+
   it('honors mid-animation motion reduction and applies future requests without animation', async () => {
     const f = fixture();
     const { toggleThemeWithIris } = await import('./themeTransition');
