@@ -93,3 +93,5 @@ Buyo/
 - Kiểm thử lưới Camera đúng vùng object-contain, torch/flash theo khả năng và trạng thái thực của thiết bị, đèn màn hình tùy chọn, thu hồi camera/đèn khi đóng, khung native/fallback đúng ghi chú, giải mã giới hạn và tăng nét không đổi kích thước hoặc tạo chi tiết giả.
 
 - Với OCR dấu tiếng Việt, kiểm thử từ ngắn đứng riêng và các cặp Họp/Hộp/Hợp, mã/số, dấu câu, tọa độ hai biến thể; báo độ chính xác trước/sau và số vùng vốn đúng bị thay đổi. Không đánh giá độ chính xác dựa trên số vùng nhận diện đơn thuần.
+
+- Motion QA: verify continuity at rapid retarget and resize (including unequal-width tabs), zero unnecessary horizontal/vertical ancestor scrolling, bounded animation lifetime, low-power/reduced-motion collapse and overlapping WAAPI click cancellation. Check that Settings counts do not load or rewrite the full PO list. The FPS target is not a measured device guarantee.

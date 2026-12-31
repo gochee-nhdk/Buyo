@@ -1,8 +1,8 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useLayoutEffect, useRef, useCallback } from 'react';
 import { useEffectiveReducedMotion } from './reducedMotion';
 
 /**
- * Apple macOS / iOS Liquid Glass Motion System Tokens - 120 FPS Edition
+ * Apple-inspired Liquid Glass Motion System Tokens
  * ─────────────────────────────────────────────────────────────────────
  * Master specification for durations, bezier curves, scales, and elevation.
  * Physics: spring stiffness/damping tuned to match Apple UISpringTimingParameters
@@ -95,7 +95,7 @@ export function useReducedMotion(): boolean {
  * - True physical continuity: Position & width morph simultaneously
  * - Fully interruptible: Rapid clicking immediately redirects momentum
  * - Settling precision: dist < 0.08px, speed < 0.8px/s
- * - GPU-only: transform3d + width (no layout triggers)
+ * - Transform-only frame loop; layout size changes once per target/resize
  */
 export interface AppleTabSpringOptions {
   stiffness?: number;
@@ -103,6 +103,20 @@ export interface AppleTabSpringOptions {
   mass?: number;
   allowDeformation?: boolean;
   orientation?: 'horizontal' | 'vertical';
+}
+
+/** Transform geometry is relative to the currently locked layout size.
+ * This stays continuous when the target changes before a spring settles. */
+export function tabPillTransform(pos: number, size: number, baseSize: number, velocity: number, isVertical: boolean, allowDeformation: boolean): string {
+  const speed = allowDeformation ? Math.abs(velocity) : 0;
+  const stretch = Math.min(speed * 0.00007, 0.065);
+  const compress = Math.min(speed * 0.000035, 0.032);
+  const ratio = baseSize > 0 ? Math.max(0.001, size / baseSize) : 1;
+  const axial = +(ratio * (1 + stretch)).toFixed(4);
+  const cross = +(1 - compress).toFixed(4);
+  return isVertical
+    ? `translate3d(0, ${pos.toFixed(3)}px, 0) scale(${cross}, ${axial})`
+    : `translate3d(${pos.toFixed(3)}px, 0, 0) scale(${axial}, ${cross})`;
 }
 
 export function useAppleTabSpring(
@@ -124,9 +138,9 @@ export function useAppleTabSpring(
   const stateRef = useRef({
     pos: 0, size: 0,
     vPos: 0, vSize: 0,
-    targetPos: 0, targetSize: 0,
+    targetPos: 0, targetSize: 0, baseSize: 0,
     animating: false,
-    lastTime: 0,
+    lastTime: 0, startTime: 0,
     initialized: false,
     rafId: 0,
   });
@@ -146,7 +160,7 @@ export function useAppleTabSpring(
     pill.style.opacity = '1';
   }, [pillRef, isVertical]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current;
     const pill = pillRef.current;
     if (!container || !pill) return;
@@ -167,6 +181,7 @@ export function useAppleTabSpring(
           stateRef.current.size = nextSize;
           stateRef.current.targetPos = nextPos;
           stateRef.current.targetSize = nextSize;
+          stateRef.current.baseSize = nextSize;
           stateRef.current.initialized = true;
           snap(nextPos, nextSize);
         }
@@ -179,7 +194,8 @@ export function useAppleTabSpring(
     state.targetSize = targetSize;
 
     // First render initialization or reduced-motion preference: snap immediately without rAF loop
-    if (!state.initialized || state.size <= 0 || reducedMotion) {
+    if (!state.initialized || state.size <= 0 || reducedMotion ||
+        (Math.abs(state.pos - targetPos) < 0.08 && Math.abs(state.size - targetSize) < 0.08 && Math.abs(state.vPos) + Math.abs(state.vSize) < 0.8)) {
       if (state.rafId) {
         cancelAnimationFrame(state.rafId);
         state.rafId = 0;
@@ -187,6 +203,7 @@ export function useAppleTabSpring(
       state.animating = false;
       state.pos = targetPos;
       state.size = targetSize;
+      state.baseSize = targetSize;
       state.vPos = 0; state.vSize = 0;
       state.initialized = true;
       snap(targetPos, targetSize);
@@ -197,9 +214,11 @@ export function useAppleTabSpring(
     if (state.rafId) cancelAnimationFrame(state.rafId);
 
     state.lastTime = performance.now();
+    state.startTime = state.lastTime;
     state.animating = true;
     let isFirstFrame = true;
     // Lock final layout size once BEFORE rAF so the spring loop is 100% GPU compositor-only (zero layout thrashing)
+    state.baseSize = targetSize;
     if (isVertical) {
       pill.style.height = `${targetSize}px`;
       pill.style.transformOrigin = 'center top';
@@ -208,17 +227,22 @@ export function useAppleTabSpring(
       pill.style.transformOrigin = 'left center';
     }
     pill.style.willChange = 'transform';
+    // Updating layout width without an inverse transform causes a one-frame
+    // size jump before the first rAF, especially on rapid tab switches.
+    pill.style.transform = tabPillTransform(state.pos, state.size, state.baseSize, state.vPos, isVertical, allowDeformation);
 
     const step = (now: number) => {
       if (!state.animating) return;
 
       // Pause & snap cleanly if the tab is backgrounded so we never burn idle CPU/battery
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      if ((typeof document !== 'undefined' && document.visibilityState === 'hidden') || now - state.startTime >= 700) {
         state.pos = state.targetPos;
         state.size = state.targetSize;
         state.vPos = 0;
         state.vSize = 0;
         state.animating = false;
+        state.rafId = 0;
+        state.baseSize = state.targetSize;
         snap(state.pos, state.size);
         return;
       }
@@ -257,38 +281,15 @@ export function useAppleTabSpring(
         state.size = state.targetSize;
         state.vPos = 0; state.vSize = 0;
         state.animating = false;
+        state.rafId = 0;
+        state.baseSize = state.targetSize;
         snap(state.pos, state.size);
         return;
       }
 
-      // Authentic Apple Liquid Spring Deformation (Mercury droplet / Fluid glass dynamics)
-      let scaleX = 1;
-      let scaleY = 1;
-      if (allowDeformation) {
-        const vAbs = Math.abs(state.vPos);
-        // Stretch dynamically along travel axis, compress perpendicular axis to conserve apparent volume
-        const stretch  = Math.min(vAbs * 0.00007, 0.065);
-        const compress = Math.min(vAbs * 0.000035, 0.032);
-
-        if (isVertical) {
-          // Vertical motion: stretch vertically, squash horizontally
-          scaleY = +(1 + stretch).toFixed(4);
-          scaleX = +(1 - compress).toFixed(4);
-        } else {
-          // Horizontal motion: stretch horizontally, squash vertically
-          scaleX = +(1 + stretch).toFixed(4);
-          scaleY = +(1 - compress).toFixed(4);
-        }
-      }
-
-      const sizeRatio = state.targetSize > 0 ? Math.max(0.2, state.size / state.targetSize) : 1;
-      if (isVertical) {
-        const finalScaleY = +(sizeRatio * scaleY).toFixed(4);
-        pill.style.transform = `translate3d(0, ${state.pos.toFixed(3)}px, 0) scale(${scaleX}, ${finalScaleY})`;
-      } else {
-        const finalScaleX = +(sizeRatio * scaleX).toFixed(4);
-        pill.style.transform = `translate3d(${state.pos.toFixed(3)}px, 0, 0) scale(${finalScaleX}, ${scaleY})`;
-      }
+      // The translate3d(...) transform uses the actual locked layout size,
+      // not the latest target size (which may change during a resize).
+      pill.style.transform = tabPillTransform(state.pos, state.size, state.baseSize, state.vPos, isVertical, allowDeformation);
 
       state.rafId = requestAnimationFrame(step);
     };
@@ -298,13 +299,15 @@ export function useAppleTabSpring(
     return () => {
       state.animating = false;
       if (state.rafId) cancelAnimationFrame(state.rafId);
-      pill.style.transformOrigin = '';
+      state.rafId = 0;
+      // Keep the last transform origin until the next layout effect rebases
+      // the active animation; resetting it here changes the visual position.
       pill.style.willChange = 'auto';
     };
   }, [activeTabId, stiffness, damping, mass, allowDeformation, isVertical, reducedMotion, snap]);
 
   // Handle container resize & visibility restoration (rAF-coalesced to prevent layout thrashing)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current;
     const pill = pillRef.current;
     if (!container || !pill || typeof ResizeObserver === 'undefined') return;
@@ -326,6 +329,8 @@ export function useAppleTabSpring(
         if (!state.animating || !state.initialized || state.size <= 0) {
           state.pos = targetPos;
           state.size = targetSize;
+          state.baseSize = targetSize;
+          state.vPos = 0; state.vSize = 0;
           state.initialized = true;
           snap(targetPos, targetSize);
         }

@@ -8,12 +8,11 @@ import {
   SFBuilding2,
 } from '@/components/ui/AppleIcon';
 import { dataService } from '@/services/dataService';
-import { poService } from '@/services/poService';
+import { idbCount, STORES } from '@/services/storage/indexedDb';
 import { persistentStorage, StorageStatus } from '@/services/storage/persistentStorage';
 import { autoBackupManager } from '@/services/autoBackupManager';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { useDirectionalTab } from '@/lib/motion';
-import { getMotionScrollBehavior } from '@/lib/reducedMotion';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { BackupTab, type WorkspaceCounts } from './components/BackupTab';
 import { CompanyProfileTab } from './components/CompanyProfileTab';
@@ -69,10 +68,8 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
 
   useEffect(() => {
     setVisitedTabs((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
-    const container = tabScrollRef.current;
-    if (!container) return;
-    const activeBtn = container.querySelector<HTMLElement>('[aria-selected="true"]');
-    activeBtn?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: getMotionScrollBehavior() });
+    // The shared segmented control owns horizontal scrolling; a second
+    // scrollIntoView here could move the page and compete with its animation.
   }, [activeTab]);
 
   const handleTabChange = useCallback(
@@ -114,10 +111,11 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
 
   const loadStats = useCallback(async () => {
     try {
-      const [summary, acts, pos] = await Promise.all([
-        dataService.getWorkspaceSummary(),
-        dataService.getActivities(100),
-        poService.getAllPOs().catch(() => []),
+      // Settings only renders counts: avoid deserializing/sorting every
+      // PO and running legacy PO writes just to display the count.
+      const [summary, activityCount] = await Promise.all([
+        dataService.getWorkspaceCountsFast(),
+        idbCount(STORES.ACTIVITIES).catch(() => 0),
       ]);
       setCounts({
         links: summary.totalLinks,
@@ -125,8 +123,8 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
         stores: summary.totalStores,
         notes: summary.totalNotes ?? 0,
         todos: summary.totalTodos ?? 0,
-        poOrders: pos.length,
-        activities: acts.length,
+        poOrders: summary.totalPOs,
+        activities: Math.min(100, activityCount),
       });
 
       if (navigator.storage && navigator.storage.estimate) {

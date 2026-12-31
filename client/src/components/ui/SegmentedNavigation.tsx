@@ -19,6 +19,14 @@ interface SegmentedNavigationProps {
   className?: string;
 }
 
+/** Keep already-visible tabs stationary; center only clipped tabs inside their
+ * horizontal owner. Do not move the page or a vertical ancestor. */
+export function segmentedScrollTarget(tabLeft: number, tabWidth: number, ownerLeft: number, ownerWidth: number, currentLeft: number, scrollWidth: number): number | null {
+  const relativeLeft = tabLeft - ownerLeft;
+  if (relativeLeft >= 0 && relativeLeft + tabWidth <= ownerWidth) return null;
+  return Math.min(Math.max(0, scrollWidth - ownerWidth), Math.max(0, currentLeft + relativeLeft + tabWidth / 2 - ownerWidth / 2));
+}
+
 /** Shared segmented navigation used by workspace sheets and settings sections. */
 export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   items,
@@ -59,7 +67,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
     const nextItem = items[nextIndex];
     trackRef.current
       ?.querySelector<HTMLButtonElement>(`[data-tab-id="${nextItem.id}"]`)
-      ?.focus();
+      ?.focus({ preventScroll: true });
     onChange(nextItem.id);
   };
 
@@ -67,9 +75,16 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   useEffect(() => {
     if (fullWidth) return;
     const activeBtn = trackRef.current?.querySelector<HTMLButtonElement>(`[data-tab-id="${activeId}"]`);
-    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
-      activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: getMotionScrollBehavior() });
-    }
+    // Scroll the segmented track's horizontal owner only. scrollIntoView
+    // also scrolls ancestors/the page, making mobile tabs jump vertically.
+    const owner = trackRef.current?.parentElement;
+    if (!activeBtn || !owner || owner.scrollWidth <= owner.clientWidth) return;
+    const overflow = getComputedStyle(owner).overflowX;
+    if (overflow !== 'auto' && overflow !== 'scroll') return;
+    const tab = activeBtn.getBoundingClientRect();
+    const bounds = owner.getBoundingClientRect();
+    const left = segmentedScrollTarget(tab.left, tab.width, bounds.left, owner.clientWidth, owner.scrollLeft, owner.scrollWidth);
+    if (left !== null) owner.scrollTo({ left, behavior: getMotionScrollBehavior() });
   }, [activeId, fullWidth]);
 
   return (
