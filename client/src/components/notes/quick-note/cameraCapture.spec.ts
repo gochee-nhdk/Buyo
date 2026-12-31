@@ -1,3 +1,4 @@
+import { waitForFreshCameraFrame } from './cameraCapture';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   applyMildCameraSharpen,
@@ -166,5 +167,35 @@ describe('camera hardware and quality fallback', () => {
       if(i%4===3)expect(step[i]).toBe(255);
     }
     expect(applyMildCameraSharpen(new Uint8ClampedArray(4),CAMERA_SHARPEN_MAX_PIXELS+1,1)).toBe(false);
+  });
+});
+
+describe('Fresh frame readiness for Photo Booth',()=>{
+  it('times out a frozen video instead of returning duplicate frames',async()=>{
+    vi.useFakeTimers();try{
+      const video={videoWidth:640,videoHeight:480,readyState:4,currentTime:5} as HTMLVideoElement;
+      const controller=new AbortController();
+      const promise=waitForFreshCameraFrame(video,controller.signal,5,400);
+      const failure=expect(promise).rejects.toThrow('timed out');
+      await vi.advanceTimersByTimeAsync(400);await failure;
+      expect(vi.getTimerCount()).toBe(0);
+    }finally{vi.useRealTimers();}
+  });
+  it('rejects a stale presentation and accepts the next fresh frame',async()=>{
+    let cb!:VideoFrameRequestCallback;
+    const request=vi.fn((fn:VideoFrameRequestCallback)=>{cb=fn;return 7;});
+    const video={videoWidth:640,videoHeight:480,readyState:4,requestVideoFrameCallback:request,cancelVideoFrameCallback:vi.fn()} as unknown as HTMLVideoElement;
+    const pending=waitForFreshCameraFrame(video,new AbortController().signal,5);
+    cb(0,{mediaTime:5} as VideoFrameCallbackMetadata);
+    expect(request).toHaveBeenCalledTimes(2);
+    cb(1,{mediaTime:5.1} as VideoFrameCallbackMetadata);
+    expect(await pending).toBe(5.1);
+  });
+  it('aborts frame waiting immediately and cancels the callback',async()=>{
+    const controller=new AbortController();const cancel=vi.fn();
+    const video={videoWidth:640,videoHeight:480,readyState:4,requestVideoFrameCallback:()=>7,cancelVideoFrameCallback:cancel} as unknown as HTMLVideoElement;
+    const pending=waitForFreshCameraFrame(video,controller.signal,0);
+    controller.abort();await expect(pending).rejects.toHaveProperty('name','AbortError');
+    expect(cancel).toHaveBeenCalledWith(7);
   });
 });

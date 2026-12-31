@@ -22,9 +22,9 @@ export function getContainedCameraRect(source: CameraSize, stage: CameraSize): C
 }
 
 /** Never upscale. Bound both axes and total pixels for one canvas allocation. */
-export function getBoundedCameraSize(width: number, height: number): CameraSize {
+export function getBoundedCameraSize(width: number, height: number, maxPixels = CAMERA_MAX_PIXELS): CameraSize {
   if (!positive(width) || !positive(height)) throw new Error('Invalid camera dimensions');
-  const ratio = Math.min(1, CAMERA_MAX_EDGE / width, CAMERA_MAX_EDGE / height, Math.sqrt(CAMERA_MAX_PIXELS / (width * height)));
+  const ratio = Math.min(1, CAMERA_MAX_EDGE / width, CAMERA_MAX_EDGE / height, Math.sqrt(Math.min(CAMERA_MAX_PIXELS,Math.max(1,maxPixels)) / (width * height)));
   return { width: Math.max(1, Math.floor(width * ratio)), height: Math.max(1, Math.floor(height * ratio)) };
 }
 
@@ -179,6 +179,7 @@ export interface CameraCaptureResult extends CameraSize {
   blob: Blob;
   source: 'still' | 'video';
   sharpened: boolean;
+  denoised?: boolean;
   notice?: string;
 }
 
@@ -188,11 +189,51 @@ const isCurrentOrThrow = (isCurrent: () => boolean) => {
 
 const toJpegBlob = (canvas: HTMLCanvasElement, quality: number) =>
   new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob?.type === 'image/jpeg' && blob.size > 0) resolve(blob);
-      else reject(new Error('Unable to encode camera frame'));
-    }, 'image/jpeg', quality);
+    let settled=false;
+    const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error('Camera encoding timed out'));}},8000);
+    try {
+      canvas.toBlob((blob) => {
+        if(settled)return;
+        settled=true;clearTimeout(timer);
+        if (blob?.type === 'image/jpeg' && blob.size > 0) resolve(blob);
+        else reject(new Error('Unable to encode camera frame'));
+      }, 'image/jpeg', quality);
+    }catch(error){settled=true;clearTimeout(timer);reject(error);}
   });
+
+/** Capture only a newly presented live frame. Detect a frozen/paused stream
+ * instead of producing several copies of a frame. Older Safari versions use
+ * media time with a bounded polling fallback, not a high-frequency render loop. */
+export function waitForFreshCameraFrame(video: HTMLVideoElement, signal: AbortSignal, lastTime = -Infinity, timeoutMs = 2500): Promise<number> {
+  return new Promise((resolve,reject)=>{
+    let done=false, handle:number|null=null, poll:ReturnType<typeof setTimeout>|null=null;
+    const ready=()=>video.readyState>=2 && video.videoWidth>0 && video.videoHeight>0;
+    const cleanup=()=>{clearTimeout(timer);if(poll!==null)clearTimeout(poll);if(handle!==null)video.cancelVideoFrameCallback?.(handle);signal.removeEventListener('abort',abort);};
+    const finish=(time:number)=>{if(done)return;done=true;cleanup();resolve(time);};
+    const fail=(error:unknown)=>{if(done)return;done=true;cleanup();reject(error);};
+    const abort=()=>fail(new DOMException('Camera frame cancelled','AbortError'));
+    const timer=setTimeout(()=>fail(new Error('Camera video frame timed out')),timeoutMs);
+    if(signal.aborted){abort();return;}
+    signal.addEventListener('abort',abort,{once:true});
+    const schedule=()=>{
+      if(done)return;
+      if(typeof video.requestVideoFrameCallback==='function'){
+        try{
+          handle=video.requestVideoFrameCallback((_now,meta)=>{
+            handle=null;
+            if(ready()&&meta.mediaTime>lastTime)finish(meta.mediaTime);else schedule();
+          });
+        }catch(error){fail(error);}
+      } else {
+        const time=video.currentTime;
+        // Synthetic/mock video elements may not expose a media clock.
+        if(ready()&&(!Number.isFinite(time)||time>lastTime))finish(Number.isFinite(time)?time:Date.now());
+        else poll=setTimeout(schedule,80);
+      }
+    };
+    schedule();
+  });
+}
 
 async function encodeFrame(
   source: CanvasImageSource,
@@ -201,8 +242,10 @@ async function encodeFrame(
   sharpen: boolean,
   sourceKind: CameraCaptureResult['source'],
   isCurrent: () => boolean,
+  maxPixels?: number,
+  maxBytes: number = CAMERA_MAX_BYTES,
 ): Promise<CameraCaptureResult> {
-  const size = getBoundedCameraSize(crop.width, crop.height);
+  const size = getBoundedCameraSize(crop.width, crop.height, maxPixels);
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
   canvas.height = size.height;
@@ -241,11 +284,11 @@ async function encodeFrame(
       blob = await toJpegBlob(canvas, 0.97);
     }
     isCurrentOrThrow(isCurrent);
-    if (blob.size > CAMERA_MAX_BYTES) {
+    if (blob.size > maxBytes) {
       // Re-encode from the same original canvas (never from a JPEG decode).
       blob = await toJpegBlob(canvas, 0.93);
       isCurrentOrThrow(isCurrent);
-      if (blob.size > CAMERA_MAX_BYTES) throw new Error('Camera photo exceeds safe attachment size');
+      if (blob.size > maxBytes) throw new Error('Camera photo exceeds safe attachment size');
     }
     return { ...size, blob, source: sourceKind, sharpened,
       ...(sharpen && !sharpened ? { notice: 'Giữ độ nét gốc; tăng nét nhẹ không áp dụng cho khung này.' } : {}) };
@@ -306,9 +349,9 @@ async function takeBoundedStill(plan: StillCameraPlan, settings: CameraPhotoSett
 export async function captureNoteCameraPhoto(
   video: HTMLVideoElement,
   still: StillCameraPlan | null,
-  options: { mirror: boolean; sharpen: boolean; flash: boolean; isCurrent: () => boolean },
+  options: { mirror: boolean; sharpen: boolean; flash: boolean; isCurrent: () => boolean; maxPixels?: number; maxBytes?: number },
 ): Promise<CameraCaptureResult> {
-  const { mirror, sharpen, flash, isCurrent } = options;
+  const { mirror, sharpen, flash, isCurrent, maxPixels, maxBytes = CAMERA_MAX_BYTES } = options;
   const preview = { width: video.videoWidth, height: video.videoHeight };
   if (video.readyState < 2 || !positive(preview.width) || !positive(preview.height)) throw new Error('Camera not ready');
   isCurrentOrThrow(isCurrent);
@@ -326,14 +369,14 @@ export async function captureNoteCameraPhoto(
       if (!positive(bitmap.width * bitmap.height) || bitmap.width * bitmap.height > MAX_STILL_DECODE_PIXELS) throw new Error('Decoded photo exceeds safe size');
       const crop = getStillCameraCrop(bitmap, preview);
       if (!crop) throw new Error('Native still orientation differs from the preview');
-      const size = getBoundedCameraSize(crop.width, crop.height);
+      const size = getBoundedCameraSize(crop.width, crop.height, maxPixels);
       const isExact = crop.left === 0 && crop.top === 0 && size.width === bitmap.width && size.height === bitmap.height;
-      if (!mirror && isExact && /^(image\/jpeg|image\/png|image\/webp)$/.test(original.type) &&
+      if (!mirror && isExact && original.size<=maxBytes && /^(image\/jpeg|image\/png|image\/webp)$/.test(original.type) &&
           (!sharpen || size.width * size.height > CAMERA_SHARPEN_MAX_PIXELS)) {
         return { ...size, blob: original, source: 'still', sharpened: false,
           ...(sharpen ? { notice: 'Ảnh độ phân giải cao được giữ nguyên nét gốc.' } : {}) };
       }
-      return await encodeFrame(bitmap, crop, mirror, sharpen, 'still', isCurrent);
+      return await encodeFrame(bitmap, crop, mirror, sharpen, 'still', isCurrent, maxPixels, maxBytes);
     } catch (error) {
       isCurrentOrThrow(isCurrent);
       if (flash) throw error; // No silent unflashed fallback after an armed flash.
@@ -346,6 +389,6 @@ export async function captureNoteCameraPhoto(
   }
   isCurrentOrThrow(isCurrent);
   if (video.readyState < 2) throw new Error('Camera frame unavailable');
-  const result = await encodeFrame(video, { left: 0, top: 0, width: video.videoWidth, height: video.videoHeight }, mirror, sharpen, 'video', isCurrent);
+  const result = await encodeFrame(video, { left: 0, top: 0, width: video.videoWidth, height: video.videoHeight }, mirror, sharpen, 'video', isCurrent, maxPixels, maxBytes);
   return stillFailed ? { ...result, notice: ['Không lấy được ảnh tĩnh độ phân giải cao; đã dùng khung camera thực.', result.notice].filter(Boolean).join(' ') } : result;
 }

@@ -1,11 +1,31 @@
 import { CAMERA_MAX_BYTES, getBoundedCameraSize, getContainedCameraRect, type CameraCaptureResult, type CameraSize } from './cameraCapture';
+import { boothFilmCss, DEFAULT_BOOTH_DESIGN, drawBoothFrame, getBoothFrame, getBoothLayout, type BoothDesign } from './photoBoothDesign';
+import { processBoothPixels, type BoothPixelOptions } from './photoBoothPixels';
 
 export const BOOTH_FRAMES = 3;
 export const BOOTH_COUNTDOWN = 3;
+export const BOOTH_COUNTDOWN_CHOICES = [2,3,5,8,10] as const;
+export type BoothCountdown = typeof BOOTH_COUNTDOWN_CHOICES[number];
 const cancelled = () => new DOMException('Photo Booth cancelled', 'AbortError');
 const check = (signal: AbortSignal) => { if (signal.aborted) throw cancelled(); };
 
-function pause(signal: AbortSignal, milliseconds: number) {
+/** Rejects cancelled or stalled browser tasks immediately and never leaves a
+ * pending timer. Optional late-resource disposal closes a bitmap after abort. */
+export function boothBounded<T>(task: Promise<T>, signal: AbortSignal, ms: number, disposeLate?: (value:T)=>void): Promise<T> {
+  return new Promise((resolve,reject)=>{
+    let done=false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const clean=()=>{if(timer!==undefined) clearTimeout(timer); signal.removeEventListener('abort',abort);};
+    const fail=(error:unknown)=>{if(done)return;done=true;clean();reject(error);};
+    const abort=()=>fail(cancelled());
+    task.then(value=>{if(done){disposeLate?.(value);return;}done=true;clean();resolve(value);},fail);
+    if(signal.aborted){abort();return;}
+    signal.addEventListener('abort',abort,{once:true});
+    timer=setTimeout(()=>fail(new Error('Photo Booth operation timed out')),ms);
+  });
+}
+
+export function boothPause(signal: AbortSignal, milliseconds: number) {
   return new Promise<void>((resolve, reject) => {
     if (signal.aborted) { reject(cancelled()); return; }
     const abort = () => { clearTimeout(timer); reject(cancelled()); };
@@ -14,142 +34,169 @@ function pause(signal: AbortSignal, milliseconds: number) {
   });
 }
 
-/** A single sequential session; each shot follows a visible three-second countdown. */
+/** A single sequential session; each shot follows a visible configurable countdown. */
 export async function runPhotoBooth<T>(signal: AbortSignal, capture: () => Promise<T>,
-  progress: (shot: number, remaining: number) => void): Promise<T[]> {
+  progress: (shot: number, remaining: number) => void, count: number = BOOTH_FRAMES, countdown: BoothCountdown = BOOTH_COUNTDOWN): Promise<T[]> {
+  if (![3,4,6].includes(count)) throw new Error('Unsupported Photo Booth layout');
+  if (!BOOTH_COUNTDOWN_CHOICES.includes(countdown)) throw new Error('Unsupported Photo Booth countdown');
   const frames: T[] = [];
-  for (let index = 0; index < BOOTH_FRAMES; index++) {
-    for (let remaining = BOOTH_COUNTDOWN; remaining > 0; remaining--) {
+  for (let index = 0; index < count; index++) {
+    for (let remaining = countdown; remaining > 0; remaining--) {
       check(signal);
       progress(index + 1, remaining);
-      await pause(signal, 1000);
+      await boothPause(signal, 1000);
     }
     check(signal);
     progress(index + 1, 0);
-    frames.push(await capture());
+    frames.push(await boothBounded(capture(), signal, 16000));
     check(signal);
   }
   return frames;
 }
 
-/** Prefer a compact vertical strip. Every source is letterboxed rather than cropped;
- * the total image stays within the existing lossless Note insertion limits. */
-export function boothLayout(frames: CameraSize[]) {
-  if (frames.length !== BOOTH_FRAMES || frames.some(({width, height}) => !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1)) throw new Error('Invalid Photo Booth frames');
+/** Preserve each frame's full original aspect ratio. One bounded output canvas
+ * and a uniform grid keep even six-frame collages within Note insertion limits. */
+export function boothLayout(frames: CameraSize[], design: BoothDesign = DEFAULT_BOOTH_DESIGN) {
+  const selected = getBoothLayout(design.layout);
+  const frameStyle = getBoothFrame(design.frame);
+  if (frames.length !== selected.count || frames.some(({width, height}) => !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1)) throw new Error('Invalid Photo Booth frames');
   const width = Math.min(...frames.map(frame => frame.width));
   const height = Math.max(...frames.map(frame => Math.round(frame.height * width / frame.width)));
-  const gap = Math.max(1, Math.round(width * 0.025));
-  const total = getBoundedCameraSize(width + 2 * gap, BOOTH_FRAMES * height + (BOOTH_FRAMES + 1) * gap);
-  const ratio = Math.min(total.width / (width + 2 * gap), total.height / (BOOTH_FRAMES * height + (BOOTH_FRAMES + 1) * gap));
-  const inset = Math.max(1, Math.floor(gap * ratio));
-  const cell = {width: Math.max(1, total.width - 2 * inset), height: Math.floor((total.height - (BOOTH_FRAMES + 1) * inset) / BOOTH_FRAMES)};
-  if (cell.height < 1) throw new Error('Photo Booth image too small');
-  return { ...total, inset, cell };
+  const margin = Math.max(1, Math.round(width * (frameStyle.id === 'classic' ? .025 : .07)));
+  const gap = frameStyle.id === 'classic' ? margin : Math.max(1, Math.round(width*.025));
+  const footer = frameStyle.id === 'classic' ? 0 : Math.max(1, Math.round(width*.105));
+  const w = selected.columns*width+(selected.columns-1)*gap+margin*2;
+  const h = selected.rows*height+(selected.rows-1)*gap+margin*2+footer;
+  const total = getBoundedCameraSize(w,h);
+  const ratio = Math.min(total.width/w,total.height/h);
+  const inset = Math.max(1,Math.floor(margin*ratio));
+  const tileGap = Math.max(1,Math.floor(gap*ratio));
+  const footerHeight = Math.floor(footer*ratio);
+  const cell = {width: Math.floor((total.width-inset*2-(selected.columns-1)*tileGap)/selected.columns),
+    height: Math.floor((total.height-inset*2-(selected.rows-1)*tileGap-footerHeight)/selected.rows)};
+  if (cell.width < 1 || cell.height < 1) throw new Error('Photo Booth image too small');
+  const cells = frames.map((_,i)=>({left:inset+(i%selected.columns)*(cell.width+tileGap),
+    top:inset+Math.floor(i/selected.columns)*(cell.height+tileGap),...cell}));
+  return {...total,inset,cell,cells,gap:tileGap,footer:footerHeight};
 }
 
-const luma = (data: Uint8ClampedArray, index: number) => (77 * data[index] + 150 * data[index + 1] + 29 * data[index + 2]) / 256;
-const skin = (data: Uint8ClampedArray, i: number) => {
-  const r = data[i], g = data[i + 1], b = data[i + 2];
-  // A limited warm-tone heuristic, not face recognition. Reject saturated,
-  // very bright, shadow and neutral pixels; preserve hair/text/high contrast.
-  return data[i + 3] === 255 && r > 65 && r < 249 && g > 42 && b > 26 &&
-    r > g + 6 && g > b + 2 && r - b < 90 && r - g < 55;
-};
+// Kept public for existing camera-specific regression tests.
+export { polishPortrait } from './photoBoothPixels';
 
-/** Booth-only: gently attenuate small luminance variations in smooth warm
- * tones in the central portrait region. Never alter chroma or invent detail.
- * The strict edge and neighborhood checks leave text and background alone
- * unless they happen to meet the same warm-tone heuristic. */
-export function polishPortrait(data: Uint8ClampedArray, width: number, height: number): boolean {
-  if (width < 5 || height < 5 || data.length !== width * height * 4 || width * height > 4_200_000) return false;
-  const original = data.slice();
-  let changed = false;
-  const stride = width * 4;
-  const offsets = [-4, 4, -stride, stride];
-  for (let y = Math.max(1, Math.ceil(height * 0.20)); y < Math.min(height - 1, height * 0.80); y++) {
-    for (let x = Math.max(1, Math.ceil(width * 0.18)); x < Math.min(width - 1, width * 0.82); x++) {
-      const dx = (x / width - 0.5) / 0.32, dy = (y / height - 0.5) / 0.30;
-      if (dx * dx + dy * dy > 1) continue;
-      const i = (y * width + x) * 4;
-      if (!skin(original, i)) continue;
-      const middle = luma(original, i);
-      let total = 0, smooth = true;
-      for (const offset of offsets) {
-        const j = i + offset;
-        const neighbor = luma(original, j);
-        if (!skin(original, j) || Math.abs(neighbor - middle) > 16 ||
-          Math.abs(original[j] - original[i]) > 20 || Math.abs(original[j + 1] - original[i + 1]) > 20 || Math.abs(original[j + 2] - original[i + 2]) > 20) {
-          smooth = false; break;
-        }
-        total += neighbor;
-      }
-      if (!smooth) continue;
-      const delta = Math.max(-4, Math.min(4, Math.round((total / 4 - middle) * 0.35)));
-      if (delta === 0) continue;
-      for (let c = 0; c < 3; c++) data[i + c] = original[i + c] + delta;
-      changed = true;
-    }
-  }
-  return changed;
+type PixelResponse={buffer:ArrayBuffer;changed:boolean;sharpened:boolean;denoised:boolean};
+function runPixelWorker(worker:Worker, data:ImageData, options:BoothPixelOptions, signal:AbortSignal):Promise<PixelResponse>{
+  const response=new Promise<PixelResponse>((resolve,reject)=>{
+    const cleanup=()=>{worker.removeEventListener('message',onMessage);worker.removeEventListener('error',onError);signal.removeEventListener('abort',onAbort);};
+    const onMessage=(event:MessageEvent)=>{cleanup();const value=event.data;if(value?.error||!(value?.buffer instanceof ArrayBuffer))reject(new Error('Photo Booth pixel worker failed'));else resolve(value);};
+    const onError=()=>{cleanup();reject(new Error('Photo Booth pixel worker error'));};
+    const onAbort=()=>{cleanup();reject(cancelled());};
+    if(signal.aborted){onAbort();return;}
+    worker.addEventListener('message',onMessage,{once:true});worker.addEventListener('error',onError,{once:true});signal.addEventListener('abort',onAbort,{once:true});
+    try{const buffer=data.data.buffer as ArrayBuffer;worker.postMessage({buffer,options},[buffer]);}catch(error){cleanup();reject(error);}
+  });
+  return boothBounded(response,signal,12000);
 }
 
-async function decodeFrame(blob: Blob): Promise<{ image: CanvasImageSource; release: () => void }> {
+async function decodeFrame(blob: Blob, signal: AbortSignal): Promise<{ image: CanvasImageSource; release: () => void }> {
   if (typeof createImageBitmap === 'function') {
     try {
-      const bitmap = await createImageBitmap(blob);
+      const bitmap = await boothBounded(createImageBitmap(blob),signal,7000,b=>b.close());
       return { image: bitmap, release: () => bitmap.close() };
-    } catch { /* Try the browser's normal image decoder. */ }
+    } catch { check(signal); /* Try the browser's normal image decoder. */ }
   }
   const url = URL.createObjectURL(blob);
   const image = new Image();
   try {
-    image.src = url;
-    await image.decode();
+    const ready = typeof image.decode === 'function' ? (image.src=url,image.decode()) :
+      new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error('Cannot decode camera frame'));image.src=url;});
+    await boothBounded(ready,signal,7000);
     return { image, release: () => URL.revokeObjectURL(url) };
   } catch (error) {
+    image.src='';
     URL.revokeObjectURL(url);
     throw error;
   }
 }
 
-export async function composePhotoBooth(frames: CameraCaptureResult[], signal: AbortSignal, portrait: boolean): Promise<CameraCaptureResult> {
+export async function composePhotoBooth(frames: CameraCaptureResult[], signal: AbortSignal, portrait: boolean, design: BoothDesign = DEFAULT_BOOTH_DESIGN): Promise<CameraCaptureResult> {
   check(signal);
-  const layout = boothLayout(frames);
+  const layout = boothLayout(frames,design);
   const canvas = document.createElement('canvas');
   canvas.width = layout.width; canvas.height = layout.height;
+  let pixelWorker:Worker|null=null;
+  let workerAttempted=false;
   try {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Photo Booth canvas unavailable');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    drawBoothFrame(ctx,getBoothFrame(design.frame),layout.width,layout.height,layout.inset,layout.footer);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    let enhanced = frames.every(frame=>frame.sharpened);
+    let denoised=false;
     for (let i = 0; i < frames.length; i++) {
       check(signal);
-      const { image, release } = await decodeFrame(frames[i].blob);
+      const { image, release } = await decodeFrame(frames[i].blob,signal);
       try {
         check(signal);
-        const rect = getContainedCameraRect(frames[i], layout.cell);
+        const cell=layout.cells[i];
+        const rect = getContainedCameraRect(frames[i], cell);
         if (!rect) throw new Error('Invalid Photo Booth image geometry');
-        const x = Math.round(layout.inset + rect.left), y = Math.round(layout.inset + i * (layout.cell.height + layout.inset) + rect.top);
+        const x = Math.round(cell.left + rect.left), y = Math.round(cell.top + rect.top);
         const width = Math.max(1, Math.floor(rect.width)), height = Math.max(1, Math.floor(rect.height));
         ctx.drawImage(image, x, y, width, height);
-        if (portrait) try {
-          const data = ctx.getImageData(x, y, width, height);
-          if (polishPortrait(data.data, width, height)) ctx.putImageData(data, x, y);
-        } catch { /* Keep original pixels when optional processing is unavailable. */ }
+        // Process actual-sized tiles, not six full-resolution buffers. Apply the
+        // exact selected film before the one final export. No generated detail.
+        if (portrait || design.film !== 'natural' || !frames[i].sharpened) {
+          try {
+            const options={width,height,portrait,sharpen:!frames[i].sharpened,film:design.film};
+            // Lazy one-worker pipeline; transfer one tile at a time, not all
+            // six photos. The view and cancellation controls remain responsive.
+            if(!workerAttempted){
+              workerAttempted=true;
+              try{if(typeof Worker==='function'&&typeof ImageData==='function')pixelWorker=new Worker(new URL('./photoBoothPixels.worker.ts',import.meta.url),{type:'module'});}catch{pixelWorker=null;}
+            }
+            let processed=false;
+            if(pixelWorker){
+              try{
+                const result=await runPixelWorker(pixelWorker,ctx.getImageData(x,y,width,height),options,signal);
+                check(signal);
+                if(result.changed)ctx.putImageData(new ImageData(new Uint8ClampedArray(result.buffer),width,height),x,y);
+                enhanced ||= result.sharpened;
+                denoised ||= result.denoised;
+                processed=true;
+              }catch{
+                pixelWorker.terminate();pixelWorker=null;check(signal);
+              }
+            }
+            if(!processed){
+              const data=ctx.getImageData(x,y,width,height);
+              const result=processBoothPixels(data.data,options);
+              if(result.changed)ctx.putImageData(data,x,y);
+              enhanced ||= result.sharpened;
+                denoised ||= result.denoised;
+            }
+          } catch {
+            check(signal);
+            // A local canvas readback may fail on constrained devices. Prefer
+            // the standardized filter rendering path; never claim an effect applied if unavailable.
+            if(design.film!=='natural'){
+              if(typeof ctx.filter!=='string') throw new Error('Photo Booth filter unavailable');
+              ctx.filter=boothFilmCss(design.film);
+              if(ctx.filter==='none') throw new Error('Photo Booth filter unavailable');
+              ctx.drawImage(image,x,y,width,height);ctx.filter='none';
+            }
+          }
+        }
       } finally { release(); }
-      // Permit cancellation/repaint between tiles, not per-pixel work.
-      await pause(signal, 0);
+      await boothPause(signal, 0);
     }
-    const encode = (quality: number) => new Promise<Blob>((resolve, reject) => {
+    const encode = (quality: number) => boothBounded(new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(blob => blob?.type === 'image/jpeg' && blob.size > 0 ? resolve(blob) : reject(new Error('Photo Booth export unavailable')), 'image/jpeg', quality);
-    });
+    }),signal,10000);
     let blob = await encode(0.97);
     check(signal);
     if (blob.size > CAMERA_MAX_BYTES) blob = await encode(0.93);
     check(signal);
     if (blob.size > CAMERA_MAX_BYTES) throw new Error('Photo Booth attachment too large');
-    return { blob, width: layout.width, height: layout.height, source: frames.every(frame => frame.source === 'still') ? 'still' : 'video', sharpened: frames.every(frame => frame.sharpened) };
-  } finally { canvas.width = 0; canvas.height = 0; }
+    return { blob, width: layout.width, height: layout.height, source: frames.every(frame => frame.source === 'still') ? 'still' : 'video', sharpened: enhanced, denoised };
+  } finally { pixelWorker?.terminate();canvas.width = 0; canvas.height = 0; }
 }
