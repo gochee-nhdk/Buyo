@@ -290,6 +290,43 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+type AudioSubmissionFailure = { message: string; retainAudio: boolean };
+
+export function describeAudioSubmissionFailure(error: unknown): AudioSubmissionFailure {
+  const err = error as { response?: { status?: number; data?: { errorCode?: string; errorCategory?: string; needsApiKey?: boolean } }; code?: string } | undefined;
+  const status = err?.response?.status;
+  const details = err?.response?.data;
+  const code = details?.errorCode;
+  if (details?.needsApiKey || code === 'NO_KEY' || code === 'INVALID_KEY' || status === 401 || status === 403) {
+    return { message: 'Khóa API âm thanh chưa khả dụng hoặc không có quyền. Kiểm tra Cài đặt AI rồi thử lại bản ghi.', retainAudio: true };
+  }
+  if (code === 'QUOTA' || status === 429 || status === 402) {
+    return { message: 'Nhà cung cấp AI đã hết hạn mức hoặc đang giới hạn yêu cầu. Chờ một lúc rồi thử lại bản ghi.', retainAudio: true };
+  }
+  if (status === 413 || (status === 400 && !code) || status === 422) {
+    return { message: 'Định dạng hoặc dung lượng bản ghi không được dịch vụ hỗ trợ. Hãy ghi lại một đoạn ngắn hơn.', retainAudio: false };
+  }
+  if (details?.errorCategory === 'CONFIRMED_REJECTION') {
+    return { message: 'Nhà cung cấp đã từ chối yêu cầu chuyển giọng nói. Kiểm tra mô hình/khóa AI hoặc chọn cấu hình khác rồi thử lại bản ghi.', retainAudio: true };
+  }
+  if (details?.errorCategory === 'OUTPUT_TRUNCATED') {
+    return { message: 'Bản chép AI chưa đầy đủ do giới hạn độ dài. Chưa chèn nội dung thiếu vào ghi chú; hãy ghi lại các đoạn ngắn hơn.', retainAudio: true };
+  }
+  if (code === 'OUTCOME_UNCERTAIN' || status === 503 || status === 502 || status === 504 || err?.code === 'ECONNABORTED' || err?.code === 'ERR_NETWORK') {
+    const reason = details?.errorCategory === 'UPSTREAM_OVERLOAD' ? 'Nhà cung cấp AI đang quá tải.' :
+      details?.errorCategory === 'TIMEOUT' || err?.code === 'ECONNABORTED' || status === 504 ? 'Dịch vụ AI phản hồi quá lâu.' :
+      'Chưa nhận được phản hồi AI do sự cố kết nối hoặc dịch vụ.';
+    return { message: reason + ' Bản ghi vẫn được giữ tạm trên thiết bị. Chỉ thử lại khi bạn chọn; yêu cầu trước có thể đã được tính hạn mức.', retainAudio: true };
+  }
+  if (status === 404) {
+    return { message: 'Dịch vụ chuyển giọng nói hiện không khả dụng. Hãy cập nhật ứng dụng rồi thử lại bản ghi.', retainAudio: true };
+  }
+  return { message: 'Chưa thể hoàn tất chuyển giọng nói AI. Bản ghi vẫn được giữ tạm trên thiết bị; bạn có thể thử lại.', retainAudio: true };
+}
+
+const RETAINED_AUDIO_MS = 5 * 60 * 1000;
+type RetainedAudioClip = { blob: Blob; language: VoiceDictationLang };
+
 export interface UseVoiceDictationOptions {
   onFinalTranscript: (text: string) => void;
   onError?: (message: string) => void;
@@ -307,6 +344,9 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [aiFallbackSuggested, setAiFallbackSuggested] = useState(false);
+  const [hasRetryAudio, setHasRetryAudio] = useState(false);
+  const retryAudioRef = useRef<RetainedAudioClip | null>(null);
+  const retryAudioTimerRef = useRef<number | null>(null);
 
   const phaseRef = useRef<'idle' | 'starting' | 'live' | 'recording' | 'stopping' | 'transcribing'>('idle');
   const abortTranscriptionRef = useRef<AbortController | null>(null);
@@ -477,9 +517,19 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     }
   }, []);
 
+  const clearRetryAudio = useCallback(() => {
+    retryAudioRef.current = null;
+    setHasRetryAudio(false);
+    if (retryAudioTimerRef.current !== null) {
+      window.clearTimeout(retryAudioTimerRef.current);
+      retryAudioTimerRef.current = null;
+    }
+  }, []);
+
   const cancel = useCallback(() => {
     // Invalidate all asynchronous work before releasing devices. Cancellation never uploads audio.
     ++sessionEpochRef.current;
+    clearRetryAudio();
     phaseRef.current = 'idle';
     shouldKeepListeningRef.current = false;
     clearTimers();
@@ -505,7 +555,7 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     setIsStopping(false);
     setIsListening(false);
     setIsTranscribingAi(false);
-  }, [clearTimers, stopMediaTracks]);
+  }, [clearRetryAudio, clearTimers, stopMediaTracks]);
 
   const stop = useCallback(() => {
     const phase = phaseRef.current;
@@ -734,6 +784,77 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     [cancel, commitTranscript, flushUncommittedInterim, reportError, startElapsedTimer]
   );
 
+  const submitAudioClip = useCallback(async (clip: RetainedAudioClip, epoch: number) => {
+    if (epoch !== sessionEpochRef.current) return;
+    clearRetryAudio();
+    phaseRef.current = 'transcribing';
+    setIsTranscribingAi(true);
+    setErrorMessage(null);
+    const controller = new AbortController();
+    abortTranscriptionRef.current = controller;
+    let failure: AudioSubmissionFailure | null = null;
+    try {
+      const credentials = getEligibleAudioCredentials();
+      if (!credentials.length) {
+        failure = describeAudioSubmissionFailure({ response: { status: 400, data: { errorCode: 'NO_KEY' } } });
+        return;
+      }
+      const audioDataUrl = await blobToDataUrl(clip.blob);
+      if (epoch !== sessionEpochRef.current) return;
+      const { data } = await api.post<{
+        success?: boolean; text?: string; errorCode?: string; errorCategory?: string; needsApiKey?: boolean;
+      }>(
+        '/ai/transcribe-audio',
+        { audioDataUrl, language: clip.language, credentials },
+        { suppressErrorToast: true, signal: controller.signal, timeout: 36000 }
+      );
+      if (epoch !== sessionEpochRef.current) return;
+      if (!data?.success) {
+        failure = describeAudioSubmissionFailure({ response: { data } });
+        return;
+      }
+      const transcript = applyVietnameseSpokenPunctuation(data.text || '', clip.language);
+      if (transcript) {
+        // A local insertion failure is not a provider failure; do not offer a paid replay.
+        try { onFinalRef.current(transcript); }
+        catch { reportError('AI đã chép lời nhưng không chèn được vào ghi chú. Hãy kiểm tra ghi chú hiện tại; không tự gửi lại bản ghi.'); }
+      } else reportError('AI không nhận được lời nói rõ ràng từ đoạn ghi âm.');
+    } catch (err) {
+      if (epoch === sessionEpochRef.current) failure = describeAudioSubmissionFailure(err);
+    } finally {
+      if (epoch === sessionEpochRef.current) {
+        cancel();
+        if (failure) {
+          if (failure.retainAudio) {
+            // Retain only a bounded Blob in memory: never localStorage, IndexedDB or auto-upload.
+            retryAudioRef.current = clip;
+            setHasRetryAudio(true);
+            const retainedEpoch = sessionEpochRef.current;
+            retryAudioTimerRef.current = window.setTimeout(() => {
+              if (retainedEpoch !== sessionEpochRef.current || retryAudioRef.current !== clip) return;
+              clearRetryAudio();
+              setErrorMessage('Bản ghi tạm đã hết hạn. Hãy bắt đầu ghi âm mới.');
+            }, RETAINED_AUDIO_MS);
+          }
+          reportError(failure.message);
+        }
+      }
+    }
+  }, [cancel, clearRetryAudio, reportError]);
+
+  const retryAudio = useCallback(() => {
+    const clip = retryAudioRef.current;
+    if (phaseRef.current !== 'idle' || !clip) return;
+    const epoch = ++sessionEpochRef.current;
+    void submitAudioClip(clip, epoch);
+  }, [submitAudioClip]);
+
+  const discardRetryAudio = useCallback(() => {
+    if (phaseRef.current !== 'idle') return;
+    clearRetryAudio();
+    setErrorMessage(null);
+  }, [clearRetryAudio]);
+
   const startAiRecording = useCallback(
     async (activeLang: VoiceDictationLang) => {
       if (
@@ -830,41 +951,8 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
             return;
           }
 
-          phaseRef.current = 'transcribing';
-          setIsTranscribingAi(true);
-          const controller = new AbortController();
-          abortTranscriptionRef.current = controller;
-          try {
-            const audioDataUrl = await blobToDataUrl(blob);
-            if (epoch !== sessionEpochRef.current) return;
-            const credentials = getEligibleAudioCredentials();
-            if (!credentials.length) throw new Error('Khóa API âm thanh không còn khả dụng. Vui lòng kiểm tra Cài đặt.');
-            const { data } = await api.post<{
-              success?: boolean;
-              text?: string;
-              message?: string;
-              error?: string;
-            }>(
-              '/ai/transcribe-audio',
-              {
-                audioDataUrl,
-                language: activeLang,
-                ...(credentials.length > 0 ? { credentials } : {}),
-              },
-              { suppressErrorToast: true, signal: controller.signal }
-            );
-            if (epoch !== sessionEpochRef.current) return;
-            if (!data?.success) {
-              throw new Error(data?.message || data?.error || 'Không thể chuyển giọng nói thành văn bản.');
-            }
-            const transcript = applyVietnameseSpokenPunctuation(data.text || '', activeLang);
-            if (transcript) onFinalRef.current(transcript);
-            else reportError('AI không nhận được lời nói rõ ràng từ đoạn ghi âm.');
-          } catch (err) {
-            if (epoch === sessionEpochRef.current) reportError(err instanceof Error ? err.message : 'Lỗi khi chuyển giọng nói AI.');
-          } finally {
-            if (epoch === sessionEpochRef.current) cancel();
-          }
+          // Provider request is started exactly once for this recording.
+          await submitAudioClip({ blob, language: activeLang }, epoch);
         };
 
         mediaRecorderRef.current = recorder;
@@ -883,11 +971,11 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         }
       }
     },
-    [cancel, clearTimers, reportError, startElapsedTimer, startStreamAudioMeter, stopMediaTracks]
+    [cancel, clearTimers, reportError, startElapsedTimer, startStreamAudioMeter, stopMediaTracks, submitAudioClip]
   );
 
   const start = useCallback(() => {
-    if (phaseRef.current !== 'idle') return;
+    if (phaseRef.current !== 'idle' || retryAudioRef.current) return;
     const shouldUseAi = engine === 'ai' || !isSpeechApiSupported || lang === 'auto';
     if (shouldUseAi) {
       setEngine('ai');
@@ -906,13 +994,13 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   // Finish the old recording first. No delayed, untracked automatic mic reopening.
   // The chosen setting applies to the next explicitly started session.
   const changeLanguage = useCallback((nextLang: VoiceDictationLang) => {
-    if (phaseRef.current !== 'idle') return;
+    if (phaseRef.current !== 'idle' || retryAudioRef.current) return;
     setLang(nextLang);
     if (nextLang === 'auto') setEngine('ai');
   }, []);
 
   const changeEngine = useCallback((nextEngine: VoiceDictationEngine) => {
-    if (phaseRef.current !== 'idle') return;
+    if (phaseRef.current !== 'idle' || retryAudioRef.current) return;
     if (nextEngine === 'live' && lang === 'auto') setLang('vi-VN');
     setEngine(nextEngine);
     setAiFallbackSuggested(false);
@@ -937,6 +1025,9 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     elapsedSeconds,
     errorMessage,
     aiFallbackSuggested,
+    hasRetryAudio,
+    retryAudio,
+    discardRetryAudio,
     isSpeechApiSupported,
     start,
     stop,

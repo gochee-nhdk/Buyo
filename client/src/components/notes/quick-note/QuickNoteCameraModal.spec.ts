@@ -17,34 +17,49 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 vi.mock('@/components/ui/AppleLiquidDialog',()=>({AppleLiquidDialog:()=>null}));
-vi.mock('@/components/ui/AppleIcon',()=>Object.fromEntries(['SFCameraFill','SFArrowClockwise','SFCheckmark','SFExclamationmarkTriangleFill','SFXmark'].map(k=>[k,()=>null])));
+vi.mock('@/components/ui/AppleIcon',()=>Object.fromEntries(['SFCameraFill','SFArrowClockwise','SFCheckmark','SFExclamationmarkTriangleFill','SFXmark','SFBoltFill','SFBoltSlash','SFSunMaxFill','SFSquareGrid3x3'].map(k=>[k,()=>null])));
 import { QuickNoteCameraModal } from './QuickNoteCameraModal';
 
 const video = {srcObject:null as unknown, play:vi.fn().mockResolvedValue(undefined), videoWidth:1920,videoHeight:1080,readyState:4};
 const getUserMedia=vi.fn();
 const onClose=vi.fn();
 const onCapture=vi.fn();
+const onUseNativeCamera=vi.fn();
 const draw=vi.fn();
-const canvas={width:0,height:0,getContext:()=>({translate:vi.fn(),scale:vi.fn(),drawImage:draw}),toDataURL:()=> 'data:image/jpeg;base64,AAAA'};
+const toBlob=vi.fn((callback: (blob: Blob) => void)=>callback(new Blob(['jpeg'],{type:'image/jpeg'})));
+const canvas={width:0,height:0,getContext:()=>({setTransform:vi.fn(),drawImage:draw}),toBlob};
+const stage={clientWidth:1000,clientHeight:800};
 const children = (node:any): any[] => !node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(children):[node,...children(node.props?.children)];
 function render(open=true) {
   h.cursor=0;
-  const tree=QuickNoteCameraModal({isOpen:open,onClose,onCapture}) as ReactElement<any>;
+  const tree=QuickNoteCameraModal({isOpen:open,onClose,onCapture,onUseNativeCamera}) as ReactElement<any>;
   const nodes=children(tree);
   const element=nodes.find(n=>n.type==='video');
   if(element?.props?.ref)element.props.ref.current=video;
+  const stageElement=nodes.find(n=>n.type==='div'&&n.props.ref);
+  if(stageElement?.props?.ref)stageElement.props.ref.current=stage;
   const effects=h.effects.splice(0);effects.forEach(fn=>fn());
   return {tree,nodes,element,button:(name:string)=>nodes.find(n=>n.type==='button'&&(n.props['aria-label']===name||n.props.children===name||children(n.props.children).some(c=>c.props?.children===name)))};
 }
-const flush=async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve();};
-const stream=()=>{const track={stop:vi.fn(),addEventListener:vi.fn()};return {track,getTracks:()=>[track],getVideoTracks:()=>[track]}};
+const flush=async()=>{for(let i=0;i<12;i++) await Promise.resolve();};
+const stream=(hasTorch=false)=>{
+  let torch=false;
+  const track={readyState:'live',stop:vi.fn(),addEventListener:vi.fn(),
+    getCapabilities:()=>({torch:hasTorch}),getConstraints:()=>({width:{ideal:2560}}),getSettings:()=>({torch,facingMode:'environment'}),
+    applyConstraints:vi.fn(async(input:any)=>{const next=input.advanced?.find((entry:any)=>typeof entry.torch==='boolean')?.torch;if(typeof next==='boolean')torch=next;}),
+  };return {track,getTracks:()=>[track],getVideoTracks:()=>[track]};
+};
 beforeEach(()=>{
   h.slots=[];h.effects=[];vi.clearAllMocks();video.srcObject=null;
   vi.stubGlobal('navigator',{mediaDevices:{getUserMedia}});
   vi.stubGlobal('document',{createElement:()=>canvas});
-  vi.stubGlobal('fetch',vi.fn().mockResolvedValue({blob:async()=>new Blob(['jpeg'],{type:'image/jpeg'})}));
+  vi.stubGlobal('ImageCapture',undefined);
+  vi.stubGlobal('createImageBitmap',undefined);
+  vi.spyOn(URL,'createObjectURL').mockReturnValue('blob:camera-preview');
+  vi.spyOn(URL,'revokeObjectURL').mockImplementation(()=>{});
+  toBlob.mockImplementation((callback)=>callback(new Blob(['jpeg'],{type:'image/jpeg'})));
 });
-afterEach(()=>{for(const slot of h.slots)slot?.cleanup?.();vi.unstubAllGlobals();});
+afterEach(()=>{for(const slot of h.slots)slot?.cleanup?.();vi.unstubAllGlobals();vi.restoreAllMocks();});
 describe('camera lifecycle and responsive viewfinder',()=>{
   it('stops a late permission result after closing the camera',async()=>{
     let grant!: (s:any)=>void;getUserMedia.mockReturnValueOnce(new Promise(resolve=>{grant=resolve;}));
@@ -62,12 +77,13 @@ describe('camera lifecycle and responsive viewfinder',()=>{
     let view=render();expect(view.tree.props.contentClassName).toContain('max-w-[1120px]');
     expect(view.element.props.className).toContain('object-contain');expect(view.button('Chụp ảnh').props.disabled).toBe(true);
     view.element.props.onLoadedData();view=render();expect(view.button('Chụp ảnh').props.disabled).toBe(false);
-    view.button('Chụp ảnh').props.onClick();render();
-    expect(draw).toHaveBeenCalledWith(video,0,0,1920,1080);
+    view.button('Chụp ảnh').props.onClick();await flush();render();
+    expect(draw).toHaveBeenCalledWith(video,0,0,1920,1080,0,0,1920,1080);
+    expect(toBlob).toHaveBeenCalledWith(expect.any(Function),'image/jpeg',0.97);
     expect(s.track.stop).toHaveBeenCalledOnce();
   });
   it('does not close or lose preview when saving fails, ignores duplicate confirmation',async()=>{
-    getUserMedia.mockResolvedValueOnce(stream());render();await flush();let view=render();view.element.props.onLoadedData();render().button('Chụp ảnh').props.onClick();
+    getUserMedia.mockResolvedValueOnce(stream());render();await flush();let view=render();view.element.props.onLoadedData();render().button('Chụp ảnh').props.onClick();await flush();
     view=render();
     let finish!: (ok:boolean)=>void;onCapture.mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}));
     const save=view.button('Chèn vào ghi chú');const a=save.props.onClick();const b=save.props.onClick();await flush();await b;
@@ -76,4 +92,48 @@ describe('camera lifecycle and responsive viewfinder',()=>{
     onCapture.mockResolvedValueOnce(true);await view.button('Chèn vào ghi chú').props.onClick();
     expect(onClose).toHaveBeenCalledOnce();
   });
+  it('aligns a toggleable rule-of-thirds grid to the actual contained live video frame',async()=>{
+    getUserMedia.mockResolvedValueOnce(stream());render();await flush();let view=render();view.element.props.onLoadedData();view=render();
+    const grid=view.nodes.find(n=>n.props?.['data-camera-grid']===true);
+    expect(grid.props.style).toEqual({left:0,top:118.75,width:1000,height:562.5});
+    expect(grid.props['aria-hidden']).toBe('true');
+    expect(view.button('Lưới bố cục 3 × 3').props['aria-pressed']).toBe(true);
+    view.button('Lưới bố cục 3 × 3').props.onClick();
+    expect(render().nodes.some(n=>n.props?.['data-camera-grid']===true)).toBe(false);
+  });
+  it('uses real confirmed hardware torch and releases the light before stopping the stream',async()=>{
+    const s=stream(true);getUserMedia.mockResolvedValueOnce(s);render();await flush();let view=render();view.element.props.onLoadedData();
+    render().button('Đèn camera').props.onClick();await flush();
+    view=render();expect(view.button('Đèn camera').props['aria-pressed']).toBe(true);
+    expect(s.track.applyConstraints).toHaveBeenCalledWith({width:{ideal:2560},advanced:[{torch:true}]});
+    view.button('Đóng camera').props.onClick();await flush();
+    expect(s.track.applyConstraints).toHaveBeenCalledWith({width:{ideal:2560},advanced:[{torch:false}]});
+    expect(s.track.stop).toHaveBeenCalledOnce();
+  });
+  it('clearly disables unsupported hardware flash and offers a steady optional screen surround',async()=>{
+    const s=stream();getUserMedia.mockResolvedValueOnce(s);render();await flush();let view=render();view.element.props.onLoadedData();view=render();
+    expect(view.button('Flash khi chụp').props.disabled).toBe(true);
+    const light=view.button('Đèn màn hình (không phải flash)');expect(light.props['aria-pressed']).toBe(false);
+    light.props.onClick();view=render();
+    expect(view.button('Đèn màn hình (không phải flash)').props['aria-pressed']).toBe(true);
+    expect(view.nodes.some(n=>String(n.props?.className).includes('bg-[#fff7e8]'))).toBe(true);
+    expect(s.track.applyConstraints).not.toHaveBeenCalled();
+    view.button('Chụp ảnh').props.onClick();await flush();view=render();
+    expect(view.nodes.some(n=>String(n.props?.className).includes('bg-[#fff7e8]'))).toBe(false);
+    expect(draw).toHaveBeenCalledWith(video,0,0,1920,1080,0,0,1920,1080);
+  });
+  it('ignores late encoding after closing and does not publish a preview or file',async()=>{
+    let finish!: (blob:Blob)=>void;
+    toBlob.mockImplementationOnce((callback)=>{finish=callback;});
+    const s=stream();getUserMedia.mockResolvedValueOnce(s);render();await flush();let view=render();view.element.props.onLoadedData();
+    view=render();view.button('Chụp ảnh').props.onClick();render().button('Đóng camera').props.onClick();render(false);
+    finish(new Blob(['late'],{type:'image/jpeg'}));await flush();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();expect(onCapture).not.toHaveBeenCalled();expect(s.track.stop).toHaveBeenCalledOnce();
+  });
+  it('native camera fallback closes and releases the current live camera first',async()=>{
+    const s=stream();getUserMedia.mockResolvedValueOnce(s);render();await flush();
+    render().button('Camera thiết bị').props.onClick();
+    expect(onClose).toHaveBeenCalledOnce();expect(onUseNativeCamera).toHaveBeenCalledOnce();expect(s.track.stop).toHaveBeenCalledOnce();
+  });
+
 });

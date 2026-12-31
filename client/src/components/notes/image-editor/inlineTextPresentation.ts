@@ -3,6 +3,19 @@ import { motionTokens } from '@/lib/motion';
 const FRAME_INSET = 4;
 const FRAME_HPAD = 23;
 
+/** The hint is presentation-only; both visual nodes change without replacing the IME DOM. */
+export function updateInlineTextEmptyChrome(
+  frame: Pick<HTMLElement, 'dataset'> | null,
+  input: Pick<HTMLElement, 'dataset'> | null,
+  text: string
+): boolean {
+  const empty = text.length === 0;
+  const state = String(empty);
+  if (frame) frame.dataset.empty = state;
+  if (input) input.dataset.empty = state;
+  return empty;
+}
+
 /** Width/position are unzoomed CSS pixels. The empty hint is UI, not the annotation font. */
 export function getInlineTextFrameGeometry({
   imageWidth,

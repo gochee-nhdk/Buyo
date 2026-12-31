@@ -64,6 +64,7 @@ import {
   isImageFile,
 } from './quick-note/quickNoteMediaValidation';
 import { QuickNoteVoiceBar } from './quick-note/QuickNoteVoiceBar';
+import { CAMERA_MAX_EDGE } from './quick-note/cameraCapture';
 import { useVoiceDictation } from '@/hooks/useVoiceDictation';
 import type { LiveTextStatus } from '@/components/notes/LiveTextOverlay';
 const QuickNoteCameraModal = React.lazy(() =>
@@ -208,10 +209,15 @@ import { logRecoveredError } from '@/lib/logger';
 const prepareNoteImage = async (
   file: File,
   fallbackName: string,
+  cameraQuality = false,
 ): Promise<{ image?: NoteImageAttachment; html: string; originalOnly: boolean }> => {
   const name = file.name || fallbackName;
   try {
-    const { dataUrl, size } = await compressImageFile(file);
+    // Modal output is already bounded and passes through byte-for-byte after
+    // decoding. Native camera fallback gets the same high-quality target.
+    const { dataUrl, size } = cameraQuality
+      ? await compressImageFile(file, CAMERA_MAX_EDGE, CAMERA_MAX_EDGE, 0.97)
+      : await compressImageFile(file);
     const image: NoteImageAttachment = {
       id: 'img_' + crypto.randomUUID(),
       url: dataUrl,
@@ -1552,7 +1558,7 @@ export const QuickNoteWindow: React.FC = () => {
   const mediaContextRef = useRef({ noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen });
   mediaContextRef.current = { noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen };
   const handleInsertImageFiles = useCallback(
-    async (files: File[]) => {
+    async (files: File[], cameraQuality = false) => {
       if (!files.length || !activeNote || isNoteLocked) return false;
       const targetNoteId = activeNote.id;
       if (editorMode === 'checklist') {
@@ -1573,7 +1579,7 @@ export const QuickNoteWindow: React.FC = () => {
         const originalOnlyNames: string[] = [];
         for (let i = 0; i < validImages.length; i += 1) {
           const file = validImages[i];
-          const prepared = await prepareNoteImage(file, `Anh_${i + 1}.jpg`);
+          const prepared = await prepareNoteImage(file, `Anh_${i + 1}.jpg`, cameraQuality);
           if (prepared.image) newAttachments.push(prepared.image);
           if (prepared.originalOnly) originalOnlyNames.push(file.name);
           combinedHtml += prepared.html;
@@ -1622,28 +1628,60 @@ export const QuickNoteWindow: React.FC = () => {
       await handleInsertImageFiles(files);
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
-      if (cameraInputRef.current) cameraInputRef.current.value = '';
     }
   };
 
   const cameraTargetNoteRef = useRef<string | null>(null);
+  const nativeCameraTargetNoteRef = useRef<string | null>(null);
   useEffect(() => {
     if (!isOpen || isNoteLocked || editorMode !== 'text' ||
       (cameraTargetNoteRef.current && cameraTargetNoteRef.current !== activeNoteId)) {
       cameraTargetNoteRef.current = null;
       setShowCameraModal(false);
     }
+    if (!isOpen || isNoteLocked || editorMode !== 'text' ||
+      (nativeCameraTargetNoteRef.current && nativeCameraTargetNoteRef.current !== activeNoteId)) {
+      nativeCameraTargetNoteRef.current = null;
+    }
   }, [isOpen, isNoteLocked, editorMode, activeNoteId]);
+
+  const handleNativeCamera = () => {
+    const context = mediaContextRef.current;
+    if (!context.noteId || !context.isOpen || context.locked || context.mode !== 'text' || !cameraInputRef.current) return;
+    nativeCameraTargetNoteRef.current = context.noteId;
+    cameraInputRef.current.click();
+  };
+
+  const handleNativeCameraCaptured = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    const targetNoteId = nativeCameraTargetNoteRef.current;
+    nativeCameraTargetNoteRef.current = null;
+    // A system camera can return later, after note selection changes. Never
+    // attach its result to a different, locked, checklist, or closed note.
+    const context = mediaContextRef.current;
+    try {
+      if (!files.length) return;
+      if (!targetNoteId || targetNoteId !== activeNoteIdRef.current || context.noteId !== targetNoteId ||
+          context.mode !== 'text' || context.locked || !context.isOpen) {
+        toast.error('Ghi chú đã thay đổi. Ảnh camera chưa được chèn để tránh lưu nhầm.');
+        return;
+      }
+      await handleInsertImageFiles(files, true);
+    } finally {
+      if (cameraInputRef.current) cameraInputRef.current.value = '';
+    }
+  };
 
   const handleTriggerCamera = () => {
     if (!activeNoteIdRef.current || isNoteLocked || editorMode !== 'text') return;
     setShowImagePickerMenu(false);
-    const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-    if (isCoarsePointer) {
-      cameraInputRef.current?.click();
-    } else {
+    // Mobile can now use the same grid/lighting/quality UI as desktop, with
+    // an explicit native camera fallback available for browser/device limits.
+    if (typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function') {
       cameraTargetNoteRef.current = activeNoteIdRef.current;
       setShowCameraModal(true);
+    } else {
+      handleNativeCamera();
     }
   };
 
@@ -1759,11 +1797,19 @@ export const QuickNoteWindow: React.FC = () => {
   });
 
   const handleVoiceStart = () => {
-    if (isNoteLocked || !activeNoteIdRef.current) return;
+    if (isNoteLocked || !activeNoteIdRef.current || voiceDictation.hasRetryAudio) return;
     dictationTargetNoteIdRef.current = activeNoteIdRef.current;
     dictationModeRef.current = editorMode;
     setShowVoiceHud(true);
     voiceDictation.start();
+  };
+  const handleVoiceRetry = () => {
+    // Retry only the original session; never retarget an old clip to a newly selected note.
+    if (!isOpen || isNoteLocked || isCompactWindow || dictationTargetNoteIdRef.current !== activeNoteIdRef.current || dictationModeRef.current !== editorMode) {
+      voiceDictation.cancel();
+      return;
+    }
+    voiceDictation.retryAudio();
   };
   const handleVoiceCancel = useCallback(() => {
     dictationTargetNoteIdRef.current = null;
@@ -7015,6 +7061,9 @@ export const QuickNoteWindow: React.FC = () => {
                     isStarting={voiceDictation.isStarting}
                     isStopping={voiceDictation.isStopping}
                     errorMessage={voiceDictation.errorMessage}
+                    hasRetryAudio={voiceDictation.hasRetryAudio}
+                    onRetryAudio={handleVoiceRetry}
+                    onDiscardRetryAudio={voiceDictation.discardRetryAudio}
                     onStart={handleVoiceStart}
                     onCancel={handleVoiceCancel}
                     isListening={voiceDictation.isListening}
@@ -7041,7 +7090,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleVoiceToggle}
-                      disabled={voiceDictation.isTranscribingAi || voiceDictation.isStopping}
+                      disabled={voiceDictation.isTranscribingAi || voiceDictation.isStopping || voiceDictation.hasRetryAudio}
                       className={cn(
                         'w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring touch-manipulation cursor-pointer active:scale-90',
                         voiceDictation.isListening
@@ -7070,7 +7119,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <input
                       type="file"
                       ref={cameraInputRef}
-                      onChange={handlePickImages}
+                      onChange={handleNativeCameraCaptured}
                       accept="image/*"
                       capture="environment"
                       className="hidden"
@@ -7177,7 +7226,7 @@ export const QuickNoteWindow: React.FC = () => {
                     {/* 2. Nút Nhập giọng nói (Talk-to-Text tiếng Việt & đa ngôn ngữ) */}
                     <button
                       type="button"
-                      disabled={voiceDictation.isTranscribingAi || voiceDictation.isStopping}
+                      disabled={voiceDictation.isTranscribingAi || voiceDictation.isStopping || voiceDictation.hasRetryAudio}
                       onClick={handleVoiceToggle}
                       className={cn(
                         'w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring touch-manipulation cursor-pointer active:scale-90',
@@ -7525,16 +7574,17 @@ export const QuickNoteWindow: React.FC = () => {
       )}
 
 
-      {/* ─────────────────── Desktop Camera Capture Modal (Kept mounted after first open for 120fps exit animation) ─────────────────── */}
+      {/* ─────────────────── Responsive Camera Capture Modal (Kept mounted after first open for exit animation) ─────────────────── */}
       {(showCameraModal || hasOpenedCameraModal) && (
         <ErrorBoundary compact resetKey={showCameraModal ? 1 : 0} fallbackTitle="Cửa sổ chụp hình gặp sự cố">
           <React.Suspense fallback={null}>
             <QuickNoteCameraModal
               isOpen={showCameraModal}
               onClose={() => { cameraTargetNoteRef.current = null; setShowCameraModal(false); }}
+              onUseNativeCamera={handleNativeCamera}
               onCapture={async (file) => {
                 if (!cameraTargetNoteRef.current || cameraTargetNoteRef.current !== activeNoteIdRef.current || isNoteLocked || editorMode !== 'text') return false;
-                return handleInsertImageFiles([file]);
+                return handleInsertImageFiles([file], true);
               }}
             />
           </React.Suspense>

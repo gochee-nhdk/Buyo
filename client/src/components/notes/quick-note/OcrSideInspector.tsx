@@ -72,7 +72,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
       const trimmedDraft = ocrDraftText.trim();
       const trimmedFull = (liveTextStatus.fullText || '').trim();
       if (trimmedDraft && trimmedDraft !== trimmedFull) {
-        return extractSmartChipsFromText(trimmedDraft);
+        return extractSmartChipsFromText(trimmedDraft, { unverifiedOcr: true });
       }
       return liveTextStatus.smartChips || [];
     }, [ocrDraftText, liveTextStatus.fullText, liveTextStatus.smartChips]);

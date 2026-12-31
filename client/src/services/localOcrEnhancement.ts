@@ -156,3 +156,181 @@ export function mergeRecoveredDarkUiRegion(base: readonly LiveTextLine[], recove
   }
   return [...base.filter(line => !old.includes(line)), better];
 }
+
+export interface LightUiTile extends DarkUiRegion {
+  background: number;
+  score: number;
+}
+
+/** Rank bright screenshot tiles by faint edge evidence not covered by OCR.
+ * Keep original pixel coordinates; a coarse coverage mask bounds work even
+ * on many-column screenshots. Dark/photo-heavy tiles stay on the base pass. */
+export function selectFaintUiTiles(rgba: Uint8ClampedArray, width: number, height: number,
+  lines: readonly LiveTextLine[], limit = 6): LightUiTile[] {
+  if (Math.max(width, height) < 1400 || rgba.length < width * height * 4) return [];
+  const step = 4, cols = Math.ceil(width / step), rows = Math.ceil(height / step);
+  const covered = new Uint8Array(cols * rows);
+  for (const line of lines) for (const word of line.words ?? []) {
+    const b = word.bbox;
+    for (let y = Math.max(0, Math.floor(b.y0 * height / step) - 1); y < Math.min(rows, Math.ceil(b.y1 * height / step) + 1); y++) {
+      covered.fill(1, y * cols + Math.max(0, Math.floor(b.x0 * width / step) - 1),
+        y * cols + Math.min(cols, Math.ceil(b.x1 * width / step) + 1));
+    }
+  }
+  const read = (x: number, y: number) => {
+    const i = (y * width + x) * 4;
+    return Math.round(rgba[i] * .299 + rgba[i + 1] * .587 + rgba[i + 2] * .114);
+  };
+  const xCount = Math.min(4, Math.ceil(width / 920)), yCount = Math.min(4, Math.ceil(height / 750));
+  const result: LightUiTile[] = [];
+  for (let iy = 0; iy < yCount; iy++) for (let ix = 0; ix < xCount; ix++) {
+    const x0 = Math.max(0, Math.floor(ix * width / xCount) - 48);
+    const x1 = Math.min(width, Math.ceil((ix + 1) * width / xCount) + 48);
+    const y0 = Math.max(0, Math.floor(iy * height / yCount) - 48);
+    const y1 = Math.min(height, Math.ceil((iy + 1) * height / yCount) + 48);
+    const histogram = new Uint32Array(256);
+    let total = 0, bright = 0;
+    for (let y = y0 + 2; y < y1 - 2; y += step) for (let x = x0 + 2; x < x1 - 2; x += step) {
+      const v = read(x, y);
+      histogram[v]++; total++; if (v >= 218) bright++;
+    }
+    if (!total || bright / total < .78) continue;
+    let cumulative = 0, background = 255;
+    for (let v = 0; v < 256; v++) {
+      cumulative += histogram[v];
+      if (cumulative >= total * .75) { background = v; break; }
+    }
+    let faint = 0, uncovered = 0;
+    for (let y = y0 + 2; y < y1 - 2; y += step) for (let x = x0 + 2; x < x1 - 2; x += step) {
+      const v = read(x, y);
+      if (v < 105 || v > background - 18) continue;
+      const neighbor = Math.max(read(x - 2, y), read(x + 2, y), read(x, y - 2), read(x, y + 2));
+      if (neighbor < background - 12 || neighbor - v < 24) continue;
+      faint++;
+      if (!covered[Math.floor(y / step) * cols + Math.floor(x / step)]) uncovered++;
+    }
+    // Faint edges alone may be an already correctly recognized gray label.
+    // Require independent evidence of unrecognized pixels, not just image size.
+    if (uncovered >= 24 && uncovered / total >= .00055 && uncovered / Math.max(1, faint) >= .12) {
+      result.push({ x0, y0, x1, y1, background, score: uncovered / Math.sqrt(total) });
+    }
+  }
+  return result.sort((a, b) => b.score - a.score).slice(0, Math.min(6, limit));
+}
+
+/** Fixed bounded contrast stretch relative to measured bright background.
+ * Rendering first to original-size canvas preserves faint antialiased glyphs;
+ * scaled output is separately produced for recognition. */
+export function buildFaintUiTilePixels(rgba: Uint8ClampedArray, stride: number, tile: LightUiTile): Uint8ClampedArray {
+  const width = tile.x1 - tile.x0, height = tile.y1 - tile.y0;
+  const out = new Uint8ClampedArray(width * height * 4);
+  const black = tile.background - 60, white = tile.background - 15;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = ((y + tile.y0) * stride + x + tile.x0) * 4, j = (y * width + x) * 4;
+    const lum = rgba[i] * .299 + rgba[i + 1] * .587 + rgba[i + 2] * .114;
+    const ink = Math.max(0, Math.min(255, (lum - black) * 255 / (white - black)));
+    out[j] = out[j + 1] = out[j + 2] = ink; out[j + 3] = 255;
+  }
+  return out;
+}
+
+export interface FaintTileGeometry {
+  tile: LightUiTile;
+  sourceWidth: number; sourceHeight: number;
+  scaledWidth: number; scaledHeight: number; pad: number;
+}
+
+/** Exact independent X/Y scaling through the native-pixel tile to the base
+ * OCR canvas; discard words cut by artificial crop boundaries. */
+export function mapFaintTileBlocks(blocks: readonly TesseractBlockLike[], g: FaintTileGeometry,
+  normWidth: number, normHeight: number, normPad: number): TesseractBlockLike[] {
+  const { tile, scaledWidth, scaledHeight, pad, sourceWidth, sourceHeight } = g;
+  const sx = (tile.x1 - tile.x0) / scaledWidth, sy = (tile.y1 - tile.y0) / scaledHeight;
+  return blocks.map(block => ({ paragraphs: block.paragraphs?.map(paragraph => ({
+    lines: paragraph.lines?.map(line => ({
+      ...line, words: line.words?.filter(word => {
+        const b = word.bbox;
+        if (!b) return false;
+        const margin = 4;
+        return !(tile.x0 > 0 && b.x0 <= pad + margin || tile.y0 > 0 && b.y0 <= pad + margin ||
+          tile.x1 < sourceWidth && b.x1 >= pad + scaledWidth - margin ||
+          tile.y1 < sourceHeight && b.y1 >= pad + scaledHeight - margin);
+      }).map(word => {
+        const b = word.bbox!;
+        const x = (v: number) => (tile.x0 + Math.max(0, Math.min(scaledWidth, v - pad)) * sx) / sourceWidth * normWidth + normPad;
+        const y = (v: number) => (tile.y0 + Math.max(0, Math.min(scaledHeight, v - pad)) * sy) / sourceHeight * normHeight + normPad;
+        return { ...word, bbox: { x0: x(b.x0), x1: x(b.x1), y0: y(b.y0), y1: y(b.y1) } };
+      }),
+    })),
+  })) }));
+}
+
+function overlapAreaRatio(a: LiveTextLine['bbox'], b: LiveTextLine['bbox']): number {
+  const inter = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) *
+    Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  return inter / Math.max(1e-8, Math.min((a.x1-a.x0)*(a.y1-a.y0), (b.x1-b.x0)*(b.y1-b.y0)));
+}
+
+/** Only repair a missing leading glyph of a grouped monetary amount when
+ * the OCR suffix, currency, measured right edge and baseline agree. This is
+ * not digit substitution or identifier normalization. Never apply to an
+ * unlabelled number, phone, barcode, date, SKU or conflicting amount. */
+function isMeasuredCurrencyPrefixCompletion(old: LiveTextLine, cand: LiveTextLine): boolean {
+  const parse = (s: string) => /^(\d{1,3}(?:[.,]\d{3})+)\s+(đ|₫|VND|VNĐ)$/iu.exec(s.trim());
+  const o = parse(old.text), c = parse(cand.text);
+  if (!o || !c || o[2] !== c[2] || !c[1].endsWith(o[1]) ||
+      (cand.confidence ?? 0) < 92 || (old.confidence ?? 0) < 85) return false;
+  const extra = c[1].slice(0, c[1].length - o[1].length);
+  if (!/^\d{1,2}$/.test(extra) || old.words.length !== 2 || cand.words.length !== 2) return false;
+  const ow = old.words[0], cw = cand.words[0];
+  if (ow.text !== o[1] || cw.text !== c[1] || (cw.confidence ?? 0) < 92) return false;
+  const glyphWidth = (ow.bbox.x1 - ow.bbox.x0) / o[1].length;
+  const extension = ow.bbox.x0 - cw.bbox.x0;
+  if (glyphWidth <= 0 || extension < glyphWidth * extra.length * .65 ||
+      extension > glyphWidth * extra.length * 1.85 ||
+      Math.abs(cw.bbox.x1 - ow.bbox.x1) > glyphWidth * .6) return false;
+  const height = ow.bbox.y1 - ow.bbox.y0;
+  const yOverlap = Math.min(cw.bbox.y1, ow.bbox.y1) - Math.max(cw.bbox.y0, ow.bbox.y0);
+  return height > 0 && yOverlap >= height * .75 &&
+    overlapAreaRatio(old.words[1].bbox, cand.words[1].bbox) >= .65;
+}
+
+/** Coverage-first local merging. Candidates cannot rewrite conflicting source
+ * numbers or substantial old text. Add only high-confidence spatial gaps.
+ * Exact folded-string alternatives can improve a weak accent reading. */
+export function mergeFaintUiLines(base: readonly LiveTextLine[], candidates: readonly LiveTextLine[]): LiveTextLine[] {
+  const result = [...base];
+  for (const cand of candidates) {
+    if ((cand.confidence ?? 0) < 76 || comparable(cand.text).length < 2) continue;
+    const overlaps = result.filter(line => overlapAreaRatio(line.bbox, cand.bbox) >= .26);
+    if (!overlaps.length) { result.push(cand); continue; }
+    if (overlaps.length === 1) {
+      const old = overlaps[0], same = comparable(old.text) === comparable(cand.text);
+      if (isMeasuredCurrencyPrefixCompletion(old, cand)) {
+        result[result.indexOf(old)] = cand;
+        continue;
+      }
+      if (same && !/\d/.test(old.text) && (cand.confidence ?? 0) >= (old.confidence ?? 0) + 10) {
+        result[result.indexOf(old)] = cand;
+        continue;
+      }
+      const longer = comparable(cand.text).length >= comparable(old.text).length + 3 &&
+        comparable(cand.text).includes(comparable(old.text));
+      if (longer && !/\d/.test(old.text) && cand.text.includes(old.text.trim()) && (cand.confidence ?? 0) >= 88) {
+        result[result.indexOf(old)] = cand;
+        continue;
+      }
+    }
+    // A sparse tile may see two table cells as a single line. Recover only
+    // individual words not touching the old measured words, never a fused row.
+    const uncovered = cand.words.filter(word => (word.confidence ?? 0) >= 85 &&
+      comparable(word.text).length >= 2 &&
+      !result.some(line => line.words.some(old => overlapAreaRatio(old.bbox, word.bbox) >= .20)));
+    // Require at least one spatially distinct complete token; do not stitch
+    // fragments from opposite ends of a line into fabricated OCR text.
+    for (const word of uncovered) {
+      result.push({ text: word.text, bbox: word.bbox, words: [word], confidence: word.confidence });
+    }
+  }
+  return result;
+}

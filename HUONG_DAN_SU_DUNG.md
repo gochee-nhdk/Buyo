@@ -116,8 +116,12 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 ### Tách biệt Ảnh (Thiết bị / Camera) và Đính kèm tệp
 - **Nút Ảnh:** Cho phép chọn một trong hai thao tác:
   - **Chọn ảnh từ thiết bị:** Tải ảnh PNG, JPG, WebP từ máy tính hoặc thư viện ảnh điện thoại.
-  - **Chụp hình:** Mở Camera với khung lớn tự thích ứng theo màn hình, giữ toàn bộ khung ảnh. Chờ camera sẵn sàng, bấm chụp, chọn **Chụp lại** hoặc **Chèn vào ghi chú**; nếu lưu thất bại ảnh xem trước vẫn được giữ để thử lại. Ảnh chụp được xử lý và lưu 100% cục bộ trong IndexedDB, không tải lên máy chủ Buyo.
+  - **Chụp hình:** Mở Camera với khung lớn tự thích ứng theo màn hình, giữ toàn bộ khung ảnh. Chờ camera sẵn sàng; bật/tắt **Lưới**, **Đèn camera** hoặc **Flash khi chụp** nếu phần cứng hỗ trợ. Nếu không có flash, có thể chọn **Đèn màn hình** (chiếu sáng liên tục, không phải flash phần cứng). Lưới và đèn giao diện không ghi vào ảnh. Bật **Tăng nét nhẹ** nếu cần (tối đa 4,2 MP); Buyo ưu tiên ảnh tĩnh/khung video thực, giới hạn 10 MP và cạnh 3839 px, không phóng đại tạo chi tiết giả. Bấm chụp, chọn **Chụp lại** hoặc **Chèn vào ghi chú**; nếu lưu thất bại ảnh xem trước vẫn được giữ để thử lại. Ảnh chụp được xử lý và lưu 100% cục bộ trong IndexedDB, không tải lên máy chủ Buyo.
 - **Nút Đính kèm tệp:** Dùng riêng để đính kèm tài liệu (PDF, Word, Excel, PowerPoint, ZIP...). Bạn vẫn có thể dán ảnh nhanh bằng `Ctrl + V` hoặc kéo-thả tệp trực tiếp vào vùng soạn thảo.
+
+### Nhập chữ trên ảnh
+- Mở ảnh, chọn **Chỉnh sửa ảnh**, chọn công cụ chữ rồi nhấp vị trí trên ảnh. Gợi ý **Nhập văn bản…** chỉ xuất hiện khi ô trống, không được sao chép hoặc lưu vào ảnh. Nhập chữ, kéo tay nắm để đổi kích thước, bấm dấu tích để xác nhận. Dùng Shift + Enter để xuống dòng.
+- Khi đã nhập chữ, nền khung trở lại trong suốt để xem đúng kết quả trên ảnh. Chữ và lớp chỉnh sửa được xử lý cục bộ.
 
 ### Chuyển giọng nói thành văn bản (Talk-to-Text)
 - Bấm biểu tượng **Micro** trên thanh công cụ ghi chú để bật chế độ đọc thành chữ (hỗ trợ **tiếng Việt** và đa ngôn ngữ).
@@ -126,6 +130,8 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
   - **Nhận diện AI đa nhà cung cấp (Google Gemini 4 Helium, OpenAI Whisper, Groq Whisper):** Khi cần độ chính xác cao hơn hoặc trên trình duyệt không hỗ trợ Web Speech API, âm thanh được ghi và gửi phi trạng thái qua `/api/ai/transcribe-audio` tới khóa AI có hỗ trợ giọng nói để chuyển thành văn bản sạch dấu câu, sau đó chèn thẳng vào vị trí con trỏ.
 - Bấm **Dừng** để hoàn tất đoạn ghi, sau đó đổi ngôn ngữ hoặc chế độ (**Tức thì** / **AI Chuẩn**) và bấm **Bắt đầu**. Chế độ đa ngôn ngữ tự động dùng AI nếu có khóa phù hợp. Khi **Hủy**, đóng hoặc chuyển ghi chú/chế độ, bản ghi chưa gửi bị hủy và micro được giải phóng. Chế độ AI giới hạn 5 phút mỗi đoạn hoặc khi đạt giới hạn dung lượng.
 - Bạn luôn có thể cấp hoặc thu hồi quyền Camera/Microphone bất kỳ lúc nào trong phần cài đặt quyền của trình duyệt.
+
+- Khi AI không phản hồi, chọn **Thử lại bản ghi** hoặc **Bỏ bản ghi**. Buyo giữ tạm bản ghi trong RAM tối đa 5 phút, không tự gửi lại hoặc chuyển sang nhà cung cấp khác nếu chưa biết yêu cầu trước đã xử lý hay chưa. Yêu cầu trước có thể đã tính hạn mức. Đóng/đổi/khóa ghi chú sẽ xóa bản ghi tạm; chế độ Tức thì cần ghi âm lại.
 
 ### Nền ghi chú (8 kiểu nền sáng tạo)
 - Bấm biểu tượng bảng màu (**Nền ghi chú**) trên thanh công cụ để chọn nhanh 1 trong **8 kiểu nền** trực quan, giúp phân loại ghi chú họp, báo giá, ý tưởng hay việc khẩn cấp chỉ trong nháy mắt.
@@ -144,7 +150,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ## 10. 🔍 Live Text OCR & Trình sửa ảnh Apple Pro Studio
 
-- **Live Text OCR cục bộ (cache v20):** Khi chèn hoặc dán ảnh, Buyo ưu tiên `Tesseract.js` WASM với tiếng Việt và tiếng Anh (`vie+eng`), quét cả chữ sáng/tối khi cần và cập nhật vùng chữ theo từng lượt, kể cả khi ảnh đã được quét nền; quét bổ sung tối đa 3 vùng nhỏ có độ tin cậy thấp nếu cần; `TextDetector` chỉ xem trước khi có hỗ trợ. Neural OCR `onnxruntime-web` tại `/ocr/ort/` chỉ được bật khi model và từ điển tiếng Việt đạt kiểm tra. Quét mặc định không gửi ảnh/chữ đến nhà cung cấp AI. Mở **Bảng văn bản & thực thể** và tự chọn **Gửi ảnh đến AI** để bổ sung vùng chữ còn thiếu (khung chữ AI ước lượng) hoặc **Gửi chữ sửa dấu** chỉ gửi các dòng chưa chắc chắn, không gửi ảnh. Bạn vẫn có thể bật/tắt **Hiện vùng chữ**, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại**, nhấp đúp sao chép từng dòng và chọn chữ để dùng thao tác thông minh. Độ chính xác/thời gian phụ thuộc chất lượng ảnh, thiết bị và cache; luôn rà soát nội dung.
+- **Live Text OCR cục bộ (cache v21):** Khi chèn hoặc dán ảnh, Buyo ưu tiên `Tesseract.js` WASM với tiếng Việt và tiếng Anh (`vie+eng`), quét cả chữ sáng/tối khi cần và cập nhật vùng chữ theo từng lượt, kể cả khi ảnh đã được quét nền; quét bổ sung tối đa 3 vùng nền tối và tối đa 6 vùng chữ mờ trên nền sáng nếu cần; hiển thị kết quả đầu trước khi hoàn tất. Nếu lượt bổ sung hết thời gian, app báo kết quả còn thiếu, bạn có thể chọn quét lại; `TextDetector` chỉ xem trước khi có hỗ trợ. Neural OCR `onnxruntime-web` tại `/ocr/ort/` chỉ được bật khi model và từ điển tiếng Việt đạt kiểm tra. Quét mặc định không gửi ảnh/chữ đến nhà cung cấp AI. Mở **Bảng văn bản & thực thể** và tự chọn **Gửi ảnh đến AI** để bổ sung vùng chữ còn thiếu (khung chữ AI ước lượng) hoặc **Gửi chữ sửa dấu** chỉ gửi các dòng chưa chắc chắn, không gửi ảnh. Bạn vẫn có thể bật/tắt **Hiện vùng chữ**, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại**, nhấp đúp sao chép từng dòng và chọn chữ để dùng thao tác thông minh. Độ chính xác/thời gian phụ thuộc chất lượng ảnh, thiết bị và cache; luôn rà soát nội dung, nhất là chữ số và dấu. Chỉ gợi ý gọi hoặc Zalo khi có ngữ cảnh số điện thoại rõ ràng và độ tin cậy đủ.
 - **Trình sửa ảnh Apple Pro Studio:** Bấm phím `E` khi đang xem ảnh để chú thích bằng bút vẽ, dạ quang, hình học, mũi tên, hộp chữ tiếng Việt Telex/VNI chuẩn xác, cắt (Crop) hoặc xoay ảnh 90° ở độ nét Retina 2×.
 
 ---

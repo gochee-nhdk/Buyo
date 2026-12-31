@@ -157,6 +157,59 @@ describe('voice session lifecycle at hook boundary', () => {
     expect(committed.mock.calls).toEqual([['Giá 36.900 đ']]);
     expect(render().isTranscribingAi).toBe(false);
   });
+  it('retains failed 503 audio, reports Vietnamese cause and retries only from an explicit user action', async () => {
+    render().setLang('auto');
+    getUserMedia.mockResolvedValueOnce({getTracks:()=>[track]});
+    render().start(); await flush();
+    const recorder = RecorderMock.sessions[0];
+    recorder.ondataavailable?.({data:new Blob([new Uint8Array(1024)],{type:'audio/webm'})});
+    render().stop();
+    mockApi.post.mockRejectedValueOnce({
+      message:'Request failed with status code 503',
+      response:{status:503,data:{errorCode:'OUTCOME_UNCERTAIN',errorCategory:'UPSTREAM_OVERLOAD'}},
+    });
+    await recorder.onstop?.();
+    expect(render().hasRetryAudio).toBe(true);
+    expect(render().isTranscribingAi).toBe(false);
+    expect(render().errorMessage).toContain('quá tải');
+    expect(render().errorMessage).toContain('có thể đã được tính hạn mức');
+    expect(render().errorMessage).not.toContain('status code');
+    expect(committed).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(9000);
+    render().start(); render().setLang('en-US'); render().setEngine('live');
+    expect(render().lang).toBe('auto');
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(mockApi.post).toHaveBeenCalledTimes(1);
+
+    mockApi.post.mockResolvedValueOnce({data:{success:true,text:'giá 36.900 đ'}});
+    render().retryAudio(); render().retryAudio(); await flush();
+    expect(mockApi.post).toHaveBeenCalledTimes(2);
+    expect(mockApi.post.mock.calls[0][1]).toEqual(mockApi.post.mock.calls[1][1]);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(render().hasRetryAudio).toBe(false);
+    expect(committed.mock.calls).toEqual([['Giá 36.900 đ']]);
+  });
+
+  it('clears retained audio on note/session cancel, explicit discard, and expiry', async () => {
+    for (const action of ['cancel','discardRetryAudio','expire'] as const) {
+      render().setEngine('ai');
+      getUserMedia.mockResolvedValueOnce({getTracks:()=>[track]});
+      render().start(); await flush();
+      const recorder=RecorderMock.sessions.at(-1)!;
+      recorder.ondataavailable?.({data:new Blob([new Uint8Array(1024)],{type:'audio/webm'})});
+      render().stop();
+      mockApi.post.mockRejectedValueOnce({response:{status:503}});
+      await recorder.onstop?.();
+      expect(render().hasRetryAudio).toBe(true);
+      if (action === 'expire') vi.advanceTimersByTime(300000);
+      else render()[action]();
+      expect(render().hasRetryAudio).toBe(false);
+      const count=mockApi.post.mock.calls.length;
+      render().retryAudio(); await flush();
+      expect(mockApi.post).toHaveBeenCalledTimes(count);
+    }
+  });
+
   it('ignores an AI response that arrives after changing note/cancelling', async () => {
     render().setEngine('ai');
     getUserMedia.mockResolvedValueOnce({getTracks:()=>[track]});

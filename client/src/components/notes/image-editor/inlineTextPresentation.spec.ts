@@ -4,10 +4,24 @@ import {
   getInlineTextFrameGeometry,
   getInlineTextToolbarGeometry,
   INLINE_TEXT_TOOLBAR_SIZE,
+  updateInlineTextEmptyChrome,
 } from './inlineTextPresentation';
 import { motionTokens } from '@/lib/motion';
 
 describe('image editor independent text-entry chrome', () => {
+  it('keeps hint and frame synchronized through Vietnamese composition, deletion and whitespace without modifying text', () => {
+    const frame = { dataset: {} };
+    const input = { dataset: {}, textContent: '' };
+    for (const text of ['', 'Nh', 'Nhậ', 'Nhập văn bản tiếng Việt', ' ', '', 'đ']) {
+      input.textContent = text;
+      expect(updateInlineTextEmptyChrome(frame, input, text)).toBe(text === '');
+      expect(frame.dataset).toEqual({ empty: String(text === '') });
+      expect(input.dataset).toEqual(frame.dataset);
+      expect(input.textContent).toBe(text);
+    }
+    expect(updateInlineTextEmptyChrome(null, null, '')).toBe(true);
+  });
+
   it('keeps an empty hint screen-sized regardless of the selected annotation font', () => {
     for (const zoom of [0.5, 1, 2, 4]) {
       const base = {

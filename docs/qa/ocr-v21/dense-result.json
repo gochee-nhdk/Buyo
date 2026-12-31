@@ -1,0 +1,496 @@
+{
+  "primaryMs": 2480,
+  "tileTimes": [
+    2207,
+    2438,
+    2230,
+    2479,
+    1308
+  ],
+  "base": {
+    "regions": 98,
+    "exact": 44,
+    "recall": 57,
+    "cer": 0.4385026737967914,
+    "wer": 0.48148148148148145,
+    "charErrors": 574,
+    "chars": 1309,
+    "wordErrors": 143,
+    "totalWords": 297,
+    "unmatchedWords": 0,
+    "wordCount": 167,
+    "failures": [
+      {
+        "expected": "Bàn làm việc • Báo cáo tuần",
+        "actual": "Bàn làm việc * Báo cáo tuần"
+      },
+      {
+        "expected": "Tìm kiếm nhanh",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "01/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "02/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "03/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "04/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "05/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "06/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "07/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "08/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "09/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "10/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đề xuất điều chỉnh giá",
+        "actual": "Dé xuất điều chỉnh giá"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "11/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": ""
+      },
+      {
+        "expected": "12/12/2026",
+        "actual": ""
+      },
+      {
+        "expected": "Mã vạch: 8938501234567",
+        "actual": "8938501234567"
+      },
+      {
+        "expected": "Hộp",
+        "actual": ""
+      },
+      {
+        "expected": "32",
+        "actual": ""
+      },
+      {
+        "expected": "10.500 ₫",
+        "actual": "10.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": ""
+      },
+      {
+        "expected": "33",
+        "actual": ""
+      },
+      {
+        "expected": "11.500 ₫",
+        "actual": "11.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": ""
+      },
+      {
+        "expected": "34",
+        "actual": ""
+      },
+      {
+        "expected": "12.500 ₫",
+        "actual": "12.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": ""
+      },
+      {
+        "expected": "35",
+        "actual": ""
+      },
+      {
+        "expected": "13.500 ₫",
+        "actual": "13.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": ""
+      },
+      {
+        "expected": "36",
+        "actual": ""
+      },
+      {
+        "expected": "14.500 ₫",
+        "actual": "14.500 đ"
+      },
+      {
+        "expected": "37",
+        "actual": ""
+      },
+      {
+        "expected": "15.500 ₫",
+        "actual": ""
+      },
+      {
+        "expected": "Hộp",
+        "actual": ""
+      },
+      {
+        "expected": "38",
+        "actual": ""
+      },
+      {
+        "expected": "16.500 ₫",
+        "actual": "16.500 đ"
+      },
+      {
+        "expected": "39",
+        "actual": ""
+      },
+      {
+        "expected": "17.500 ₫",
+        "actual": "7.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": ""
+      },
+      {
+        "expected": "18.500 ₫",
+        "actual": "18.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp."
+      },
+      {
+        "expected": "19.500 ₫",
+        "actual": "19.500 đ"
+      }
+    ]
+  },
+  "final": {
+    "regions": 98,
+    "exact": 66,
+    "recall": 98,
+    "cer": 0.03514132925897632,
+    "wer": 0.1111111111111111,
+    "charErrors": 46,
+    "chars": 1309,
+    "wordErrors": 33,
+    "totalWords": 297,
+    "unmatchedWords": 0,
+    "wordCount": 285,
+    "failures": [
+      {
+        "expected": "Bàn làm việc • Báo cáo tuần",
+        "actual": "Bàn làm việc * Báo cáo tuần"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cap nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đề xuất điều chỉnh giá",
+        "actual": "Dé xuất điều chỉnh giá"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp"
+      },
+      {
+        "expected": "10.500 ₫",
+        "actual": "10.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp"
+      },
+      {
+        "expected": "11.500 ₫",
+        "actual": "11.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hop"
+      },
+      {
+        "expected": "12.500 ₫",
+        "actual": "12.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp"
+      },
+      {
+        "expected": "13.500 ₫",
+        "actual": "13.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hop"
+      },
+      {
+        "expected": "14.500 ₫",
+        "actual": "14.500 đ"
+      },
+      {
+        "expected": "15.500 ₫",
+        "actual": "15.500 d"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hop"
+      },
+      {
+        "expected": "16.500 ₫",
+        "actual": "16.500 đ"
+      },
+      {
+        "expected": "17.500 ₫",
+        "actual": "17.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp"
+      },
+      {
+        "expected": "18.500 ₫",
+        "actual": "18.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp."
+      },
+      {
+        "expected": "19.500 ₫",
+        "actual": "19.500 đ"
+      }
+    ]
+  },
+  "chips": [
+    {
+      "type": "phone",
+      "label": "0941 234 567",
+      "value": "0941234567"
+    },
+    {
+      "type": "money",
+      "label": "10.500 đ",
+      "value": "10.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "11.500 đ",
+      "value": "11.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "12.500 đ",
+      "value": "12.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "13.500 đ",
+      "value": "13.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "14.500 đ",
+      "value": "14.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "16.500 đ",
+      "value": "16.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "17.500 đ",
+      "value": "17.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "18.500 đ",
+      "value": "18.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "19.500 đ",
+      "value": "19.500 đ"
+    },
+    {
+      "type": "date",
+      "label": "01/12/2026",
+      "value": "01/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "02/12/2026",
+      "value": "02/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "03/12/2026",
+      "value": "03/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "04/12/2026",
+      "value": "04/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "05/12/2026",
+      "value": "05/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "06/12/2026",
+      "value": "06/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "07/12/2026",
+      "value": "07/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "08/12/2026",
+      "value": "08/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "09/12/2026",
+      "value": "09/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "10/12/2026",
+      "value": "10/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "11/12/2026",
+      "value": "11/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "12/12/2026",
+      "value": "12/12/2026"
+    }
+  ]
+}

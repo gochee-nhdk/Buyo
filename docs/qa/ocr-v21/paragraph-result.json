@@ -1,0 +1,238 @@
+{
+  "primaryMs": 1526,
+  "tileTimes": [
+    1948,
+    1823,
+    1909,
+    1737
+  ],
+  "base": {
+    "regions": 44,
+    "exact": 15,
+    "recall": 24,
+    "cer": 0.694757796947578,
+    "wer": 0.6931818181818182,
+    "charErrors": 1047,
+    "chars": 1507,
+    "wordErrors": 244,
+    "totalWords": 352,
+    "unmatchedWords": 0,
+    "wordCount": 115,
+    "failures": [
+      {
+        "expected": "Ghi chú của tôi",
+        "actual": ""
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": ""
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": ""
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": ""
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": ""
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:3"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": ""
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra day đủ dữ liệu trước khi xác nhận lưu trữ,"
+      },
+      {
+        "expected": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "actual": ""
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": ""
+      },
+      {
+        "expected": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "actual": ""
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": ""
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": ""
+      },
+      {
+        "expected": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "actual": ""
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "lên quan đến giao diện và ang của ứng dụnc"
+      },
+      {
+        "expected": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "actual": ""
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": ""
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": ""
+      },
+      {
+        "expected": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "actual": ""
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": ""
+      },
+      {
+        "expected": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "actual": ""
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": ""
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": ""
+      }
+    ]
+  },
+  "final": {
+    "regions": 44,
+    "exact": 25,
+    "recall": 44,
+    "cer": 0.027206370272063702,
+    "wer": 0.06818181818181818,
+    "charErrors": 41,
+    "chars": 1507,
+    "wordErrors": 24,
+    "totalWords": 352,
+    "unmatchedWords": 0,
+    "wordCount": 340,
+    "failures": [
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:3"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra day đủ dữ liệu trước khi xác nhận lưu trữ,"
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để"
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ"
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi lên quan đến giao diện và chức ang của ứng dụnc"
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để"
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ"
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng"
+      }
+    ]
+  },
+  "chips": [
+    {
+      "type": "phone",
+      "label": "0941 234 567",
+      "value": "0941234567"
+    }
+  ]
+}

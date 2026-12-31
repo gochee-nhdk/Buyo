@@ -1,0 +1,39 @@
+{
+  "primaryMs": 1022,
+  "tileTimes": [],
+  "base": {
+    "regions": 3,
+    "exact": 3,
+    "recall": 3,
+    "cer": 0,
+    "wer": 0,
+    "charErrors": 0,
+    "chars": 60,
+    "wordErrors": 0,
+    "totalWords": 12,
+    "unmatchedWords": 0,
+    "wordCount": 12,
+    "failures": []
+  },
+  "final": {
+    "regions": 3,
+    "exact": 3,
+    "recall": 3,
+    "cer": 0,
+    "wer": 0,
+    "charErrors": 0,
+    "chars": 60,
+    "wordErrors": 0,
+    "totalWords": 12,
+    "unmatchedWords": 0,
+    "wordCount": 12,
+    "failures": []
+  },
+  "chips": [
+    {
+      "type": "phone",
+      "label": "0901 234 567",
+      "value": "0901234567"
+    }
+  ]
+}
