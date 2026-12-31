@@ -9,6 +9,7 @@ import {
   extractTabularTextFromLines,
   getCachedLiveTextSync,
   isAbortError,
+  mergeOcrGapFill,
   recognizeImageLiveText,
   recognizeImageLiveTextWithAi,
   type LiveTextEngine,
@@ -24,6 +25,7 @@ export interface LiveTextStatus {
   latencyMs?: number;
   smartChips?: SmartOcrChip[];
   error?: string;
+  qualityNotice?: string;
 }
 
 export interface LiveTextOverlayProps {
@@ -152,10 +154,16 @@ interface SelectionPillState {
 
 function statusFromLiveTextResult(res: LiveTextResult): LiveTextStatus {
   const hasText = res.lines.length > 0 || res.fullText.trim().length > 0;
+  const weakWords = res.lines.flatMap(line=>line.words).filter(word=>
+    typeof word.confidence==='number' && word.confidence<75).length;
+  const qualityNotice = (res.possibleMissingBands??0)>0
+    ? 'Có vùng giống chữ chưa đọc đủ. Hãy đối chiếu ảnh gốc, nhất là chữ viết tay, chữ mờ và số liệu.'
+    : (res.possibleConflictingWords??0)>0 || weakWords>0 ? 'Có từ OCR chưa chắc chắn hoặc có cách đọc khác nhau. Hãy kiểm tra ảnh gốc trước khi sao chép hoặc dùng số liệu.' : undefined;
   return {
     state: res.qualityIncomplete ? 'error' : hasText ? 'ready' : 'empty',
     ...(res.qualityIncomplete ? { error: 'Chưa quét hết vùng chữ mờ; đang giữ văn bản đã nhận diện. Thử lại để đọc bổ sung.' } : {}),
     fullText: res.fullText,
+    qualityNotice,
     lineCount: res.lines.length,
     tabularText: hasText ? extractTabularTextFromLines(res.lines) || res.fullText : '',
     engine: res.engine,
@@ -437,8 +445,13 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
     void recognizeImageLiveTextWithAi(imageId, imageUrl, aiRequest.mode, controller.signal).then(next => {
       if (controller.signal.aborted) return;
       if (!next) throw new Error('AI chưa trả kết quả đầy đủ, giữ nguyên văn bản trên máy.');
-      setResult(next);
-      emitStatus(statusFromLiveTextResult(next));
+      // The displayed local preview can be partial and therefore absent
+      // from cache. Explicit AI gap-fill must still preserve its words.
+      const lines=aiRequest.mode==='image'&&prior?.lines.length
+        ? mergeOcrGapFill(prior.lines,next.lines):next.lines;
+      const combined={...next,lines,fullText:lines.map(line=>line.text).join('\n')};
+      setResult(combined);
+      emitStatus(statusFromLiveTextResult(combined));
     }).catch(error => {
       if (controller.signal.aborted || isAbortError(error)) return;
       toast.error(error instanceof Error ? error.message : 'Không thể nhận diện bằng AI.');

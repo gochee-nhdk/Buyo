@@ -39,6 +39,7 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
   const [isRendering, setIsRendering] = useState<boolean>(true);
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
     const bodyEl = hostRef.current;
     const styleEl = styleHostRef.current;
@@ -47,7 +48,7 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
     setIsRendering(true);
     setRenderError(null);
 
-    void renderDocxBufferToDom(payload.arrayBuffer, bodyEl, styleEl || undefined)
+    void renderDocxBufferToDom(payload.arrayBuffer, bodyEl, styleEl || undefined, controller.signal)
       .then(({ pageCount: pages }) => {
         if (cancelled) return;
         setPageCount(pages);
@@ -65,6 +66,7 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
 
     return () => {
       cancelled = true;
+      controller.abort();
       if (bodyEl) bodyEl.innerHTML = '';
       if (styleEl) styleEl.innerHTML = '';
     };

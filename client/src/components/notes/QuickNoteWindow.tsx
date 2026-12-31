@@ -109,7 +109,8 @@ const QuickNoteReminderModals = React.lazy(() =>
 );
 import { NoteBackgroundPicker } from './quick-note/NoteBackgroundPicker';
 import { QuickNoteModeSwitcher } from './quick-note/QuickNoteModeSwitcher';
-import { QuickNoteListOpenButton, QuickNoteSidebar } from './quick-note/QuickNoteSidebar';
+import { QuickNoteListDisclosureButton, NoteListDisclosureSlot, QuickNoteSidebar } from './quick-note/QuickNoteSidebar';
+import { useSidebarMotion } from '@/lib/sidebarMotion';
 import {
   formatNoteForZaloMessage,
   getTemplatesForMode,
@@ -283,18 +284,22 @@ export const QuickNoteWindow: React.FC = () => {
   const [noteToDelete, setNoteToDelete] = useState<{ id: string; title: string } | null>(null);
 
   const [showSidebar, setShowSidebar] = useState(false);
-  const sidebarPresence = useAnimatedPresence(showSidebar, motionTokens.duration.exit);
-  const noteListOpenButtonRef = useRef<HTMLButtonElement>(null);
-  const noteListCloseButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarPresence = useAnimatedPresence(showSidebar, motionTokens.duration.sidebar);
+  const windowRef = useRef<HTMLDivElement>(null);
+  const { capture: captureNoteSidebarMotion, cancel: cancelNoteSidebarMotion } =
+    useSidebarMotion(windowRef, showSidebar, reducedMotion, isOpen);
+  const noteListDisclosureRef = useRef<HTMLButtonElement>(null);
   const noteListFocusTargetRef = useRef<'open' | 'close' | null>(null);
   const openNoteList = useCallback(() => {
+    captureNoteSidebarMotion();
     noteListFocusTargetRef.current = 'close';
     setShowSidebar(true);
-  }, []);
+  }, [captureNoteSidebarMotion]);
   const closeNoteList = useCallback(() => {
+    captureNoteSidebarMotion();
     noteListFocusTargetRef.current = 'open';
     setShowSidebar(false);
-  }, []);
+  }, [captureNoteSidebarMotion]);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'note' | 'checklist'>('all');
   const [copied, setCopied] = useState(false);
@@ -412,9 +417,8 @@ export const QuickNoteWindow: React.FC = () => {
   const closeWindowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [isCompactWindow, setIsCompactWindow] = useState(false);
-  // Transfer focus when the only disclosure button changes location. This is
-  // especially important on mobile, where the editor becomes inert while
-  // the list is open. Do not steal focus when the whole note closes.
+  // Restore focus after Escape or mobile selection. The disclosure itself
+  // stays mounted in the same visual slot while the panel and editor move.
   useLayoutEffect(() => {
     if (!isOpen || isWindowClosing || isCompactWindow) {
       noteListFocusTargetRef.current = null;
@@ -422,11 +426,7 @@ export const QuickNoteWindow: React.FC = () => {
     }
     const target = noteListFocusTargetRef.current;
     if (!target) return;
-    const button = target === 'close' && showSidebar
-      ? noteListCloseButtonRef.current
-      : target === 'open' && !showSidebar
-        ? noteListOpenButtonRef.current
-        : null;
+    const button = (target === 'close') === showSidebar ? noteListDisclosureRef.current : null;
     if (button) {
       noteListFocusTargetRef.current = null;
       button.focus({ preventScroll: true });
@@ -446,7 +446,6 @@ export const QuickNoteWindow: React.FC = () => {
   const [isResizing, setIsResizing] = useState(false);
   const dragStartRef = useRef<{ startX: number; startY: number; posX: number; posY: number } | null>(null);
   const rafIdRef = useRef<number | null>(null);
-  const windowRef = useRef<HTMLDivElement>(null);
   const activePointerCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -523,6 +522,7 @@ export const QuickNoteWindow: React.FC = () => {
   }, [showTemplatesMenu, showZaloMenu]);
 
   const handleToggleCompactMode = () => {
+    cancelNoteSidebarMotion();
     if (!isMobileScreen) {
       compactMorphPrevRectRef.current = windowRef.current?.getBoundingClientRect() ?? null;
     }
@@ -661,6 +661,7 @@ export const QuickNoteWindow: React.FC = () => {
   type ResizeDirection = 'n' | 's' | 'w' | 'e' | 'nw' | 'ne' | 'sw' | 'se';
 
   const handleResizeStart = (e: React.MouseEvent, direction: ResizeDirection) => {
+    cancelNoteSidebarMotion();
     e.preventDefault();
     e.stopPropagation();
     setIsResizing(true);
@@ -819,6 +820,7 @@ export const QuickNoteWindow: React.FC = () => {
   const localContentRef = useRef('');
   const localChecklistRef = useRef(''); // Ref riêng cho checklist
   const activeNoteIdRef = useRef<string | null>(null);
+  const creatingNewNoteRef = useRef(false);
   const pendingModeCreateRef = useRef(new Set<'note' | 'checklist'>());
   const lastEditorRangeRef = useRef<Range | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -984,6 +986,7 @@ export const QuickNoteWindow: React.FC = () => {
   }, [isOpen, hasOpenedFilePreview]);
   const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false);
   const [previewTextContent, setPreviewTextContent] = useState<string | null>(null);
+  const [loadedPreviewSession, setLoadedPreviewSession] = useState<typeof filePreviewModal>(null);
   const [officePreview, setOfficePreview] = useState<OfficePreviewResult | null>(null);
   const [isSwitchingExcelSheet, setIsSwitchingExcelSheet] = useState(false);
   const excelSheetAbortRef = useRef<AbortController | null>(null);
@@ -1179,6 +1182,23 @@ export const QuickNoteWindow: React.FC = () => {
     ? 'dirty'
     : persistedSaveStatus;
   const isNoteLocked = Boolean(activeNote?.isLocked && !unlockedNoteIds.includes(activeNote?.id || ''));
+
+  // A file preview belongs to the note occurrence that opened it. Do not
+  // retain a protected document on screen after a lock or a note switch.
+  useLayoutEffect(() => {
+    const target = filePreviewTargetRef.current;
+    if (isNoteLocked && hasOpenedFilePreview) window.dispatchEvent(new Event('buyo:clear-office-preview'));
+    if (!target || (!isNoteLocked && isOpen && target.noteId === activeNote?.id)) return;
+    filePreviewTargetRef.current = null;
+    lastFilePreviewModalRef.current = null;
+    setFilePreviewModal(null);
+    setLoadedPreviewSession(null);
+    setOfficePreview(null);
+    setPreviewBlobUrl(null);
+    setPreviewTextContent(null);
+    setIsPreviewFullscreen(false);
+    if (hasOpenedFilePreview && !isNoteLocked) window.dispatchEvent(new Event('buyo:clear-office-preview'));
+  }, [activeNote?.id, isNoteLocked, isOpen, hasOpenedFilePreview]);
 
   // Exactly one real vertical scrollbar, even if the keyboard or voice HUD
   // consumes nearly all the remaining space. Measure fixed chrome, not the
@@ -2849,15 +2869,15 @@ export const QuickNoteWindow: React.FC = () => {
     excelSheetAbortRef.current?.abort();
     excelSheetAbortRef.current = null;
     if (!filePreviewModal) {
-      // Wait for the 180ms Apple Quick Look exit animation before clearing preview content and revoking blob URLs
+      // Wait for the Apple Quick Look exit animation before clearing preview content and revoking blob URLs
       const blobToRevoke = previewBlobUrl;
       const cleanupTimer = window.setTimeout(() => {
         setPreviewTextContent(null);
+        setLoadedPreviewSession(null);
         setOfficePreview(null);
         setIsSwitchingExcelSheet(false);
         setIsPreviewLoading(false);
         if (blobToRevoke) {
-          URL.revokeObjectURL(blobToRevoke);
           setPreviewBlobUrl((prev) => (prev === blobToRevoke ? null : prev));
         }
       }, 210);
@@ -2866,6 +2886,8 @@ export const QuickNoteWindow: React.FC = () => {
 
     const ext = filePreviewModal.ext.toLowerCase();
     setIsPreviewLoading(true);
+    setLoadedPreviewSession(filePreviewModal);
+    setPreviewBlobUrl(null);
     setOfficePreview(null);
     setPreviewTextContent(null);
 
@@ -2947,7 +2969,10 @@ export const QuickNoteWindow: React.FC = () => {
       excelSheetAbortRef.current = null;
       window.removeEventListener('keydown', handleEsc);
       if (localBlobUrl) {
-        URL.revokeObjectURL(localBlobUrl);
+        // Keep this exact URL alive until Quick Look exit completes; do not
+        // rely on the next open/close effect (which may be cancelled).
+        const releasedUrl = localBlobUrl;
+        window.setTimeout(() => URL.revokeObjectURL(releasedUrl), 220);
       }
     };
   }, [filePreviewModal]);
@@ -3201,17 +3226,20 @@ export const QuickNoteWindow: React.FC = () => {
   savePendingDraftRef.current = savePendingDraft;
 
   const handleCreateNewNote = async (type: 'note' | 'checklist' = 'note') => {
+    if (creatingNewNoteRef.current) return;
+    creatingNewNoteRef.current = true;
     handleDiscardAiDraft();
     savePendingDraft(activeNoteIdRef.current);
-    // Auto-sync filter & editorMode so new note is immediately visible and opened
-    if (type === 'note') {
-      setTypeFilter('note');
-      setEditorMode('text');
-    } else if (type === 'checklist') {
-      setTypeFilter('checklist');
-      setEditorMode('checklist');
+    try {
+      await createNote(type);
+      // Only change the visible compartment after the new record is durable.
+      setTypeFilter(type);
+      setEditorMode(type === 'checklist' ? 'checklist' : 'text');
+    } catch {
+      toast.error('Chưa tạo được ghi chú. Ghi chú hiện tại vẫn được giữ; hãy thử lại.', { id: 'note-create-failed' });
+    } finally {
+      creatingNewNoteRef.current = false;
     }
-    await createNote(type);
   };
 
   const handleSelectNote = (id: string) => {
@@ -5393,6 +5421,17 @@ export const QuickNoteWindow: React.FC = () => {
         )}
 
 
+        <QuickNoteListDisclosureButton
+          ref={noteListDisclosureRef}
+          isOpen={showSidebar}
+          isCompactWindow={isCompactWindow}
+          isMobileScreen={isMobileScreen}
+          panelRendered={sidebarPresence.shouldRender}
+          editorMode={editorMode}
+          onOpen={openNoteList}
+          onClose={closeNoteList}
+        />
+
         {/* ───────── Collapsible Notes List Sidebar (Absolute Overlay - không thu nhỏ editor) ───────── */}
         {!isCompactWindow && sidebarPresence.shouldRender && (
           <QuickNoteSidebar
@@ -5405,7 +5444,6 @@ export const QuickNoteWindow: React.FC = () => {
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
             onClose={closeNoteList}
-            closeButtonRef={noteListCloseButtonRef}
             onCreateNewNote={handleCreateNewNote}
             onSelectNote={handleSelectNote}
             onToggleLockNote={(noteId, isCurrentlyUnlocked) => {
@@ -5425,7 +5463,7 @@ export const QuickNoteWindow: React.FC = () => {
         )}
 
         {/* ───────── Main Editor Column ───────── */}
-        <div className={cn("flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative",
+        <div data-sidebar-motion-key="note-editor" className={cn("flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative",
           showSidebar && !isCompactWindow && !isMobileScreen && "ml-[288px]")}
           inert={showSidebar && !isCompactWindow && isMobileScreen}>
           {/* Apple Window Title Bar */}
@@ -5439,14 +5477,7 @@ export const QuickNoteWindow: React.FC = () => {
           >
             {/* Left Controls: Sidebar toggle + Brand + Compose Capsule */}
             <div className="flex items-center gap-2 sm:gap-2.5">
-              <QuickNoteListOpenButton
-                ref={noteListOpenButtonRef}
-                isOpen={showSidebar}
-                isCompactWindow={isCompactWindow}
-                panelRendered={sidebarPresence.shouldRender}
-                editorMode={editorMode}
-                onOpen={openNoteList}
-              />
+              {!isCompactWindow && !showSidebar && <NoteListDisclosureSlot />}
 
               <div className="flex items-center gap-2 font-sans">
                 <AppleNotesBadge size={22} />
@@ -7672,7 +7703,7 @@ export const QuickNoteWindow: React.FC = () => {
               isOpen={Boolean(filePreviewModal)}
               currentFilePreview={currentFilePreview}
               isPreviewFullscreen={isPreviewFullscreen}
-              isPreviewLoading={isPreviewLoading}
+              isPreviewLoading={isPreviewLoading || (Boolean(filePreviewModal) && loadedPreviewSession !== filePreviewModal)}
               isSwitchingExcelSheet={isSwitchingExcelSheet}
               previewBlobUrl={previewBlobUrl}
               previewTextContent={previewTextContent}
@@ -7709,19 +7740,14 @@ export const QuickNoteWindow: React.FC = () => {
                   .then((updated) => {
                     if (controller.signal.aborted) return;
                     setOfficePreview((prev) => {
-                      if (!prev || prev.kind !== 'excel') return updated;
-                      return {
-                        ...updated,
-                        loadedSheets: {
-                          ...prev.loadedSheets,
-                          ...updated.loadedSheets,
-                        },
-                      };
+                      if (!prev || prev.kind !== 'excel' || prev.sourceBuffer !== updated.sourceBuffer) return prev;
+                      return updated;
                     });
                   })
                   .catch((err: unknown) => {
                     if (err instanceof DOMException && err.name === 'AbortError') return;
                     console.error('Lỗi khi chuyển trang tính Excel:', err);
+                    if (!controller.signal.aborted) toast.error('Không thể nạp trang tính. Hãy thử lại hoặc tải tệp gốc.', { id: 'excel-sheet-preview-error' });
                   })
                   .finally(() => {
                     if (excelSheetAbortRef.current === controller) {

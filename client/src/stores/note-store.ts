@@ -7,6 +7,7 @@ import {
   resolveNoteBackgroundStyle,
 } from '@/types/workspace';
 import { noteService } from '@/services/noteService';
+import { migrateLegacyMixedNotes } from '@/services/legacyNoteMigration';
 import { getActiveUserId, isQuotaExceededError } from '@/services/storage/indexedDb';
 import toast from 'react-hot-toast';
 
@@ -46,7 +47,7 @@ interface NoteStoreState {
   setSearchQuery: (query: string) => void;
 }
 
-const NOTES_MIGRATED_KEY_PREFIX = 'fm_notes_migrated_v2';
+const NOTES_MIGRATED_KEY_PREFIX = 'fm_notes_migrated_v3';
 const getNotesMigratedKey = (): string => {
   const uid = getActiveUserId();
   return uid ? `${NOTES_MIGRATED_KEY_PREFIX}_${uid}` : NOTES_MIGRATED_KEY_PREFIX;
@@ -75,133 +76,20 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     loadNotesPromise = (async () => {
       set({ loading: true });
       try {
-        const rawNotes = await noteService.getAllNotes();
-
-        let notes = [...rawNotes];
         const migratedKey = getNotesMigratedKey();
-        const isMigrated = typeof localStorage !== 'undefined' && localStorage.getItem(migratedKey) === 'true';
-
+        let isMigrated = false;
+        try { isMigrated = typeof localStorage !== 'undefined' && localStorage.getItem(migratedKey) === 'true'; } catch { /* optional cache */ }
         if (!isMigrated) {
-          // --- Self-Healing Data Decoupling Migration (2-Compartment Notebook Model) ---
-          // Phân tách triệt để 100%: Ngăn Ghi chú và Ngăn To-do là 2 thực thể hoàn toàn độc lập,
-          // không chia sẻ id, không để lẫn nội dung của nhau.
-          let migrated = false;
-
-          for (const n of rawNotes) {
-            // Legacy mixed notes with a PIN must remain intact. Splitting them
-            // into a new unprotected note or To-do would expose protected data.
-            if (n.isLocked || n.password) continue;
-            // 1. Nếu một note có noteType === 'checklist':
-            //    Tách mọi dòng văn bản thường (không có [ ] hoặc [x]) sang 1 ghi chú văn bản thuần túy.
-            //    Ngăn to-do CHỈ giữ lại các dòng việc cần làm hợp lệ.
-            if (n.noteType === 'checklist') {
-              const rawChecklist = n.checklistContent || '';
-              const rawContent = n.content || '';
-              const combined = `${rawChecklist}\n${rawContent}`.replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ');
-              const allLines = combined.split('\n').map((l) => l.trim()).filter(Boolean);
-
-              const todoLines: string[] = [];
-              const textLines: string[] = [];
-
-              allLines.forEach((line) => {
-                if (/^(?:-\s*)?\[([ xX])\]/.test(line)) {
-                  todoLines.push(line);
-                } else if (line !== '<p><br></p>' && line !== '<br>') {
-                  textLines.push(line);
-                }
-              });
-
-              // Nếu note to-do này đang chứa lẫn các dòng văn bản ghi chú (như danh sách nhà cung cấp...)
-              if (textLines.length > 0) {
-                migrated = true;
-                // Escape raw text before wrapping in <p> tags to prevent HTML injection during migration
-                const escapeLine = (s: string) =>
-                  s
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-                const textHtml = textLines.map((l) => `<p>${escapeLine(l)}</p>`).join('');
-                const cleanTitle = (n.title || '').replace(/\s*\((?:Ghi chú|To-do)\)/gi, '').trim();
-                await noteService.saveNote({
-                  title: cleanTitle ? `${cleanTitle} (Ghi chú)` : 'Ghi chú',
-                  content: textHtml,
-                  checklistContent: '',
-                  noteType: 'note',
-                  color: 'amber',
-                  pinned: n.pinned,
-                  images: n.images || [],
-                });
-
-                // Làm sạch note to-do hiện tại: CHỈ giữ lại các dòng checklist, đặt title chuẩn To-do
-                await noteService.saveNote({
-                  ...n,
-                  title: cleanTitle ? `${cleanTitle} (To-do)` : 'Danh sách việc cần làm',
-                  noteType: 'checklist',
-                  content: '<p><br></p>',
-                  checklistContent: todoLines.length > 0 ? todoLines.join('\n') : '- [ ] ',
-                  images: [],
-                });
-              } else if (n.content && n.content !== '<p><br></p>') {
-                // Dọn sạch n.content trong note checklist nếu còn dư
-                migrated = true;
-                await noteService.saveNote({
-                  ...n,
-                  content: '<p><br></p>',
-                  images: [],
-                });
-              }
-            } else {
-              // 2. Nếu một note có noteType === 'note' (hoặc chưa gán type):
-              //    Nếu lỡ chứa checklistContent, tách phần checklistContent thành 1 to-do độc lập.
-              const hasText = Boolean(n.content && n.content.trim() && n.content !== '<p><br></p>');
-              const hasChecklist = Boolean(
-                n.checklistContent &&
-                n.checklistContent.trim() &&
-                n.checklistContent !== '- [ ] ' &&
-                /\[([ xX])\]/.test(n.checklistContent)
-              );
-
-              if (hasText && hasChecklist) {
-                migrated = true;
-                // Giữ note hiện tại làm ghi chú văn bản thuần túy
-                await noteService.saveNote({
-                  ...n,
-                  noteType: 'note',
-                  checklistContent: '',
-                });
-                // Tạo to-do riêng biệt
-                await noteService.saveNote({
-                  title: n.title ? `${n.title} (To-do)` : 'Danh sách việc cần làm',
-                  content: '<p><br></p>',
-                  checklistContent: n.checklistContent,
-                  noteType: 'checklist',
-                  color: 'blue',
-                  pinned: n.pinned,
-                  images: [],
-                  taskReminders: n.taskReminders || [],
-                });
-              } else if (n.checklistContent && !hasChecklist) {
-                // Dọn sạch checklistContent rác
-                migrated = true;
-                await noteService.saveNote({
-                  ...n,
-                  noteType: 'note',
-                  checklistContent: '',
-                });
-              }
-            }
-          }
-
-          if (migrated) {
-            notes = await noteService.getAllNotes();
-          }
-
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(migratedKey, 'true');
+          try {
+            await migrateLegacyMixedNotes();
+            try { if (typeof localStorage !== 'undefined') localStorage.setItem(migratedKey, 'true'); } catch { /* safe to recheck */ }
+          } catch (err) {
+            // Migration failures cannot hide the original workspace or mark
+            // the migration complete. Source data is untouched by the guard.
+            console.warn('Legacy notes migration deferred:', err);
           }
         }
+        const notes = await noteService.getAllNotes();
 
         const textNotes = notes.filter((n) => n.noteType !== 'checklist');
         const checklistNotes = notes.filter((n) => n.noteType === 'checklist');

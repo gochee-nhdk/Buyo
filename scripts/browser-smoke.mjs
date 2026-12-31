@@ -153,6 +153,39 @@ async function checkKeyboard(name, size, visibleHeight) {
   } finally { await context.close(); }
 }
 
+async function checkResponsiveRoutes(name, size, touch) {
+  const { context, page, errors } = await openApp(size, touch);
+  async function navigate(label, path) {
+    if (size.width < 768) {
+      await page.getByRole('button', { name: 'Mở menu điều hướng' }).click();
+      await page.getByRole('dialog', { name: 'Menu điều hướng' }).getByRole('link', { name: label }).click();
+    } else {
+      await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: label }).click();
+    }
+    await page.waitForURL(url => url.pathname === path);
+  }
+  async function assertControlVisible(locator, label) {
+    await locator.waitFor({ state: 'visible', timeout: 20000 });
+    const usable = await locator.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.right <= innerWidth + 1 && r.left >= -1 &&
+        document.documentElement.scrollWidth <= innerWidth + 1;
+    });
+    assert(usable, name + ': clipped or overflowed ' + label);
+  }
+  try {
+    await assertControlVisible(page.getByRole('button', { name: 'Thêm Tài khoản', exact: true }).first(), 'account action');
+    await navigate('Quản lý PO', '/purchase-orders');
+    await assertControlVisible(page.getByRole('button', { name: 'Tạo đơn PO thủ công' }).first(), 'PO create action');
+    await navigate('Cài đặt', '/settings');
+    await assertControlVisible(page.getByRole('tab', { name: 'Sao lưu', exact: true }).first(), 'backup tab');
+    await navigate('Bàn làm việc', '/');
+    await assertControlVisible(page.getByRole('button', { name: 'Thêm Tài khoản', exact: true }).first(), 'return to workspace');
+    assert.deepEqual(errors, [], name + ': uncaught browser exception');
+    console.log('PASS ' + name + ': workspace / PO / settings navigation and no viewport clipping');
+  } finally { await context.close(); }
+}
+
 try {
   await waitForServer();
   // Custom executable can be supplied by local QA; CI uses Playwright's pinned Chromium.
@@ -164,7 +197,19 @@ try {
   await checkTheme('landscape', { width: 844, height: 390 }, true);
   await checkKeyboard('phone', { width: 393, height: 852 }, 400);
   await checkKeyboard('tablet', { width: 1194, height: 834 }, 465);
-  console.log('5/5 real-browser entry-point smoke checks PASS (synthetic data only)');
+  await checkResponsiveRoutes('desktop', { width: 1440, height: 900 }, false);
+  await checkResponsiveRoutes('compact phone', { width: 320, height: 640 }, true);
+  await checkResponsiveRoutes('phone landscape', { width: 844, height: 390 }, true);
+  console.log('8/8 real-browser entry-point smoke checks PASS (synthetic data only)');
+  await browser.close();
+  browser = undefined;
+  const sidebar = spawn(process.execPath, [path.resolve(import.meta.dirname, 'sidebar-motion-browser.mjs')], {
+    env: { ...process.env, BUYO_URL: origin, CHROMIUM_EXECUTABLE_PATH: process.env.BUYO_CHROMIUM_EXECUTABLE || '' },
+    stdio: 'inherit',
+  });
+  const [status] = await once(sidebar, 'exit');
+  assert.equal(status, 0, 'desktop/mobile sidebar regression');
+  console.log('PASS desktop/mobile sidebar motion, touch and focus regression');
 } finally {
   await browser?.close();
   server.kill();

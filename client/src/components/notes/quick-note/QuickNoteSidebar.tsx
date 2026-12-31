@@ -26,30 +26,41 @@ const SMART_FILTERS: ReadonlyArray<{ id: NoteSmartFilter; label: string }> = [
 ];
 const listLabel = (mode: NoteListMode) => mode === 'checklist' ? 'danh sách việc cần làm' : 'danh sách ghi chú';
 
-/** The closed-state opener uses the shared sidebar affordance, never a second close control.
- * When the panel is open its own header supplies the only close control. */
-export const QuickNoteListOpenButton = React.forwardRef<HTMLButtonElement, {
+/** One persistent disclosure, visually in the common leading header slot.
+ * Keeping the same DOM button avoids losing pointer/keyboard focus when
+ * an opening animation is reversed while the panel is still sliding. */
+export const QuickNoteListDisclosureButton = React.forwardRef<HTMLButtonElement, {
   isOpen: boolean;
   isCompactWindow: boolean;
+  isMobileScreen: boolean;
   panelRendered: boolean;
   editorMode: NoteListMode;
   onOpen: () => void;
-}>(({ isOpen, isCompactWindow, panelRendered, editorMode, onOpen }, ref) => {
-  if (isOpen || isCompactWindow) return null;
-  const label = `Hiện ${listLabel(editorMode)}`;
+  onClose: () => void;
+}>(({ isOpen, isCompactWindow, isMobileScreen, panelRendered, editorMode, onOpen, onClose }, ref) => {
+  if (isCompactWindow) return null;
+  const label = `${isOpen ? 'Ẩn' : 'Hiện'} ${listLabel(editorMode)}`;
   return (
-    <SidebarToggleButton
-      ref={ref}
-      compact
-      onClick={onOpen}
-      aria-label={label}
-      title={label}
-      aria-expanded={false}
-      aria-controls={panelRendered ? QUICK_NOTE_LIST_PANEL_ID : undefined}
-    />
+    <div className={cn('absolute left-3 sm:left-4 h-12 flex items-center z-40 pointer-events-none',
+      isMobileScreen ? 'top-[calc(env(safe-area-inset-top,0px)+20px)] left-[calc(env(safe-area-inset-left,0px)+12px)] sm:left-[calc(env(safe-area-inset-left,0px)+16px)]' : 'top-0'
+    )}>
+      <SidebarToggleButton
+        ref={ref}
+        compact
+        className="pointer-events-auto"
+        onClick={isOpen ? onClose : onOpen}
+        aria-label={label}
+        title={label}
+        aria-expanded={isOpen}
+        aria-controls={panelRendered ? QUICK_NOTE_LIST_PANEL_ID : undefined}
+      />
+    </div>
   );
 });
-QuickNoteListOpenButton.displayName = 'QuickNoteListOpenButton';
+QuickNoteListDisclosureButton.displayName = 'QuickNoteListDisclosureButton';
+
+/** Matches the persistent disclosure size, so neither header title jumps. */
+export const NoteListDisclosureSlot = () => <span aria-hidden="true" className="w-9 sm:w-7 [@media(pointer:coarse)]:w-11 shrink-0" />;
 
 export interface QuickNoteSidebarProps {
   isExiting: boolean;
@@ -61,7 +72,6 @@ export interface QuickNoteSidebarProps {
   searchTerm: string;
   onSearchChange: (val: string) => void;
   onClose: () => void;
-  closeButtonRef?: React.Ref<HTMLButtonElement>;
   onCreateNewNote: (mode: 'note' | 'checklist') => void;
   onSelectNote: (noteId: string) => void;
   onToggleLockNote: (noteId: string, isCurrentlyUnlocked: boolean) => void;
@@ -80,7 +90,6 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
     searchTerm,
     onSearchChange,
     onClose,
-    closeButtonRef,
     onCreateNewNote,
     onSelectNote,
     onToggleLockNote,
@@ -98,37 +107,35 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
       <>
         {isMobileScreen && <div
           aria-hidden="true"
+          data-sidebar-motion-key="note-scrim"
+          data-sidebar-motion-opacity="true"
           onClick={onClose}
           className={cn(
-            'absolute inset-0 z-20 bg-black/[0.16] dark:bg-black/45 transition-opacity duration-popover',
+            'absolute inset-0 z-20 bg-black/[0.16] dark:bg-black/45',
             isExiting ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
           )}
         />}
         <div
           id={QUICK_NOTE_LIST_PANEL_ID}
+          data-sidebar-motion-key="note-panel"
+          data-sidebar-motion-enter="left"
+          style={{ transform: isExiting ? 'translate3d(-100%, 0, 0)' : 'translate3d(0, 0, 0)' }}
           role="region"
           aria-label={editorMode === 'checklist' ? 'Danh sách việc cần làm' : 'Danh sách ghi chú'}
           aria-hidden={isExiting}
           inert={isExiting}
           className={cn(
-            'absolute top-0 left-0 bottom-0 w-full max-w-[288px] z-30 flex flex-col overflow-hidden bg-[#fbfbfd] dark:bg-[#1c1c1e] shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] shadow-[8px_0_28px_rgba(0,0,0,0.08)] dark:shadow-[10px_0_32px_rgba(0,0,0,0.45)] will-change-[transform] [transform:translateZ(0)]',
+            'absolute left-0 bottom-0 w-full max-w-[288px] z-30 flex flex-col overflow-hidden bg-[#fbfbfd] dark:bg-[#1c1c1e] shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] shadow-[8px_0_28px_rgba(0,0,0,0.08)] dark:shadow-[10px_0_32px_rgba(0,0,0,0.45)] [contain:layout_style]',
+            isMobileScreen ? 'top-5' : 'top-0',
             isMobileScreen &&
               'pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]',
-            isExiting ? 'apple-drawer-exit pointer-events-none' : 'apple-drawer-enter pointer-events-auto'
+            isExiting ? 'pointer-events-none' : 'pointer-events-auto'
           )}
         >
           <div className="px-3 sm:px-4 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.08] space-y-2">
             {/* Same leading slot, height and padding as the closed Notes title bar. */}
             <div className="h-12 flex items-center gap-2 sm:gap-2.5">
-              <SidebarToggleButton
-                ref={closeButtonRef}
-                compact
-                onClick={onClose}
-                title={`Ẩn ${listLabel(editorMode)}`}
-                aria-label={`Ẩn ${listLabel(editorMode)}`}
-                aria-controls={QUICK_NOTE_LIST_PANEL_ID}
-                aria-expanded={!isExiting}
-              />
+              <NoteListDisclosureSlot />
               <div className="flex flex-1 items-center gap-1.5 min-w-0">
                 <h4 className="text-[14.5px] font-semibold tracking-[-0.015em] text-fm-textPrimary truncate">
                   {editorMode === 'checklist' ? 'Việc cần làm' : 'Ghi chú'}

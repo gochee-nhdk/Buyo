@@ -51,7 +51,9 @@ import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
 import { SidebarToggleButton } from '@/components/ui/SidebarToggleButton';
 import { motionTokens, useReducedMotion } from '@/lib/motion';
+import { useSidebarMotion } from '@/lib/sidebarMotion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import { useSecurityStore } from '@/stores/security-store';
 const LocalLockScreen = React.lazy(() =>
@@ -236,17 +238,41 @@ const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ vari
 export const AppShell: React.FC = () => {
   const isMac = isApplePlatform();
   const lowPowerMode = useUiStore((state) => state.lowPowerMode);
+  const reducedMotion = useReducedMotion();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const {
     shouldRender: shouldRenderMobileMenu,
     isExiting: isMobileMenuClosing,
-    isEntered: isMobileMenuEntered,
-  } = useAnimatedPresence(mobileMenuOpen, motionTokens.duration.exit);
+  } = useAnimatedPresence(mobileMenuOpen, motionTokens.duration.sidebar);
+  const mobileMenuMotionRootRef = useRef<HTMLDivElement>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuCloseRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuFocusRef = useRef(false);
+  const { capture: captureMobileMenuMotion, cancel: cancelMobileMenuMotion } =
+    useSidebarMotion(mobileMenuMotionRootRef, mobileMenuOpen, reducedMotion);
+  const handleOpenMobileMenu = useCallback(() => {
+    captureMobileMenuMotion();
+    mobileMenuFocusRef.current = true;
+    setMobileMenuOpen(true);
+  }, [captureMobileMenuMotion]);
+  useLayoutEffect(() => {
+    if (!mobileMenuFocusRef.current) return;
+    mobileMenuFocusRef.current = false;
+    const button = mobileMenuOpen ? mobileMenuCloseRef.current : mobileMenuTriggerRef.current;
+    button?.focus({ preventScroll: true });
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
-    if (!shouldRenderMobileMenu) return;
+    if (!mobileMenuOpen) return;
     return acquireBodyScrollLock();
-  }, [shouldRenderMobileMenu]);
+  }, [mobileMenuOpen]);
+  // The portal is modal on touch devices. The persistent opener/close refs
+  // already own initial and return focus; use the shared stack-aware Tab trap.
+  useDialogA11y({
+    active: mobileMenuOpen, isExiting: isMobileMenuClosing, containerRef: mobileMenuMotionRootRef,
+    lockScroll: false, initialFocus: false, restoreFocus: false, closeOnEsc: false,
+  });
+
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [hasOpenedCommandPalette, setHasOpenedCommandPalette] = useState(false);
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
@@ -370,35 +396,42 @@ export const AppShell: React.FC = () => {
     return false;
   });
 
+  const sidebarMotionRootRef = useRef<HTMLDivElement>(null);
+  const { capture: captureSidebarMotion, cancel: cancelSidebarMotion } =
+    useSidebarMotion(sidebarMotionRootRef, !isSidebarCollapsed, reducedMotion);
   const toggleSidebar = useCallback(() => {
-    setIsSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('fm_sidebar_collapsed', String(next));
-      } catch {
-        // Ignore storage write errors
-      }
-      return next;
-    });
-  }, []);
+    captureSidebarMotion();
+    setIsSidebarCollapsed((prev) => !prev);
+  }, [captureSidebarMotion]);
+
+  // Persist after the visual state commit, rather than blocking the click/updater.
+  useEffect(() => {
+    const persist = () => {
+      try { localStorage.setItem('fm_sidebar_collapsed', String(isSidebarCollapsed)); } catch { /* restricted storage */ }
+    };
+    const timer = window.setTimeout(persist, motionTokens.duration.sidebar);
+    window.addEventListener('pagehide', persist);
+    return () => { window.clearTimeout(timer); window.removeEventListener('pagehide', persist); };
+  }, [isSidebarCollapsed]);
 
   useEffect(() => {
     const handleSettingsRestored = (event: Event) => {
       const detail = (event as CustomEvent<{ sidebarCollapsed?: boolean }>).detail;
       if (typeof detail?.sidebarCollapsed === 'boolean') {
+        captureSidebarMotion();
         setIsSidebarCollapsed(detail.sidebarCollapsed);
         return;
       }
       try {
         const saved = localStorage.getItem('fm_sidebar_collapsed');
-        if (saved !== null) setIsSidebarCollapsed(saved === 'true');
+        if (saved !== null) { captureSidebarMotion(); setIsSidebarCollapsed(saved === 'true'); }
       } catch {
         // Ignore storage read errors
       }
     };
     window.addEventListener(SETTINGS_RESTORED_EVENT, handleSettingsRestored);
     return () => window.removeEventListener(SETTINGS_RESTORED_EVENT, handleSettingsRestored);
-  }, []);
+  }, [captureSidebarMotion]);
 
   const theme = useUiStore((state) => state.theme);
 
@@ -617,8 +650,10 @@ export const AppShell: React.FC = () => {
   const activeNavIndex = matchedNavIndex >= 0 ? matchedNavIndex : 0;
 
   const handleCloseMobileMenu = useCallback(() => {
+    captureMobileMenuMotion();
+    mobileMenuFocusRef.current = true;
     setMobileMenuOpen(false);
-  }, []);
+  }, [captureMobileMenuMotion]);
 
   // Synchronize CSS variable --sidebar-width for exact visual centering of toasts & modals
   useEffect(() => {
@@ -652,7 +687,10 @@ export const AppShell: React.FC = () => {
       }
       if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
         e.preventDefault();
-        toggleSidebar();
+        if (window.matchMedia?.('(max-width: 767px)').matches) {
+          if (mobileMenuOpen) handleCloseMobileMenu();
+          else handleOpenMobileMenu();
+        } else toggleSidebar();
       }
       // Alt + N (⌥N) or Ctrl + J (⌘J) for Quick Notes
       if ((e.altKey && e.key.toLowerCase() === 'n') || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j')) {
@@ -665,7 +703,7 @@ export const AppShell: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [toggleNote, toggleSidebar, handleGlobalSearchShortcut, mobileMenuOpen, handleCloseMobileMenu]);
+  }, [toggleNote, toggleSidebar, handleGlobalSearchShortcut, mobileMenuOpen, handleCloseMobileMenu, handleOpenMobileMenu]);
 
   // Listen for fm:open-import event dispatched from any child page
   useEffect(() => {
@@ -707,55 +745,26 @@ export const AppShell: React.FC = () => {
     }, 180);
   }, []);
 
-  const reducedMotion = useReducedMotion();
-  const sidebarRef = useRef<HTMLElement | null>(null);
-  const prevSidebarWidthRef = useRef<number | null>(null);
-  const sidebarFlipAnimRef = useRef<Animation | null>(null);
-
   useLayoutEffect(() => {
-    const el = sidebarRef.current;
-    if (!el || typeof el.animate !== 'function') return;
-    const nextWidth = el.getBoundingClientRect().width;
-    const prevWidth = prevSidebarWidthRef.current;
-    prevSidebarWidthRef.current = nextWidth;
-    if (reducedMotion) {
-      sidebarFlipAnimRef.current?.cancel();
-      sidebarFlipAnimRef.current = null;
-      return;
+    if (isLocked) {
+      cancelSidebarMotion();
+      cancelMobileMenuMotion();
+      mobileMenuFocusRef.current = false;
+      setMobileMenuOpen(false);
     }
-    if (!prevWidth || !nextWidth || Math.abs(prevWidth - nextWidth) < 1) {
-      return;
-    }
-    if (sidebarFlipAnimRef.current) {
-      sidebarFlipAnimRef.current.cancel();
-      sidebarFlipAnimRef.current = null;
-    }
-    const scaleX = prevWidth / nextWidth;
-    const anim = el.animate(
-      [
-        { transform: `scale3d(${scaleX.toFixed(4)}, 1, 1)` },
-        { transform: 'scale3d(1, 1, 1)' },
-      ],
-      {
-        duration: motionTokens.duration.sidebar,
-        easing: motionTokens.easing.spring,
-        fill: 'none',
-      }
-    );
-    sidebarFlipAnimRef.current = anim;
-    const clearAnim = () => {
-      if (sidebarFlipAnimRef.current === anim) sidebarFlipAnimRef.current = null;
-    };
-    anim.onfinish = clearAnim;
-    anim.oncancel = clearAnim;
-  }, [isSidebarCollapsed, reducedMotion]);
+  }, [isLocked, cancelSidebarMotion, cancelMobileMenuMotion]);
 
   useEffect(() => {
-    return () => {
-      sidebarFlipAnimRef.current?.cancel();
-      sidebarFlipAnimRef.current = null;
+    const desktop = window.matchMedia?.('(min-width: 768px)');
+    const onDesktop = () => {
+      if (!desktop?.matches) return;
+      cancelMobileMenuMotion();
+      mobileMenuFocusRef.current = false;
+      setMobileMenuOpen(false);
     };
-  }, []);
+    desktop?.addEventListener?.('change', onDesktop);
+    return () => desktop?.removeEventListener?.('change', onDesktop);
+  }, [cancelMobileMenuMotion]);
 
   const pageTitle = PAGE_TITLES[location.pathname] ?? 'Buyo';
 
@@ -771,7 +780,7 @@ export const AppShell: React.FC = () => {
   }
 
   return (
-    <div className="min-h-[100dvh] h-[100dvh] w-full bg-[var(--fm-canvas)] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
+    <div ref={sidebarMotionRootRef} className="min-h-[100dvh] h-[100dvh] w-full bg-[var(--fm-canvas)] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(env(safe-area-inset-top,0px)+0.75rem)] focus:left-[calc(env(safe-area-inset-left,0px)+0.75rem)] focus:z-spotlight focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#0071e3] focus:text-white focus:text-[13px] focus:font-semibold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white/80"
@@ -783,11 +792,14 @@ export const AppShell: React.FC = () => {
       {/* ─────────────────── visionOS Desktop Sidebar (Image 2) ─────────────────── */}
       <aside
         id="buyo-main-navigation"
-        ref={sidebarRef}
+        data-sidebar-motion-scope="true"
         className={`hidden md:flex flex-col ${
           isSidebarCollapsed ? 'w-[72px]' : 'w-[228px]'
-        } vision-glass-sidebar shrink-0 h-full select-none z-30 origin-left transform-gpu relative overflow-hidden`}
+        } shrink-0 h-full select-none z-30 relative isolate`}
       >
+        {/* The decorative surface alone stretches; icons and text remain undistorted. */}
+        <div aria-hidden="true" data-sidebar-motion-key="app-surface" data-sidebar-motion-surface="true"
+          className="vision-glass-sidebar absolute inset-0 origin-left pointer-events-none -z-10" />
 
         {/* Workspace Brand Header */}
         <div
@@ -799,6 +811,7 @@ export const AppShell: React.FC = () => {
         >
           <button
             type="button"
+            data-sidebar-motion-key="app-logo"
             onClick={handleLogoClick}
             className={`flex items-center ${
               isSidebarCollapsed ? 'justify-center' : 'gap-2.5 text-left min-w-0 flex-1'
@@ -810,7 +823,7 @@ export const AppShell: React.FC = () => {
               <img src="/apple-app-icon.svg?v=7" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
             </div>
             {!isSidebarCollapsed && (
-              <div className="min-w-0 flex-1 flex flex-col justify-center select-none font-sans antialiased">
+              <div className="min-w-0 flex-1 flex flex-col justify-center select-none font-sans antialiased sidebar-label-enter">
                 <span className="font-semibold text-[16px] leading-[1.15] tracking-[-0.025em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-popover">
                   Buyo
                 </span>
@@ -823,6 +836,7 @@ export const AppShell: React.FC = () => {
 
           {/* Apple Sidebar Toggle Toolbar Button */}
           <SidebarToggleButton
+            data-sidebar-motion-key="app-sidebar-toggle"
             onClick={toggleSidebar}
             title={isSidebarCollapsed ? 'Mở rộng thanh điều hướng chính (Ctrl+\\)' : 'Thu gọn thanh điều hướng chính (Ctrl+\\)'}
             aria-label={isSidebarCollapsed ? 'Mở rộng thanh điều hướng chính' : 'Thu gọn thanh điều hướng chính'}
@@ -839,8 +853,10 @@ export const AppShell: React.FC = () => {
             {/* Pure GPU Compositor Sliding Indicator (h-10 + gap-1.5 = 46px exact vertical stride) */}
             <div
               data-layout-id="active-sidebar-pill"
+              data-sidebar-motion-key="app-active-pill"
+              data-sidebar-motion-surface="true"
               aria-hidden="true"
-              className={`absolute top-0 inset-x-0 mx-auto h-10 fm-primary-pill-surface rounded-full pointer-events-none z-0 will-change-transform transform-gpu transition-transform duration-sidebar ease-motion-spring ${
+              className={`absolute top-0 inset-x-0 mx-auto h-10 origin-left fm-primary-pill-surface rounded-full pointer-events-none z-0 will-change-transform transform-gpu transition-transform duration-sidebar ease-motion-spring ${
                 isSidebarCollapsed ? 'w-10' : 'w-full'
               }`}
               style={{ transform: `translate3d(0, ${activeNavIndex * 46}px, 0)` }}
@@ -849,6 +865,7 @@ export const AppShell: React.FC = () => {
             {navItems.map((item) => (
               <NavLink
                 key={item.to}
+                data-sidebar-motion-key={`app-route-${item.to}`}
                 to={item.to}
                 end={item.to === '/'}
                 data-tab-id={item.to}
@@ -883,7 +900,7 @@ export const AppShell: React.FC = () => {
                       {item.icon}
                     </span>
                     {!isSidebarCollapsed && (
-                      <span className={`truncate whitespace-nowrap flex-1 ${isActive ? 'text-white font-semibold drop-shadow-[0_1px_1px_rgba(0,0,0,0.2)]' : ''}`}>
+                      <span className={`truncate whitespace-nowrap flex-1 sidebar-label-enter ${isActive ? 'text-white font-semibold drop-shadow-[0_1px_1px_rgba(0,0,0,0.2)]' : ''}`}>
                         {item.label}
                       </span>
                     )}
@@ -918,6 +935,7 @@ export const AppShell: React.FC = () => {
         <div className="p-3 border-t border-black/[0.06] dark:border-white/10 shrink-0 bg-white/45 dark:bg-[#1E1E1E]/45">
           <button
             type="button"
+            data-sidebar-motion-key="app-excel"
             onClick={openImportModal}
             onPointerEnter={() => void loadExcelImportModal().catch(() => {})}
             onFocus={() => void loadExcelImportModal().catch(() => {})}
@@ -928,13 +946,13 @@ export const AppShell: React.FC = () => {
             } rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color] duration-popover ease-spring active:scale-[0.97] touch-manipulation cursor-pointer`}
           >
             <SFTablecells size={16} className="shrink-0 text-[#0088FF] dark:text-[#0091FF]" />
-            {!isSidebarCollapsed && <span className="whitespace-nowrap">Nhập / Xuất Excel</span>}
+            {!isSidebarCollapsed && <span className="whitespace-nowrap sidebar-label-enter">Nhập / Xuất Excel</span>}
           </button>
         </div>
       </aside>
 
       {/* ─────────────────── Main Content Canvas ─────────────────── */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative z-10 bg-[var(--fm-canvas)]">
+      <div data-sidebar-motion-key="app-content" className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative z-10 bg-[var(--fm-canvas)]">
         {/* Topbar: Hardware-Accelerated Solid-Surface Bar */}
         <header
           className={cn(
@@ -947,7 +965,10 @@ export const AppShell: React.FC = () => {
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             {/* Mobile Menu Button (Apple HIG 44x44px touch target) */}
             <button
-              onClick={() => setMobileMenuOpen(true)}
+              ref={mobileMenuTriggerRef}
+              onClick={handleOpenMobileMenu}
+              aria-expanded={mobileMenuOpen}
+              aria-controls={shouldRenderMobileMenu ? 'buyo-mobile-navigation' : undefined}
               className="md:hidden w-11 h-11 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-white hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.96] transition-[transform,background-color] duration-micro cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 shrink-0"
               title="Mở menu"
               aria-label="Mở menu điều hướng"
@@ -1132,26 +1153,22 @@ export const AppShell: React.FC = () => {
       {/* ─────────────────── visionOS Mobile Drawer Menu (100% Desktop Parity & Spring Physics) ─────────────────── */}
       {shouldRenderMobileMenu &&
         createPortal(
-          <div role="dialog" aria-modal="true" aria-label="Menu điều hướng" className="fixed inset-0 z-drawer md:hidden">
+          <div ref={mobileMenuMotionRootRef} id="buyo-mobile-navigation" role="dialog" aria-modal={mobileMenuOpen} aria-label="Menu điều hướng" aria-hidden={isMobileMenuClosing} inert={isMobileMenuClosing}
+            className={cn("fixed inset-0 z-drawer md:hidden", isMobileMenuClosing && "pointer-events-none")}>
             <div
-              className={cn(
-                "fixed inset-0 bg-black/50",
-                isMobileMenuClosing
-                  ? "liquid-backdrop-exit pointer-events-none"
-                  : isMobileMenuEntered
-                    ? "liquid-backdrop-enter pointer-events-auto"
-                    : "apple-enter-prepare"
-              )}
+              data-sidebar-motion-key="mobile-menu-scrim"
+              data-sidebar-motion-opacity="true"
+              aria-hidden="true"
+              className={cn("fixed inset-0 bg-black/50", isMobileMenuClosing ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto")}
               onClick={handleCloseMobileMenu}
             />
             <div
+              data-sidebar-motion-key="mobile-menu-panel"
+              data-sidebar-motion-enter="left"
+              style={{ transform: isMobileMenuClosing ? 'translate3d(-100%, 0, 0)' : 'translate3d(0, 0, 0)' }}
               className={cn(
-                "fixed inset-y-0 left-0 w-[285px] max-w-[85vw] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] bg-white dark:bg-[#1c1c1e] shadow-2xl flex flex-col z-10 border-r border-black/[0.08] dark:border-white/10 select-none",
-                isMobileMenuClosing
-                  ? "apple-drawer-exit pointer-events-none"
-                  : isMobileMenuEntered
-                    ? "apple-drawer-enter pointer-events-auto"
-                    : "apple-enter-prepare"
+                "fixed inset-y-0 left-0 w-[285px] max-w-[85vw] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] bg-white dark:bg-[#1c1c1e] shadow-2xl flex flex-col z-10 border-r border-black/[0.08] dark:border-white/10 select-none [contain:layout_style]",
+                isMobileMenuClosing ? "pointer-events-none" : "pointer-events-auto"
               )}
             >
               {/* Workspace Brand Header - Exact 1:1 Desktop Match */}
@@ -1179,6 +1196,7 @@ export const AppShell: React.FC = () => {
                   </div>
                 </button>
                 <CloseButton
+                  ref={mobileMenuCloseRef}
                   onClick={handleCloseMobileMenu}
                   size="md"
                   label="Đóng menu"

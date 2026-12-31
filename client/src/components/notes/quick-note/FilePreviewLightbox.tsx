@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { cn } from '@/lib/utils';
+import { motionTokens } from '@/lib/motion';
 import {
   SFPencil,
   SFArrowDownToLine,
@@ -84,6 +85,11 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
     onEditImage,
     onDeleteFile,
   }) => {
+    // Changes in the note window (autosave, OCR, timers) must not rerender
+    // every spreadsheet cell just because a fresh callback was passed.
+    const selectExcelSheetRef = useRef(onSelectExcelSheet);
+    selectExcelSheetRef.current = onSelectExcelSheet;
+    const selectExcelSheet = useCallback((index: number) => selectExcelSheetRef.current(index), []);
     const triggerDownload = (file: FilePreviewData) => {
       if (file.fileId) {
         void attachmentService.downloadAttachment(file.fileId, file.name);
@@ -112,9 +118,9 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
         isOpen={isOpen}
         onClose={onClose}
         zIndex={10010}
-        exitDurationMs={180}
-        enterClassName="apple-lightbox-stage-enter"
-        exitClassName="apple-lightbox-stage-exit"
+        exitDurationMs={motionTokens.duration.exit}
+        enterClassName="apple-file-preview-enter"
+        exitClassName="apple-file-preview-exit"
         fullscreen={effectiveFullscreen}
         title={currentFilePreview ? `Xem trước tệp ${currentFilePreview.name}` : 'Xem trước tệp'}
         overlayClassName={cn(
@@ -278,7 +284,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <ExcelSpreadsheetViewer
                   preview={officePreview}
                   isSwitchingSheet={isSwitchingExcelSheet}
-                  onSelectSheet={onSelectExcelSheet}
+                  onSelectSheet={selectExcelSheet}
                 />
               ) : officePreview?.kind === 'powerpoint' ? (
                 <PowerPointSlideViewer deck={officePreview} />

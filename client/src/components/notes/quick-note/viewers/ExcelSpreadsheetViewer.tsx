@@ -50,7 +50,7 @@ interface ExcelSpreadsheetViewerProps {
 }
 
 const ROW_HEIGHT_DEFAULT = 28;
-const OVERSCAN_ROWS = 14;
+const OVERSCAN_ROWS = 8;
 const ZOOM_LEVELS = [0.75, 0.85, 1, 1.15, 1.3];
 
 /** Returns relative luminance (0..1) for a 6-digit hex color, or null if unparseable. */
@@ -438,17 +438,14 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
         <PreviewDiagnosticsStrip diagnostics={preview.diagnostics} />
 
         {/* Virtualized Spreadsheet Grid (Preserves authentic white Excel canvas in Dark Mode) */}
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          className="excel-paper-sheet flex-1 min-h-0 overflow-auto bg-white dark:bg-white text-[#111827] dark:text-[#111827] relative"
-        >
-          {isSwitchingSheet || !activeSheet ? (
-            <div className="flex items-center justify-center h-full gap-2 text-[13px] text-[#4B5563]">
-              <SFArrowClockwise size={16} aria-hidden="true" className="animate-spin text-[#0071e3]" />
-              Đang nạp trang tính...
-            </div>
-          ) : activeSheet.rows.length === 0 ? (
+        <div className="flex-1 min-h-0 relative" aria-busy={isSwitchingSheet || undefined}>
+          <div
+            ref={scrollRef}
+            onScroll={handleScroll}
+            aria-hidden={isSwitchingSheet || undefined}
+            className="excel-paper-sheet absolute inset-0 overflow-auto bg-white dark:bg-white text-[#111827] dark:text-[#111827]"
+          >
+          {!activeSheet ? null : activeSheet.rows.length === 0 ? (
             <div className="flex items-center justify-center h-full text-[13px] text-[#6B7280]">
               Trang tính này không có dữ liệu.
             </div>
@@ -579,6 +576,13 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
                 ) : null}
               </tbody>
             </table>
+          )}
+          </div>
+          {(isSwitchingSheet || !activeSheet) && (
+            <div role="status" className="absolute inset-0 z-40 flex items-center justify-center gap-2 bg-white/95 text-[13px] text-[#4B5563]">
+              <SFArrowClockwise size={16} aria-hidden="true" className="apple-continuous-spin text-[#0071e3]" />
+              Đang nạp trang tính...
+            </div>
           )}
         </div>
 

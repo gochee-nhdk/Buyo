@@ -11,7 +11,7 @@ import {
   validateOfficeBuffer,
 } from './officeSecurity';
 import { parsePptxBuffer } from './pptxParser';
-import { inspectDocxMetadata } from './wordPreview';
+import { inspectDocxMetadata, clearWordRenderCache } from './wordPreview';
 import type {
   ExcelParsedSheet,
   ExcelSheetMeta,
@@ -25,6 +25,48 @@ import type {
 } from './types';
 
 const CACHE_MAX_ENTRIES = 6;
+const deviceMemory = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined;
+const lowMemoryDevice = Boolean(deviceMemory && deviceMemory < 4);
+const CACHE_MAX_BYTES = (lowMemoryDevice ? 64 : 112) * 1024 * 1024;
+const SHEET_CACHE_MAX_BYTES = (lowMemoryDevice ? 32 : 64) * 1024 * 1024;
+const sheetWeights = new WeakMap<ExcelParsedSheet, number>();
+
+function sheetWeight(sheet: ExcelParsedSheet): number {
+  const known = sheetWeights.get(sheet);
+  if (known !== undefined) return known;
+  let bytes = 0;
+  for (const row of sheet.rows) for (const cell of row) {
+    if (cell) bytes += 160 + 2 * (cell.v.length + (cell.f?.length || 0));
+  }
+  sheetWeights.set(sheet, bytes);
+  return bytes;
+}
+
+function previewWeight(result: OfficePreviewResult): number {
+  if (result.kind === 'excel') return result.fileSizeBytes +
+    Object.values(result.loadedSheets).reduce((sum, sheet) => sum + sheetWeight(sheet), 0);
+  if (result.kind === 'word') return result.fileSizeBytes;
+  if (result.kind === 'powerpoint') return result.fileSizeBytes;
+  return 0;
+}
+
+/** Preserve active and additional sheets within budget; evicted sheets remain
+ * available on demand from the original bytes, not silently truncated. */
+export function limitExcelLoadedSheets(sheets: Record<number, ExcelParsedSheet>, active: number): Record<number, ExcelParsedSheet> {
+  const result: Record<number, ExcelParsedSheet> = {};
+  let bytes = 0;
+  const ordered = [active, ...Object.keys(sheets).map(Number).filter(i => i !== active).reverse()];
+  for (const idx of ordered) {
+    const sheet = sheets[idx];
+    if (!sheet) continue;
+    const weight = sheetWeight(sheet);
+    if (idx === active || bytes + weight <= SHEET_CACHE_MAX_BYTES) {
+      result[idx] = sheet;
+      bytes += weight;
+    }
+  }
+  return result;
+}
 const previewCache = new Map<string, OfficePreviewResult>();
 
 let workerRequestSeq = 0;
@@ -148,12 +190,12 @@ function setCachedPreview(key: string, result: OfficePreviewResult): void {
     previewCache.delete(key);
   }
   previewCache.set(key, result);
-  while (previewCache.size > CACHE_MAX_ENTRIES) {
+  while (previewCache.size > CACHE_MAX_ENTRIES || [...previewCache.values()].reduce((sum, item) => sum + previewWeight(item), 0) > CACHE_MAX_BYTES) {
     const oldestKey = previewCache.keys().next().value;
     if (!oldestKey) break;
     const evicted = previewCache.get(oldestKey);
     previewCache.delete(oldestKey);
-    if (evicted) disposeOfficePreview(evicted);
+    if (evicted && evicted !== result) disposeOfficePreview(evicted);
   }
 }
 
@@ -170,18 +212,26 @@ export function disposeOfficePreview(result: OfficePreviewResult | null | undefi
   }
 }
 
+let previewCacheEpoch = 0;
+const pendingWorkerAborts = new Set<() => void>();
+
 export function clearOfficePreviewCache(): void {
+  previewCacheEpoch++;
+  for (const abort of [...pendingWorkerAborts]) abort();
   for (const val of previewCache.values()) {
     disposeOfficePreview(val);
   }
   previewCache.clear();
+  clearWordRenderCache();
   terminateSharedExcelWorker();
 }
 
+if (typeof window !== 'undefined') window.addEventListener('buyo:clear-office-preview', clearOfficePreviewCache);
+
 let sharedExcelWorker: Worker | null = null;
-let sharedExcelWorkerKey: string | null = null;
 let sharedExcelWorkerIdleTimer: ReturnType<typeof setTimeout> | null = null;
 const EXCEL_WORKER_IDLE_TTL_MS = 90_000;
+let activeWorkerRequests = 0;
 
 function terminateSharedExcelWorker(): void {
   if (sharedExcelWorkerIdleTimer !== null) {
@@ -195,7 +245,6 @@ function terminateSharedExcelWorker(): void {
       // ignore
     }
     sharedExcelWorker = null;
-    sharedExcelWorkerKey = null;
   }
 }
 
@@ -203,6 +252,7 @@ function scheduleExcelWorkerIdleReap(): void {
   if (sharedExcelWorkerIdleTimer !== null) {
     clearTimeout(sharedExcelWorkerIdleTimer);
   }
+  if (activeWorkerRequests > 0) return;
   sharedExcelWorkerIdleTimer = setTimeout(() => {
     terminateSharedExcelWorker();
   }, EXCEL_WORKER_IDLE_TTL_MS);
@@ -214,7 +264,10 @@ function getOrCreateSharedExcelWorker(): Worker {
       type: 'module',
     });
   }
-  scheduleExcelWorkerIdleReap();
+  if (sharedExcelWorkerIdleTimer !== null) {
+    clearTimeout(sharedExcelWorkerIdleTimer);
+    sharedExcelWorkerIdleTimer = null;
+  }
   return sharedExcelWorker;
 }
 
@@ -247,8 +300,14 @@ async function parseSpreadsheetWithWorker(
       }>((resolve, reject) => {
         const worker = getOrCreateSharedExcelWorker();
         const reqId = ++workerRequestSeq;
+        activeWorkerRequests++;
+        let detached = false;
 
         const detach = () => {
+          if (detached) return;
+          detached = true;
+          activeWorkerRequests--;
+          pendingWorkerAborts.delete(onAbort);
           signal?.removeEventListener('abort', onAbort);
           worker.removeEventListener('message', onMessage);
           worker.removeEventListener('error', onError);
@@ -265,9 +324,6 @@ async function parseSpreadsheetWithWorker(
           if (!data || data.id !== reqId) return;
           detach();
           if (data.ok) {
-            if (workbookKey && format !== 'csv') {
-              sharedExcelWorkerKey = workbookKey;
-            }
             resolve({
               sheetMetas: data.sheetMetas,
               activeSheet: data.activeSheet,
@@ -284,37 +340,23 @@ async function parseSpreadsheetWithWorker(
           reject(new Error(err.message || 'Worker runtime error'));
         };
 
+        pendingWorkerAborts.add(onAbort);
         signal?.addEventListener('abort', onAbort, { once: true });
         worker.addEventListener('message', onMessage);
         worker.addEventListener('error', onError);
 
-        const isHotInWorker = Boolean(
-          format !== 'csv' && workbookKey && sharedExcelWorkerKey === workbookKey
-        );
-
-        if (isHotInWorker) {
-          // Zero-copy message: worker already holds parsed workbook in RAM
+        // Transfer a copy; worker owns content-keyed LRU. Aborted responses,
+        // interleaved files and worker eviction cannot desynchronize keys.
+        try {
+          const copy = buffer.slice(0);
           worker.postMessage({
             id: reqId,
-            kind: 'parse-excel',
-            workbookKey,
-            sheetIndex,
-            filename,
-          });
-        } else {
-          // Pass a cloned buffer so sourceBuffer remains usable for on-demand sheet switches
-          const copy = buffer.slice(0);
-          worker.postMessage(
-            {
-              id: reqId,
-              kind: format === 'csv' ? 'parse-csv' : 'parse-excel',
-              workbookKey,
-              buffer: copy,
-              sheetIndex,
-              filename,
-            },
-            [copy]
-          );
+            kind: format === 'csv' ? 'parse-csv' : 'parse-excel',
+            workbookKey, buffer: copy, sheetIndex, filename,
+          }, [copy]);
+        } catch (err) {
+          detach();
+          reject(err);
         }
       });
 
@@ -323,7 +365,8 @@ async function parseSpreadsheetWithWorker(
       if (err instanceof DOMException && err.name === 'AbortError') {
         throw err;
       }
-      // Graceful fallback to main thread if worker instantiation fails (e.g., restricted sandbox)
+      // Never freeze browser UI by re-parsing a large failed workbook on the main thread.
+      if (buffer.byteLength > 1024 * 1024) throw err;
     }
   }
 
@@ -331,6 +374,9 @@ async function parseSpreadsheetWithWorker(
     throw new DOMException('Aborted', 'AbortError');
   }
 
+  if (typeof window !== 'undefined' && buffer.byteLength > 1024 * 1024) {
+    throw new Error('Large spreadsheet requires a Web Worker');
+  }
   const parsed =
     format === 'csv'
       ? parseCsvBuffer(buffer, filename)
@@ -373,16 +419,13 @@ export async function loadExcelSheetOnDemand(
     ...preview,
     sheetMetas: updatedMetas,
     activeSheetIndex: sheetIndex,
-    loadedSheets: {
-      ...preview.loadedSheets,
-      [sheetIndex]: parsed.activeSheet,
-    },
+    loadedSheets: limitExcelLoadedSheets({ ...preview.loadedSheets, [sheetIndex]: parsed.activeSheet }, sheetIndex),
   };
 
   // Sync newly loaded sheet back into previewCache so closing & reopening stays instant
   for (const [key, cached] of previewCache.entries()) {
     if (cached.kind === 'excel' && cached.sourceBuffer === preview.sourceBuffer) {
-      previewCache.set(key, updatedPreview);
+      setCachedPreview(key, updatedPreview);
       break;
     }
   }
@@ -399,10 +442,12 @@ export async function loadOfficePreviewFromBuffer(
   options: { signal?: AbortSignal; skipCache?: boolean } = {}
 ): Promise<OfficePreviewResult> {
   const { signal, skipCache } = options;
+  const epoch = previewCacheEpoch;
+  const cancelled = () => signal?.aborted || epoch !== previewCacheEpoch;
   const format = normalizeOfficeFormat(meta.ext || meta.filename);
   const family = getOfficeFamily(format);
 
-  if (signal?.aborted) {
+  if (cancelled()) {
     return buildErrorPayload('ABORTED', 'Đã hủy nạp bản xem trước.');
   }
 
@@ -416,17 +461,27 @@ export async function loadOfficePreviewFromBuffer(
   }
 
   const cacheKey = await computeCacheKey(buffer, meta.filename, format);
+  if (cancelled()) return buildErrorPayload('ABORTED', 'Đã hủy nạp bản xem trước.');
   if (!skipCache && previewCache.has(cacheKey)) {
-    return previewCache.get(cacheKey)!;
+    const hit = previewCache.get(cacheKey)!;
+    previewCache.delete(cacheKey);
+    previewCache.set(cacheKey, hit);
+    return hit;
   }
 
   try {
     if (family === 'word') {
       const wordResult = await inspectDocxMetadata(buffer, security.hasMacros);
       wordResult.diagnostics = [...security.warnings, ...wordResult.diagnostics];
+      if (cancelled()) {
+        disposeOfficePreview(wordResult);
+        return buildErrorPayload('ABORTED', 'Đã hủy nạp bản xem trước.');
+      }
       setCachedPreview(cacheKey, wordResult);
       return wordResult;
     }
+
+    if (signal?.aborted) return buildErrorPayload('ABORTED', 'Đã hủy nạp bản xem trước.');
 
     if (family === 'excel') {
       const startedAt = performance.now();
@@ -459,6 +514,10 @@ export async function loadOfficePreviewFromBuffer(
         sourceExt: format,
         sourceCacheKey: cacheKey,
       };
+      if (cancelled()) {
+        disposeOfficePreview(excelResult);
+        return buildErrorPayload('ABORTED', 'Đã hủy nạp bản xem trước.');
+      }
       setCachedPreview(cacheKey, excelResult);
       return excelResult;
     }
@@ -466,6 +525,10 @@ export async function loadOfficePreviewFromBuffer(
     if (family === 'powerpoint') {
       const pptxResult = await parsePptxBuffer(buffer, security.hasMacros);
       pptxResult.diagnostics = [...security.warnings, ...pptxResult.diagnostics];
+      if (cancelled()) {
+        disposeOfficePreview(pptxResult);
+        return buildErrorPayload('ABORTED', 'Đã hủy nạp bản xem trước.');
+      }
       setCachedPreview(cacheKey, pptxResult);
       return pptxResult;
     }

@@ -105,7 +105,7 @@ function ensureStorageSyncChannel(): BroadcastChannel | null {
         }
         return;
       }
-      if (msg.type === 'WORKSPACE_MUTATED' && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      if (msg.type === 'WORKSPACE_MUTATED' && (!msg.dbName || msg.dbName === getActiveDbName()) && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
         window.dispatchEvent(new CustomEvent('fm:workspace-refresh', { detail: { domains: msg.domains, crossTab: true } }));
         window.dispatchEvent(new CustomEvent(STORAGE_SYNC_EVENT, { detail: { domains: msg.domains, crossTab: true } }));
       }
@@ -688,7 +688,7 @@ type AtomicWriteCheck = { id: string; test: (record: unknown) => boolean };
  * Workspace binary records carry their hash/size/type and identity as metadata;
  * Blob bytes themselves cannot be rehashed synchronously inside an IDB transaction.
  */
-function samePersistedValue(expected: unknown, current: unknown, depth = 0): boolean {
+export function samePersistedValue(expected: unknown, current: unknown, depth = 0): boolean {
   if (Object.is(expected, current)) return true;
   if (depth > 32 || !expected || !current || typeof expected !== 'object' || typeof current !== 'object') return false;
   if (expected instanceof Blob || current instanceof Blob) {

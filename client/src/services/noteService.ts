@@ -6,6 +6,8 @@ import {
   idbDelete,
   getActiveDbName,
   notifyCrossTabStorageChange,
+  idbMutateStoresAtomic,
+  samePersistedValue,
 } from './storage/indexedDb';
 import {
   QuickNoteItem,
@@ -307,6 +309,7 @@ export const noteService = {
 
       // 3. Heal STORES.NOTES
       for (const note of notes) {
+        const before = { ...note };
         let changed = false;
 
         // Repair only by exact persisted identity. A same-name attachment or
@@ -349,7 +352,7 @@ export const noteService = {
         }
 
         if (changed) {
-          await idbPut<QuickNoteItem>(STORES.NOTES, note);
+          await idbMutateStoresAtomic({ [STORES.NOTES]: { puts: [note], checks: [{ id: note.id, test: current => samePersistedValue(before, current) }] } });
           healedNotes++;
         }
       }
@@ -399,7 +402,7 @@ export const noteService = {
   async getNoteById(id: string): Promise<QuickNoteItem | null> {
     try {
       const note = await idbGetById<QuickNoteItem>(STORES.NOTES, id);
-      if (note) return unsealNotePassword(note);
+      return note ? unsealNotePassword(note) : null;
     } catch (err) { logRecoveredError('noteService', err); }
     const cached = getLocalStorageNotes();
     return cached.find((n) => n.id === id) || null;
@@ -414,13 +417,14 @@ export const noteService = {
     return withNoteLock(id, async () => {
     const now = new Date().toISOString();
 
-    const cached = getLocalStorageNotes();
-    const existingFromCache = cached.find((n) => n.id === id);
-    // Read raw record from IDB first so sealed password ciphertext is NEVER lost on transient unseal failure (DATA-02)
-    const rawIdbExisting = isNew ? null : await idbGetById<QuickNoteItem>(STORES.NOTES, id).catch(() => null);
-    const existing = rawIdbExisting
-      ? await unsealNotePassword(rawIdbExisting)
-      : (isNew ? null : existingFromCache || null);
+    // The encrypted local cache is intentionally lightweight, sometimes missing
+    // attachments/passwords. It is NEVER a safe source for a write. A read
+    // failure must reject and a deleted record must not be recreated by autosave.
+    const rawIdbExisting = isNew ? undefined : await idbGetById<QuickNoteItem>(STORES.NOTES, id);
+    if (!isNew && !rawIdbExisting) {
+      throw new Error('Ghi chú không còn tồn tại trong kho dữ liệu. Hãy tải lại danh sách trước khi sửa.');
+    }
+    const existing = rawIdbExisting ? await unsealNotePassword(rawIdbExisting) : null;
 
     // Preserve existing content on partial updates (when data.content is undefined),
     // while allowing explicit empty clears ('' or '<p><br></p>') to save cleanly.
@@ -431,14 +435,21 @@ export const noteService = {
     // Ngăn Ghi chú (note): checklistContent LUÔN rỗng ('')
     // Ngăn To-do (checklist): content LUÔN '<p><br></p>', images rỗng, checklistContent CHỈ chứa các dòng to-do
     let rawChecklist = data.checklistContent !== undefined ? data.checklistContent : (existing?.checklistContent ?? '');
+    // Mixed legacy data can remain when the record is protected or migration is deferred.
+    // UI-generated compartment clears must not silently remove that hidden data.
+    const sameMode = Boolean(existing && incomingType === existing.noteType);
+    const retainLegacyChecklist = sameMode && incomingType !== 'checklist' && Boolean(existing?.checklistContent?.trim());
+    const retainLegacyRich = sameMode && incomingType === 'checklist' && Boolean(
+      existing?.images?.length || (existing?.content && existing.content !== '<p><br></p>')
+    );
     if (incomingType === 'checklist') {
-      contentToSave = '<p><br></p>';
+      contentToSave = retainLegacyRich ? existing!.content : '<p><br></p>';
       // Lọc sạch mọi dòng văn bản không phải checkbox trong checklistContent của to-do
       if (rawChecklist && rawChecklist.trim()) {
         rawChecklist = sanitizeChecklistContent(rawChecklist);
       }
     } else {
-      rawChecklist = '';
+      rawChecklist = retainLegacyChecklist ? existing!.checklistContent! : '';
     }
 
     // Preserve user title (allows clearing title completely while user is editing)
@@ -467,7 +478,7 @@ export const noteService = {
           ? resolveNoteBackgroundStyle(data.backgroundStyle)
           : resolveNoteBackgroundStyle(existing?.backgroundStyle),
       tags: data.tags ?? existing?.tags ?? [],
-      images: incomingType === 'checklist' ? [] : (data.images !== undefined ? data.images : (existing?.images ?? [])),
+      images: incomingType === 'checklist' ? (retainLegacyRich ? existing?.images ?? [] : []) : (data.images !== undefined ? data.images : (existing?.images ?? [])),
       reminderAt: data.reminderAt !== undefined ? data.reminderAt : (existing?.reminderAt ?? null),
       reminderEmail: data.reminderEmail !== undefined ? data.reminderEmail : (existing?.reminderEmail ?? null),
       reminderNotifyDesktop: data.reminderNotifyDesktop !== undefined ? data.reminderNotifyDesktop : (existing?.reminderNotifyDesktop ?? true),
@@ -484,7 +495,15 @@ export const noteService = {
 
     // 1. Persist to IndexedDB first (propagate errors such as QuotaExceededError)
     try {
-      await idbPut<QuickNoteItem>(STORES.NOTES, noteToSave);
+      // Guard the exact raw persisted version inside the write transaction.
+      // Per-tab serialization alone cannot protect a concurrent tab's edit/PIN
+      // change/deletion, or a restore that completed while this save was preparing.
+      await idbMutateStoresAtomic({
+        [STORES.NOTES]: {
+          puts: [noteToSave],
+          checks: [{ id, test: (current) => samePersistedValue(rawIdbExisting, current) }],
+        },
+      });
     } catch (err) {
       console.error('Failed to save note to IDB:', err);
       throw err;

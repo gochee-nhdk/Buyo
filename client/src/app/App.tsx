@@ -11,6 +11,7 @@ import { usePOStore } from '@/stores/po-store';
 import { useSecurityStore } from '@/stores/security-store';
 import { clearWorkspaceDataCache, prefetchWorkspaceData } from '@/features/workspace/hooks/useWorkspaceData';
 import { autoBackupManager } from '@/services/autoBackupManager';
+import { subscribeToPOStorageRefresh } from '@/services/storage/workspaceSync';
 import { warmupBackend } from '@/lib/api';
 import { zIndexTokens } from '@/lib/designTokens';
 import {
@@ -141,6 +142,8 @@ function WorkspaceDataBootstrap() {
   useEffect(() => {
     if (isLocked) {
       clearWorkspaceDataCache();
+      // Loaded preview engines subscribe to this local event; don't load Office on lock.
+      window.dispatchEvent(new Event('buyo:clear-office-preview'));
       return;
     }
 
@@ -155,6 +158,14 @@ function WorkspaceDataBootstrap() {
     loadNotes().catch(() => {});
     loadOrders({ silent: true }).catch(() => {});
     prefetchWorkspaceData().catch(() => {});
+
+    // PO mutations from other tabs do not update this tab's Zustand store.
+    // Coalesce a burst of batch updates and request an authoritative trailing load.
+    const stopPOSync = subscribeToPOStorageRefresh(
+      window,
+      () => { void loadOrders({ silent: true, refresh: true }).catch(() => {}); },
+      () => cancelled || useSecurityStore.getState().isLocked,
+    );
 
     // Wake up Render stateless proxy early (fire-and-forget)
     warmupBackend();
@@ -182,6 +193,7 @@ function WorkspaceDataBootstrap() {
     return () => {
       cancelled = true;
       window.clearTimeout(keyMonitorBootTimer);
+      stopPOSync();
       stopWatcher?.();
       stopKeyMonitor?.();
     };

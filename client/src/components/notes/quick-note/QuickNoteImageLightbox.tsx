@@ -156,6 +156,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
   const liveTextScanning = liveTextStatus.state === 'scanning';
   const liveTextRefining = liveTextStatus.state === 'refining';
   const liveTextError = liveTextStatus.state === 'error';
+  const liveTextCanInspect = liveTextHasText || liveTextError || liveTextStatus.state === 'empty';
 
   const statusTooltip = liveTextScanning
     ? 'Đang quét chữ...'
@@ -163,6 +164,8 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
     ? liveTextStatus.error || 'Lỗi nhận diện chữ'
     : liveTextRefining
     ? `Đã nhận diện · ${liveTextStatus.lineCount} dòng · Đang bổ sung...`
+    : liveTextStatus.qualityNotice
+    ? liveTextStatus.qualityNotice
     : liveTextHasText
     ? typeof liveTextStatus.latencyMs === 'number' && liveTextStatus.latencyMs > 0
       ? `Đã nhận diện · ${liveTextStatus.lineCount} dòng · ${liveTextStatus.latencyMs}ms`
@@ -203,7 +206,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
         )}
       >
         {/* Compact Left File Size + Live Text Status Dot Pill */}
-        {(activeImg.size || liveTextScanning || liveTextHasText || liveTextError) && (
+        {(activeImg.size || liveTextScanning || liveTextCanInspect) && (
           <span
             title={statusTooltip}
             className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/[0.07] text-[11.5px] font-medium tabular-nums text-white/80 shrink-0 whitespace-nowrap"
@@ -211,7 +214,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             <span
               className={cn(
                 'w-1.5 h-1.5 rounded-full shrink-0',
-                liveTextError
+                (liveTextError || liveTextStatus.qualityNotice)
                   ? 'bg-[#FF9F0A]'
                   : liveTextScanning || liveTextRefining
                   ? 'bg-[#0A84FF] animate-pulse'
@@ -256,18 +259,10 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           </button>
 
           {/* 2. Text Inspector (houses Copy All / Insert / Rescan) */}
-          {(liveTextHasText || liveTextError) && (
+          {liveTextCanInspect && (
             <button
               type="button"
-              onClick={() => {
-                if (liveTextError) {
-                  onRetryLiveText();
-                  return;
-                }
-                if (liveTextHasText) {
-                  onSetShowOcrPanel((prev) => !prev);
-                }
-              }}
+              onClick={() => onSetShowOcrPanel((prev) => !prev)}
               disabled={isEditingImage || liveTextScanning}
               aria-expanded={showOcrPanel}
               aria-label={liveTextHasText ? `Bảng văn bản (${liveTextStatus.lineCount} dòng)` : 'Bảng văn bản'}
@@ -275,7 +270,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                 'relative aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
                 liveTextError
                   ? 'bg-amber-500/24 hover:bg-amber-500/34 text-amber-200'
-                  : showOcrPanel && liveTextHasText
+                  : showOcrPanel && liveTextCanInspect
                   ? 'bg-[#0A84FF] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]'
                   : 'text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20'
               )}
@@ -283,7 +278,8 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                 liveTextScanning
                   ? 'Đang quét chữ...'
                   : liveTextError
-                  ? `${liveTextStatus.error || 'Lỗi nhận diện chữ'} - Bấm để quét lại`
+                  ? `${liveTextStatus.error || 'Lỗi nhận diện chữ'} - Mở bảng để quét lại`
+                  : liveTextStatus.state==='empty' ? 'Chưa đọc được chữ · Mở bảng để quét lại hoặc chọn AI'
                   : `Xem, sao chép, chèn & quét lại (${liveTextStatus.lineCount} dòng)`
               }
             >
@@ -497,7 +493,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
         </main>
 
         {/* Apple macOS Preview / Photos Side Inspector for Live Text & Smart Entities */}
-        {!isEditingImage && ocrPanelShouldRender && liveTextHasText && (
+        {!isEditingImage && ocrPanelShouldRender && (
           <React.Suspense fallback={null}>
             <OcrSideInspector
               isExiting={ocrPanelIsExiting}

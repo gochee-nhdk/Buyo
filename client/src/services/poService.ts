@@ -7,6 +7,7 @@ import {
   idbMutateStoresAtomic,
   idbDelete,
   withExclusiveStorageLock,
+  notifyCrossTabStorageChange,
 } from './storage/indexedDb';
 import type {
   POBatchUploadItem,
@@ -188,6 +189,7 @@ class POService {
         updatedAt: new Date().toISOString(),
       };
       await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+      notifyCrossTabStorageChange(['po']);
       autoBackupManager.scheduleSync();
       return updated;
     });
@@ -256,6 +258,7 @@ class POService {
       merged.confidence = existing.extractionMethod === 'manual' ? recon.confidence : Math.min(merged.confidence, recon.confidence);
 
       await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, merged);
+      notifyCrossTabStorageChange(['po']);
       autoBackupManager.scheduleSync();
       return merged;
     });
@@ -336,6 +339,7 @@ class POService {
         record.confidence = Math.min(record.confidence, 0.75);
       }
       await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, record);
+      notifyCrossTabStorageChange(['po']);
       autoBackupManager.scheduleSync();
       return record;
     });
@@ -371,6 +375,7 @@ class POService {
       updatedAt: nowIso,
     };
     await idbPut<POProjectFolder>(STORES.PO_FOLDERS, folder);
+    notifyCrossTabStorageChange(['po']);
     autoBackupManager.scheduleSync();
     return folder;
   }
@@ -394,6 +399,7 @@ class POService {
       updatedAt: new Date().toISOString(),
     };
     await idbPut<POProjectFolder>(STORES.PO_FOLDERS, updated);
+    notifyCrossTabStorageChange(['po']);
     autoBackupManager.scheduleSync();
     return updated;
   }
@@ -410,6 +416,7 @@ class POService {
         [STORES.PURCHASE_ORDERS]: { puts: affected },
         [STORES.PO_FOLDERS]: { deletes: [id] },
       });
+      notifyCrossTabStorageChange(['po']);
       autoBackupManager.scheduleSync();
     });
   }
@@ -437,6 +444,7 @@ class POService {
         .map((po) => ({ ...po, folderId: folderId || null, updatedAt: nowIso }));
       if (updatedList.length !== ids.size) throw new Error('Một hoặc nhiều đơn PO không còn tồn tại.');
       await idbBulkPut(STORES.PURCHASE_ORDERS, updatedList);
+      notifyCrossTabStorageChange(['po']);
       autoBackupManager.scheduleSync();
       return updatedList;
     });
@@ -461,6 +469,7 @@ class POService {
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    notifyCrossTabStorageChange(['po']);
     autoBackupManager.scheduleSync();
     return updated;
   }
@@ -495,6 +504,7 @@ class POService {
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    notifyCrossTabStorageChange(['po']);
     autoBackupManager.scheduleSync();
     return updated;
   }
@@ -508,6 +518,7 @@ class POService {
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    notifyCrossTabStorageChange(['po']);
     autoBackupManager.scheduleSync();
     return updated;
   }
@@ -537,6 +548,7 @@ class POService {
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    notifyCrossTabStorageChange(['po']);
     autoBackupManager.scheduleSync();
     return updated;
   }
@@ -558,6 +570,7 @@ class POService {
         [STORES.PURCHASE_ORDERS]: { deletes: [...selectedIds] },
         [STORES.PO_FILES]: { deletes: removedFiles },
       });
+      notifyCrossTabStorageChange(['po']);
       autoBackupManager.scheduleSync();
     });
   }
@@ -780,6 +793,7 @@ class POService {
     await Promise.all(workers);
 
     if (created > 0 || updated > 0) {
+      notifyCrossTabStorageChange(['po']);
       autoBackupManager.scheduleSync();
     }
 

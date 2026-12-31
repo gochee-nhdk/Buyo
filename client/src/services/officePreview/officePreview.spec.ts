@@ -5,6 +5,7 @@ import {
   clearOfficePreviewCache,
   getRemoteConversionAdapter,
   loadExcelSheetOnDemand,
+  limitExcelLoadedSheets,
   loadOfficePreviewFromBuffer,
 } from './officePreviewEngine';
 import {
@@ -323,6 +324,15 @@ describe('Buyo Office Preview Engine: Word, Excel, PowerPoint & Benchmarks', () 
     expect(res2).toBe(res1);
   });
 
+  it('invalidates an in-flight preview when the privacy cache is cleared', async () => {
+    const bytes = await buildSyntheticDocx();
+    const loading = loadOfficePreviewFromBuffer(bytes, { filename:'private.docx', ext:'docx' });
+    clearOfficePreviewCache();
+    expect(await loading).toMatchObject({kind:'error', errorCode:'ABORTED'});
+    const reloaded = await loadOfficePreviewFromBuffer(bytes, { filename:'private.docx', ext:'docx' });
+    expect(reloaded.kind).toBe('word');
+  });
+
   it('handles 25-sheet, 650-row Excel workbook without silent 20-sheet or 300-row drops, preserves formulas, and loads sheets on demand', async () => {
     const xlsxBuf = buildSyntheticXlsx({ sheetCount: 25, rowsInFirstSheet: 650 });
     const res = await loadOfficePreviewFromBuffer(xlsxBuf, {
@@ -570,4 +580,30 @@ describe('actual binary workbook formats', () => {
       }
     });
   }
+});
+
+describe('Preview memory and identity regressions', () => {
+  it('preserves active sheet and bounds retained sheet cells without mutating data', () => {
+    const sheet = (index: number) => ({
+      name: 'Sheet ' + index, index, rows: [[{ v: 'x'.repeat(17 * 1024 * 1024) }]],
+      totalRows: 1, totalCols: 1, renderedRows: 1, renderedCols: 1,
+      truncatedRows: false, truncatedCols: false, colWidths: [], rowHeights: [],
+      hiddenRows: [], hiddenCols: [], frozenRows: 0, frozenCols: 0, hasFormulas: false,
+    });
+    const source = { 0: sheet(0), 1: sheet(1), 2: sheet(2) };
+    const limited = limitExcelLoadedSheets(source, 1);
+    expect(Object.keys(limited)).toEqual(['1']);
+    expect(limited[1]).toBe(source[1]);
+    expect(Object.keys(source)).toHaveLength(3);
+  });
+  it('reuses identical validated bytes but never different same-name content', async () => {
+    const a = await loadOfficePreviewFromBuffer(new TextEncoder().encode('A,B\n1,2').buffer, { filename: 'same.csv' });
+    const b = await loadOfficePreviewFromBuffer(new TextEncoder().encode('A,B\n3,4').buffer, { filename: 'same.csv' });
+    expect(a.kind).toBe('excel');
+    expect(b.kind).toBe('excel');
+    if (a.kind === 'excel' && b.kind === 'excel') {
+      expect(a.loadedSheets[0].rows[1][0].v).toBe('1');
+      expect(b.loadedSheets[0].rows[1][0].v).toBe('3');
+    }
+  });
 });

@@ -95,10 +95,16 @@ describe('Buyo V7 Master Overhaul Regression Suite', () => {
       expect(reducedMotionOffenders).toEqual([]);
     });
 
-    it('uses GPU WAAPI FLIP morph and transform-only active pill in AppShell.tsx', () => {
+    it('uses interruptible shared FLIP without scaling the sidebar text', () => {
       const appShell = fs.readFileSync(path.join(srcDir, 'components', 'layout', 'AppShell.tsx'), 'utf8');
-      expect(appShell).toContain('sidebarRef');
-      expect(appShell).toContain('scale3d(');
+      const sidebarMotion = fs.readFileSync(path.join(srcDir, 'lib', 'sidebarMotion.ts'), 'utf8');
+      expect(appShell).toContain('useSidebarMotion(');
+      expect(appShell).toContain('captureSidebarMotion()');
+      expect(appShell).toContain('data-sidebar-motion-surface="true"');
+      expect(appShell).not.toContain('sidebarFlipAnimRef');
+      expect(sidebarMotion).toContain('node.animate(frames');
+      expect(sidebarMotion).toContain('duration: motionTokens.duration.sidebar');
+      expect(sidebarMotion).not.toContain('requestAnimationFrame(');
       expect(appShell).toContain('transform-gpu transition-transform duration-sidebar');
       expect(appShell).toContain('apple-badge-pop');
     });
