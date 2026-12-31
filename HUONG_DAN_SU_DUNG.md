@@ -205,6 +205,8 @@ Vào **Cài đặt → Sao lưu**:
 
 ## 15. 📊 Nạp & Xuất bảng tính Excel (`.xlsx`) & Giao diện Sáng / Tối
 
+- **Khởi động nhẹ:** Buyo dùng chung lượt đọc PO đồng thời, ưu tiên màn hình đang mở; Notes và tìm kiếm tải trước khi trình duyệt thật sự rảnh trên thiết bị phù hợp, PO/Cài đặt/Excel tải khi có thao tác. Animation và các tính năng giữ nguyên. Ghi chú cũ có PIN không bị tự tách thành ghi chú/to-do không bảo vệ. Neural OCR chỉ khởi tạo runtime khi từ điển đạt kiểm tra tiếng Việt; kiểm tra WASM bằng đọc phần đầu ngắn khi được hỗ trợ.
+
 - **Nhập / Xuất Excel:** Bấm nút **Nhập / Xuất dữ liệu Excel** ở thanh bên (hoặc trong **Quản lý PO**) để nhập dữ liệu từ Excel hoặc xuất báo cáo chuẩn Apple HIG (có tùy chọn ẩn mật khẩu thành `••••••••`, tự động gắn logo Hồ sơ doanh nghiệp và kèm cột **Dự án / Thư mục** cho bảng PO).
 - **Bảo vệ Ghi chú/To-do:** Khi xuất Excel, nội dung, thẻ và thời điểm nhắc của ghi chú có PIN được che; tiêu đề vẫn hiển thị như trong danh sách. Khi nhập, Buyo bỏ qua dòng đã che, nội dung vượt 20.000 ký tự, ghi chú có PIN, nhiều bản trùng tiêu đề hoặc thay đổi có thể làm mất định dạng, ảnh/tệp hay nhắc việc. App báo số dòng bỏ qua và giữ dữ liệu gốc; hãy chỉnh ghi chú trực tiếp sau khi xác thực PIN hoặc dùng .buyobackup để sao lưu đầy đủ. Tạo bản ghi mới chỉ tạo bản độc lập cho nội dung thực, không ghi đè bản được bảo vệ.
 - **Tùy chỉnh giao diện:** Vào **Cài đặt → Giao diện** để chuyển đổi giữa **Sáng**, **Tối**, **Tự động theo giờ** hoặc **Theo hệ thống**, cùng Chế độ máy yếu và tùy chọn tôn trọng giảm chuyển động của hệ thống (mặc định tắt).

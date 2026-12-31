@@ -6,18 +6,24 @@ import type {
 const VIETNAM_TZ = 'Asia/Ho_Chi_Minh';
 const RECONCILIATION_TOLERANCE_VND = 1.01;
 
+// Cache immutable formatter instances, not dates; midnight and timezone
+// semantics are unchanged while repeated PO and reminder checks allocate less.
+let vietnamDateFormatter: Intl.DateTimeFormat | undefined;
+let vietnamHourFormatter: Intl.DateTimeFormat | undefined;
+let vietnamMinuteFormatter: Intl.DateTimeFormat | undefined;
+
 /**
  * Returns today's calendar date in Vietnam timezone (YYYY-MM-DD).
  * Never uses UTC ISO slicing so 00:00-06:59 GMT+7 never shifts backward by 1 day.
  */
 export function getVietnamTodayISO(now: Date = new Date()): string {
   try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
+    const parts = (vietnamDateFormatter ??= new Intl.DateTimeFormat('en-CA', {
       timeZone: VIETNAM_TZ,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).formatToParts(now);
+    })).formatToParts(now);
     const y = parts.find((p) => p.type === 'year')?.value;
     const m = parts.find((p) => p.type === 'month')?.value;
     const d = parts.find((p) => p.type === 'day')?.value;
@@ -35,11 +41,11 @@ export function getVietnamTodayISO(now: Date = new Date()): string {
 
 export function getVietnamCurrentHour(now: Date = new Date()): number {
   try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
+    const parts = (vietnamHourFormatter ??= new Intl.DateTimeFormat('en-GB', {
       timeZone: VIETNAM_TZ,
       hour: '2-digit',
       hour12: false,
-    }).formatToParts(now);
+    })).formatToParts(now);
     const h = Number(parts.find((p) => p.type === 'hour')?.value);
     if (Number.isFinite(h)) return h % 24;
   } catch {
@@ -51,12 +57,12 @@ export function getVietnamCurrentHour(now: Date = new Date()): number {
 
 export function getVietnamCurrentMinuteOfDay(now: Date = new Date()): number {
   try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
+    const parts = (vietnamMinuteFormatter ??= new Intl.DateTimeFormat('en-GB', {
       timeZone: VIETNAM_TZ,
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
-    }).formatToParts(now);
+    })).formatToParts(now);
     const h = Number(parts.find((p) => p.type === 'hour')?.value);
     const m = Number(parts.find((p) => p.type === 'minute')?.value);
     if (Number.isFinite(h) && Number.isFinite(m)) return (h % 24) * 60 + m;

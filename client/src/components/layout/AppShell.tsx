@@ -290,14 +290,14 @@ export const AppShell: React.FC = () => {
     }
   }, [isNoteOpen, hasOpenedQuickNote]);
 
-  // Sequential, main-thread-friendly staggered chunk preloader after F5:
-  // Loads one chunk at a time with idle/timer yields (QuickNote first) so the main thread
-  // avoids a five-way parse burst and gives actual interaction higher priority.
+  // Only warm shared, frequently used tools during genuine browser idle.
+  // PO, Settings and Excel are loaded on navigation/hover/focus, never by
+  // a speculative five-chunk startup burst.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !('requestIdleCallback' in window)) return;
     const canPrefetch = () => shouldPrefetchStartupChunks({
       lowPowerMode,
-      hidden: document.visibilityState === 'hidden',
+      hidden: document.visibilityState === 'hidden' || useSecurityStore.getState().isLocked,
       connection: (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection,
       hardwareConcurrency: navigator.hardwareConcurrency,
       deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
@@ -308,16 +308,21 @@ export const AppShell: React.FC = () => {
     let timerId: ReturnType<typeof setTimeout> | null = null;
     let idleId: number | null = null;
 
-    const scheduleNext = (fn: () => void, delayMs: number, idleTimeoutMs: number) => {
+    const scheduleNext = (fn: () => void, delayMs: number) => {
       if (cancelled) return;
       timerId = setTimeout(() => {
         timerId = null;
         if (cancelled) return;
         if ('requestIdleCallback' in window) {
-          idleId = window.requestIdleCallback(() => {
+          idleId = window.requestIdleCallback((deadline) => {
             idleId = null;
-            if (!cancelled) fn();
-          }, { timeout: idleTimeoutMs });
+            if (cancelled || !canPrefetch()) return;
+            if (deadline.timeRemaining() < 8) {
+              scheduleNext(fn, 500);
+              return;
+            }
+            fn();
+          });
         } else {
           fn();
         }
@@ -327,9 +332,6 @@ export const AppShell: React.FC = () => {
     const loaders: Array<{ load: () => Promise<unknown>; gapMs: number }> = [
       { load: loadQuickNoteWindow, gapMs: 320 },
       { load: loadCommandPalette, gapMs: 380 },
-      { load: prefetchPurchaseOrdersPage, gapMs: 420 },
-      { load: prefetchSettingsPage, gapMs: 420 },
-      { load: loadExcelImportModal, gapMs: 450 },
     ];
 
     const runStep = (index: number) => {
@@ -340,12 +342,12 @@ export const AppShell: React.FC = () => {
         .catch(() => {})
         .finally(() => {
           if (!cancelled && index + 1 < loaders.length) {
-            scheduleNext(() => runStep(index + 1), gapMs, 1500);
+            scheduleNext(() => runStep(index + 1), gapMs);
           }
         });
     };
 
-    scheduleNext(() => runStep(0), 'requestIdleCallback' in window ? 420 : 1000, 1200);
+    scheduleNext(() => runStep(0), 1200);
 
     return () => {
       cancelled = true;

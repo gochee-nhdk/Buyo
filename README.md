@@ -291,7 +291,7 @@ npm run build:all
 
 ### 3. Kiểm tra môi trường Production và gói phát hành
 
-- Startup dùng chung lượt đọc IndexedDB và giải mã tài khoản giữa prefetch và giao diện, tách bộ nhắc việc khỏi JS khởi động và không tải đầu cơ các chunk trên thiết bị/mạng hạn chế. Doctor có ngân sách tổng JS + CSS khởi động 330 KiB gzip.
+- Startup dùng chung lượt đọc IndexedDB và giải mã tài khoản giữa prefetch và giao diện; các yêu cầu PO đồng thời dùng chung một lượt đọc, yêu cầu làm mới sau ghi được xếp lượt kế tiếp; PO cũ chỉ chuẩn hóa mã khi hiển thị thay vì ghi lại khi đọc. Chỉ tải trước Notes và tìm kiếm trong thời gian rảnh thật sự trên thiết bị phù hợp; PO, Cài đặt và Excel tải theo ý định sử dụng. Runtime Neural OCR giữ cặp WASM tiêu chuẩn/JSEP cần thiết, kiểm tra từ điển trước và đọc 4 byte magic header bằng Range khi hỗ trợ; không thay mô hình nhận dạng. Doctor kiểm soát tổng JS + CSS khởi động 330 KiB gzip, gói triển khai 110 MiB raw và runtime OCR self-host 46 MiB raw.
 - CI cài đặt đúng lockfile bằng `npm run install:ci`, tự phát hiện các bộ kiểm thử độc lập và chạy đầy đủ Vitest.
 - `node scripts/check-production-health.mjs` xác minh ba bề mặt thực tế: giao diện Buyo, `/api/health` trên Vercel và `/health` trên backend Render. URL mặc định là các địa chỉ Production đã xác minh; nếu thay đổi tên miền, có thể ghi đè bằng biến `FRONTEND_URL`, `VERCEL_HEALTH_URL` và `BACKEND_HEALTH_URL`.
 - Gói `Buyo-Release.zip` chứa mã nguồn đã commit, lockfile, thư mục `client/dist` đã build, SBOM và hướng dẫn. Sau khi giải nén, chạy `npm run install:ci` rồi `npm run dev` nếu cần khởi chạy cục bộ. Gói không chứa `node_modules`, thông tin đăng nhập hay tệp môi trường cục bộ.

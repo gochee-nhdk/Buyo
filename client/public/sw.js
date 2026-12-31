@@ -172,6 +172,14 @@ self.addEventListener('fetch', (event) => {
 
   if (!isCacheableStaticPath(url.pathname)) return;
 
+  // The OCR magic-header probe requests four bytes only. Re-use a full
+  // cached binary for offline use, otherwise forward the range request with
+  // no CacheStorage write/clone. A 206 must never poison the full asset cache.
+  if (url.pathname.startsWith('/ocr/ort/') && req.headers?.get('range') === 'bytes=0-3') {
+    event.respondWith(caches.match(url.href).then(cached => cached?.status === 200 ? cached : fetch(req)));
+    return;
+  }
+
   // Versioned hashed assets (/assets/*): cache-first with strict MIME check to prevent SPA HTML cache poisoning
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(

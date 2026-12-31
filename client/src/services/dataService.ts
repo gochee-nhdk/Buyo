@@ -611,7 +611,7 @@ class DataService {
       try {
         await Promise.all([
           useNoteStore.getState().loadNotes(),
-          usePOStore.getState().loadOrders({ silent: true }),
+          usePOStore.getState().loadOrders({ silent: true, refresh: true }),
         ]);
       } catch (err) { logRecoveredError('dataService', err); }
 
@@ -641,7 +641,7 @@ class DataService {
       try {
         await Promise.all([
           useNoteStore.getState().loadNotes(),
-          usePOStore.getState().loadOrders({ silent: true }),
+          usePOStore.getState().loadOrders({ silent: true, refresh: true }),
         ]);
       } catch (err) { logRecoveredError('dataService', err); }
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {

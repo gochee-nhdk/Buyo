@@ -88,6 +88,9 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
           let migrated = false;
 
           for (const n of rawNotes) {
+            // Legacy mixed notes with a PIN must remain intact. Splitting them
+            // into a new unprotected note or To-do would expose protected data.
+            if (n.isLocked || n.password) continue;
             // 1. Nếu một note có noteType === 'checklist':
             //    Tách mọi dòng văn bản thường (không có [ ] hoặc [x]) sang 1 ghi chú văn bản thuần túy.
             //    Ngăn to-do CHỈ giữ lại các dòng việc cần làm hợp lệ.

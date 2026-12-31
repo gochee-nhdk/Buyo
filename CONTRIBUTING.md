@@ -69,7 +69,7 @@ Buyo/
 ### Kiểm thử an toàn dữ liệu và tích hợp trước phát hành
 
 - Kiểm thử import backup với giao dịch bị hủy trước commit, lỗi sau commit và lỗi phục hồi; phân biệt rollback xác minh được với lỗi chưa xác minh. Không dùng dữ liệu thật trên production để kiểm thử phá hủy.
-- Kiểm thử xuất/nhập Excel mật khẩu đã che, bảo toàn metadata PO, ghi chú và trạng thái lưu khi lỗi quota; xuất workbook thật kiểm tra nội dung/thẻ/nhắc việc có PIN, nhập cập nhật không ghi đè PIN/rich media/task reminders, bỏ qua placeholder, phân biệt Unicode tiêu đề, và tiêm xung đột khóa/sửa ghi chú trước giao dịch ghi nguyên tử.
+- Kiểm thử gộp lượt đọc PO khởi động, bỏ kết quả cũ sau thao tác ghi, chuẩn hóa mã PO khi đọc không ghi, di trú note có PIN không tách; kiểm tra WASM Range không ghi cache thiếu, chỉ bundle runtime tiêu chuẩn/JSEP với guard tên file, tải các route lớn theo thao tác. Kiểm thử xuất/nhập Excel mật khẩu đã che, bảo toàn metadata PO, ghi chú và trạng thái lưu khi lỗi quota; xuất workbook thật kiểm tra nội dung/thẻ/nhắc việc có PIN, nhập cập nhật không ghi đè PIN/rich media/task reminders, bỏ qua placeholder, phân biệt Unicode tiêu đề, và tiêm xung đột khóa/sửa ghi chú trước giao dịch ghi nguyên tử.
 - Dùng credential giả và mock network cho xác minh nhà cung cấp AI; khóa mơ hồ phải chọn nhà cung cấp trước khi truyền, không gửi email thật hoặc thực hiện inference trả phí trong CI.
 - Đối chiếu ca runtime với ca unit/regression, ghi rõ trình duyệt/tính năng còn bị chặn, chỉ công bố PASS khi đã xác minh đầu ra.
 

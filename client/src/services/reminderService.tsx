@@ -230,7 +230,7 @@ class ReminderService {
           this.recentlyFired.set(msg.key, msg.firedAt || Date.now());
           void useNoteStore.getState().loadNotes().catch(() => {});
           if (msg.key.startsWith('po:')) {
-            void usePOStore.getState().loadOrders({ silent: true }).catch(() => {});
+            void usePOStore.getState().loadOrders({ silent: true, refresh: true }).catch(() => {});
           }
         }
       };
@@ -1092,7 +1092,7 @@ class ReminderService {
         ...(kind === 'd0' ? { d0: nowISO } : { dMinus1: nowISO }),
       },
     });
-    await usePOStore.getState().loadOrders({ silent: true }).catch(() => {});
+    await usePOStore.getState().loadOrders({ silent: true, refresh: true }).catch(() => {});
 
     const isToday = kind === 'd0';
     const cleanPoNumber = stripPOPrefix(po.poNumber);
@@ -1202,7 +1202,7 @@ class ReminderService {
         },
       });
     }
-    await usePOStore.getState().loadOrders({ silent: true }).catch(() => {});
+    await usePOStore.getState().loadOrders({ silent: true, refresh: true }).catch(() => {});
 
     const count = overdueList.length;
     const preview = overdueList

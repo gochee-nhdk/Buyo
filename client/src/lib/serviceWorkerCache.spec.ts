@@ -82,6 +82,20 @@ describe('service worker build-specific offline shell', () => {
     expect(worker.cacheMap.has('buyo-shell-old')).toBe(true);
     expect(worker.cacheMap.has('buyo-neural-ocr-models-v2')).toBe(true);
   });
+  it('reads an OCR range without caching a partial response and supports a full cached offline binary', async () => {
+    const worker = createWorker();
+    const url = origin + '/ocr/ort/ort-wasm-simd-threaded.jsep.wasm';
+    const request = { url, method:'GET', headers: new Headers({Range:'bytes=0-3'}) };
+    let calls=0;
+    worker.setNetwork(async () => { calls++; return new Response(new Uint8Array([0,97,115,109]),{status:206}); });
+    expect((await worker.dispatch('fetch',{request}))?.status).toBe(206);
+    expect(await worker.caches.match(url)).toBeUndefined();
+    const cached = await worker.caches.open(shell);
+    await cached.put(url,new Response(new Uint8Array([0,97,115,109,1,0,0,0])));
+    worker.setNetwork(async () => { calls++; throw new Error('offline'); });
+    expect((await worker.dispatch('fetch',{request}))?.status).toBe(200);
+    expect(calls).toBe(1);
+  });
   it('keeps the previous shell and OCR cache on activation', async () => {
     const worker = createWorker();
     await worker.caches.open('buyo-shell-extra-old');

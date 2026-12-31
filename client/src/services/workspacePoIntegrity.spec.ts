@@ -89,7 +89,9 @@ import { triggerXlsxDownload } from './xlsxAppleEnhancer';
 import { noteService } from './noteService';
 import { accountPasswordPatch } from '../components/forms/accountPasswordInput';
 import { buildManualPOItems, draftFromPOItem } from '../features/po/poManualItems';
-import { poService } from './poService';
+import { poService, sortPurchaseOrders } from './poService';
+import { usePOStore } from '@/stores/po-store';
+import { useNoteStore } from '@/stores/note-store';
 import { carryPOReceipts } from './poRevision';
 import { getVietnamTodayISO, normalizeVietnameseDate, parseMoneyNumber, computePOStatus } from './poDateUtils';
 
@@ -139,6 +141,63 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => key.startsWith('fm_workspace_seeded') ? 'true' : null,
     setItem: () => {}, removeItem: () => {}, key: () => null, length: 0,
+  });
+});
+
+describe('startup resource and privacy regression',()=>{
+  it('coalesces overlapping bootstrap and route PO reads; queues fresh read after mutation',async()=>{
+    usePOStore.setState({orders:[],folders:[],loading:false,initialized:false});
+    let resolveOld!:(value:PurchaseOrderRecord[])=>void;
+    const stale=record({id:'stale'}),fresh=record({id:'fresh'});
+    const read=vi.spyOn(poService,'getAllPOs').mockReturnValueOnce(new Promise(resolve=>{resolveOld=resolve;})).mockResolvedValueOnce([fresh]);
+    const folders=vi.spyOn(poService,'getAllFolders').mockResolvedValue([]);
+    const p1=usePOStore.getState().loadOrders({silent:true});
+    const p2=usePOStore.getState().loadOrders();
+    expect(p1).toBe(p2); expect(read).toHaveBeenCalledOnce(); expect(folders).toHaveBeenCalledOnce();
+    const p3=usePOStore.getState().loadOrders({silent:true,refresh:true});
+    expect(p3).toBe(p1);resolveOld([stale]);await p1;
+    expect(read).toHaveBeenCalledTimes(2);expect(folders).toHaveBeenCalledTimes(2);
+    expect(usePOStore.getState().orders.map(x=>x.id)).toEqual(['fresh']);
+    expect(usePOStore.getState().loading).toBe(false);
+  });
+  it('does not publish a stale PO load over an intervening store mutation',async()=>{
+    usePOStore.setState({orders:[],folders:[],loading:false,initialized:false});
+    let complete!:(value:PurchaseOrderRecord[])=>void;
+    const current=record({id:'new'});
+    const read=vi.spyOn(poService,'getAllPOs').mockReturnValueOnce(new Promise(resolve=>{complete=resolve;})).mockResolvedValueOnce([current]);
+    vi.spyOn(poService,'getAllFolders').mockResolvedValue([]);
+    const p=usePOStore.getState().loadOrders();
+    usePOStore.setState({orders:[current]});
+    complete([record({id:'old'})]);await p;
+    expect(read).toHaveBeenCalledTimes(2);expect(usePOStore.getState().orders).toEqual([current]);
+  });
+  it('still loads PO rows when folder read fails without erasing the existing folder filter',async()=>{
+    const folder={id:'folder-keep',name:'Keep',color:'blue',pinned:false,sortOrder:1,createdAt:stamp,updatedAt:stamp} as any;
+    usePOStore.setState({orders:[],folders:[folder],activeFolderId:folder.id,loading:false,initialized:false});
+    const po=record({id:'row'});
+    vi.spyOn(poService,'getAllPOs').mockResolvedValue([po]);
+    vi.spyOn(poService,'getAllFolders').mockRejectedValue(new Error('temporary folder read failure'));
+    await usePOStore.getState().loadOrders();
+    expect(usePOStore.getState().orders).toEqual([po]);
+    expect(usePOStore.getState().folders).toEqual([folder]);
+    expect(usePOStore.getState().activeFolderId).toBe(folder.id);
+  });
+  it('keeps legacy PO read normalization non-mutating and returns identical status sort ordering',async()=>{
+    const original=record({poNumber:'PO-98765401'});
+    await idbPut(STORES.PURCHASE_ORDERS,original);
+    expect((await poService.getAllPOs())[0].poNumber).toBe('98765401');
+    expect((await poService.getPOById(original.id))?.poNumber).toBe('98765401');
+    expect((await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS,original.id))?.poNumber).toBe('PO-98765401');
+    const sample=[record({id:'later',deliveryDate:'2027-01-03'}),record({id:'earlier',deliveryDate:'2027-01-01'}),record({id:'earliest',deliveryDate:'2026-12-31'})];
+    expect(sortPurchaseOrders(sample,'2026-12-30').map(x=>x.id)).toEqual(['earliest','earlier','later']);
+    expect(sample.map(x=>x.id)).toEqual(['later','earlier','earliest']);
+  });
+  it('never splits legacy PIN-protected mixed Notes into publicly visible records',async()=>{
+    const original={id:'legacy-lock',title:'Legacy private',content:'<p>secret</p>',checklistContent:'- [ ] confidential',isLocked:true,password:'mock-sealed:pin',createdAt:stamp,updatedAt:stamp};
+    await idbPut(STORES.NOTES,original);
+    await useNoteStore.getState().loadNotes();
+    expect(await idbGetAll(STORES.NOTES)).toEqual([original]);
+    expect(useNoteStore.getState().notes[0].content).toBe(original.content);
   });
 });
 
