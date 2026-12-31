@@ -1,0 +1,2529 @@
+{
+  "primaryMs": 2522,
+  "tileTimes": [
+    2053,
+    1903,
+    1237,
+    985,
+    826
+  ],
+  "shortRegions": 10,
+  "wordMs": 420,
+  "repairs": [
+    {
+      "original": "Hộp.",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp.",
+      "region": {
+        "x0": 1656,
+        "y0": 1140,
+        "x1": 1699,
+        "y1": 1166,
+        "lineIndex": 43,
+        "score": 18.341163166397372
+      }
+    },
+    {
+      "original": "Họp",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp",
+      "region": {
+        "x0": 1655,
+        "y0": 1054,
+        "x1": 1699,
+        "y1": 1082,
+        "lineIndex": 98,
+        "score": 19.044999999999945
+      }
+    },
+    {
+      "original": "Họp",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp",
+      "region": {
+        "x0": 1655,
+        "y0": 374,
+        "x1": 1699,
+        "y1": 403,
+        "lineIndex": 83,
+        "score": 19.045000000000023
+      }
+    },
+    {
+      "original": "Họp",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp",
+      "region": {
+        "x0": 1655,
+        "y0": 459,
+        "x1": 1699,
+        "y1": 487,
+        "lineIndex": 84,
+        "score": 19.07999999999994
+      }
+    },
+    {
+      "original": "Họp",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp",
+      "region": {
+        "x0": 1655,
+        "y0": 629,
+        "x1": 1699,
+        "y1": 657,
+        "lineIndex": 86,
+        "score": 19.08000000000002
+      }
+    },
+    {
+      "original": "Hop",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp",
+      "region": {
+        "x0": 1655,
+        "y0": 714,
+        "x1": 1699,
+        "y1": 742,
+        "lineIndex": 87,
+        "score": 19.324999999999942
+      }
+    },
+    {
+      "original": "Hop",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp",
+      "region": {
+        "x0": 1655,
+        "y0": 884,
+        "x1": 1699,
+        "y1": 912,
+        "lineIndex": 96,
+        "score": 19.324999999999942
+      }
+    },
+    {
+      "original": "Hop",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp",
+      "region": {
+        "x0": 1655,
+        "y0": 544,
+        "x1": 1699,
+        "y1": 572,
+        "lineIndex": 85,
+        "score": 19.32500000000002
+      }
+    },
+    {
+      "original": "Hộp",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp",
+      "region": {
+        "x0": 1655,
+        "y0": 968,
+        "x1": 1700,
+        "y1": 998,
+        "lineIndex": 42,
+        "score": 19.329329563812607
+      }
+    },
+    {
+      "original": "Hộp",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp",
+      "region": {
+        "x0": 1655,
+        "y0": 798,
+        "x1": 1700,
+        "y1": 828,
+        "lineIndex": 41,
+        "score": 19.434329563812604
+      }
+    }
+  ],
+  "newWrong": [],
+  "before": {
+    "regions": 98,
+    "exact": 66,
+    "recall": 98,
+    "cer": 0.03514132925897632,
+    "wer": 0.1111111111111111,
+    "charErrors": 46,
+    "chars": 1309,
+    "wordErrors": 33,
+    "totalWords": 297,
+    "unmatchedWords": 0,
+    "wordCount": 285,
+    "failures": [
+      {
+        "expected": "Bàn làm việc • Báo cáo tuần",
+        "actual": "Bàn làm việc * Báo cáo tuần"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cap nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đề xuất điều chỉnh giá",
+        "actual": "Dé xuất điều chỉnh giá"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp"
+      },
+      {
+        "expected": "10.500 ₫",
+        "actual": "10.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp"
+      },
+      {
+        "expected": "11.500 ₫",
+        "actual": "11.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hop"
+      },
+      {
+        "expected": "12.500 ₫",
+        "actual": "12.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp"
+      },
+      {
+        "expected": "13.500 ₫",
+        "actual": "13.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hop"
+      },
+      {
+        "expected": "14.500 ₫",
+        "actual": "14.500 đ"
+      },
+      {
+        "expected": "15.500 ₫",
+        "actual": "15.500 d"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hop"
+      },
+      {
+        "expected": "16.500 ₫",
+        "actual": "16.500 đ"
+      },
+      {
+        "expected": "17.500 ₫",
+        "actual": "17.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp"
+      },
+      {
+        "expected": "18.500 ₫",
+        "actual": "18.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp."
+      },
+      {
+        "expected": "19.500 ₫",
+        "actual": "19.500 đ"
+      }
+    ],
+    "predictions": [
+      {
+        "expected": "Danh sách công việc",
+        "actual": "Danh sách công việc",
+        "bbox": [
+          30,
+          24,
+          310,
+          52
+        ]
+      },
+      {
+        "expected": "Bàn làm việc • Báo cáo tuần",
+        "actual": "Bàn làm việc * Báo cáo tuần",
+        "bbox": [
+          700,
+          25,
+          1157,
+          58
+        ]
+      },
+      {
+        "expected": "Tìm kiếm nhanh",
+        "actual": "Tìm kiếm nhanh",
+        "bbox": [
+          39,
+          89,
+          186,
+          104
+        ]
+      },
+      {
+        "expected": "Kiểm tra hàng tồn kho",
+        "actual": "Kiểm tra hàng tồn kho",
+        "bbox": [
+          42,
+          146,
+          255,
+          167
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          179,
+          261,
+          193
+        ]
+      },
+      {
+        "expected": "01/12/2026",
+        "actual": "01/12/2026",
+        "bbox": [
+          450,
+          156,
+          519,
+          166
+        ]
+      },
+      {
+        "expected": "Đối chiếu đơn đặt hàng",
+        "actual": "Đối chiếu đơn đặt hàng",
+        "bbox": [
+          42,
+          247,
+          264,
+          267
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          279,
+          261,
+          293
+        ]
+      },
+      {
+        "expected": "02/12/2026",
+        "actual": "02/12/2026",
+        "bbox": [
+          450,
+          256,
+          519,
+          266
+        ]
+      },
+      {
+        "expected": "Theo dõi hóa đơn",
+        "actual": "Theo dõi hóa đơn",
+        "bbox": [
+          41,
+          348,
+          207,
+          363
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          379,
+          261,
+          393
+        ]
+      },
+      {
+        "expected": "03/12/2026",
+        "actual": "03/12/2026",
+        "bbox": [
+          450,
+          356,
+          519,
+          366
+        ]
+      },
+      {
+        "expected": "Chuyển hàng về kho",
+        "actual": "Chuyển hàng về kho",
+        "bbox": [
+          42,
+          446,
+          238,
+          467
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cap nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          479,
+          261,
+          493
+        ]
+      },
+      {
+        "expected": "04/12/2026",
+        "actual": "04/12/2026",
+        "bbox": [
+          450,
+          456,
+          519,
+          466
+        ]
+      },
+      {
+        "expected": "Cập nhật tiến độ giao hàng",
+        "actual": "Cập nhật tiến độ giao hàng",
+        "bbox": [
+          42,
+          547,
+          301,
+          567
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          579,
+          261,
+          593
+        ]
+      },
+      {
+        "expected": "05/12/2026",
+        "actual": "05/12/2026",
+        "bbox": [
+          450,
+          556,
+          519,
+          566
+        ]
+      },
+      {
+        "expected": "Hàng khuyến mãi tháng này",
+        "actual": "Hàng khuyến mãi tháng này",
+        "bbox": [
+          42,
+          647,
+          312,
+          667
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          679,
+          261,
+          693
+        ]
+      },
+      {
+        "expected": "06/12/2026",
+        "actual": "06/12/2026",
+        "bbox": [
+          450,
+          656,
+          519,
+          666
+        ]
+      },
+      {
+        "expected": "Kế hoạch làm việc hôm nay",
+        "actual": "Kế hoạch làm việc hôm nay",
+        "bbox": [
+          42,
+          747,
+          305,
+          767
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          779,
+          261,
+          793
+        ]
+      },
+      {
+        "expected": "07/12/2026",
+        "actual": "07/12/2026",
+        "bbox": [
+          450,
+          756,
+          519,
+          766
+        ]
+      },
+      {
+        "expected": "Thông báo đơn hàng mới",
+        "actual": "Thông báo đơn hàng mới",
+        "bbox": [
+          41,
+          848,
+          280,
+          867
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          879,
+          261,
+          893
+        ]
+      },
+      {
+        "expected": "08/12/2026",
+        "actual": "08/12/2026",
+        "bbox": [
+          450,
+          856,
+          519,
+          866
+        ]
+      },
+      {
+        "expected": "Nhắc nhở thanh toán",
+        "actual": "Nhắc nhở thanh toán",
+        "bbox": [
+          42,
+          946,
+          242,
+          963
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          979,
+          261,
+          993
+        ]
+      },
+      {
+        "expected": "09/12/2026",
+        "actual": "09/12/2026",
+        "bbox": [
+          450,
+          956,
+          519,
+          966
+        ]
+      },
+      {
+        "expected": "Ghi chú nhà cung cấp",
+        "actual": "Ghi chú nhà cung cấp",
+        "bbox": [
+          42,
+          1047,
+          249,
+          1067
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          1079,
+          261,
+          1093
+        ]
+      },
+      {
+        "expected": "10/12/2026",
+        "actual": "10/12/2026",
+        "bbox": [
+          450,
+          1056,
+          519,
+          1066
+        ]
+      },
+      {
+        "expected": "Đề xuất điều chỉnh giá",
+        "actual": "Dé xuất điều chỉnh giá",
+        "bbox": [
+          42,
+          1147,
+          257,
+          1167
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          1179,
+          261,
+          1193
+        ]
+      },
+      {
+        "expected": "11/12/2026",
+        "actual": "11/12/2026",
+        "bbox": [
+          450,
+          1156,
+          519,
+          1166
+        ]
+      },
+      {
+        "expected": "Tổng hợp dữ liệu bán lẻ",
+        "actual": "Tổng hợp dữ liệu bán lẻ",
+        "bbox": [
+          41,
+          1246,
+          266,
+          1267
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          1279,
+          261,
+          1293
+        ]
+      },
+      {
+        "expected": "12/12/2026",
+        "actual": "12/12/2026",
+        "bbox": [
+          450,
+          1256,
+          519,
+          1266
+        ]
+      },
+      {
+        "expected": "Báo cáo đối chiếu dữ liệu",
+        "actual": "Báo cáo đối chiếu dữ liệu",
+        "bbox": [
+          700,
+          157,
+          1103,
+          190
+        ]
+      },
+      {
+        "expected": "Mã đơn: 0912345678",
+        "actual": "Mã đơn: 0912345678",
+        "bbox": [
+          700,
+          228,
+          871,
+          240
+        ]
+      },
+      {
+        "expected": "SĐT: 0941234567",
+        "actual": "SĐT: 0941234567",
+        "bbox": [
+          1130,
+          228,
+          1273,
+          240
+        ]
+      },
+      {
+        "expected": "Mã vạch: 8938501234567",
+        "actual": "Mã vạch: 8938501234567",
+        "bbox": [
+          1550,
+          228,
+          1760,
+          243
+        ]
+      },
+      {
+        "expected": "Mã hàng",
+        "actual": "Mã hàng",
+        "bbox": [
+          710,
+          313,
+          792,
+          332
+        ]
+      },
+      {
+        "expected": "Tên sản phẩm",
+        "actual": "Tên sản phẩm",
+        "bbox": [
+          1019,
+          311,
+          1153,
+          332
+        ]
+      },
+      {
+        "expected": "Đơn vị",
+        "actual": "Đơn vị",
+        "bbox": [
+          1660,
+          314,
+          1721,
+          332
+        ]
+      },
+      {
+        "expected": "Số lượng",
+        "actual": "Số lượng",
+        "bbox": [
+          1920,
+          312,
+          2003,
+          332
+        ]
+      },
+      {
+        "expected": "Thành tiền",
+        "actual": "Thành tiền",
+        "bbox": [
+          2199,
+          312,
+          2302,
+          328
+        ]
+      },
+      {
+        "expected": "SKU-0101",
+        "actual": "SKU-0101",
+        "bbox": [
+          710,
+          380,
+          793,
+          392
+        ]
+      },
+      {
+        "expected": "Trà xanh nguyên lá",
+        "actual": "Trà xanh nguyên lá",
+        "bbox": [
+          1019,
+          378,
+          1182,
+          396
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp",
+        "bbox": [
+          1660,
+          378,
+          1694,
+          396
+        ]
+      },
+      {
+        "expected": "32",
+        "actual": "32",
+        "bbox": [
+          1920,
+          380,
+          1942,
+          392
+        ]
+      },
+      {
+        "expected": "10.500 ₫",
+        "actual": "10.500 đ",
+        "bbox": [
+          2200,
+          379,
+          2276,
+          394
+        ]
+      },
+      {
+        "expected": "SKU-0102",
+        "actual": "SKU-0102",
+        "bbox": [
+          710,
+          465,
+          793,
+          477
+        ]
+      },
+      {
+        "expected": "Bánh quy bơ sữa",
+        "actual": "Bánh quy bơ sữa",
+        "bbox": [
+          1020,
+          463,
+          1163,
+          481
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp",
+        "bbox": [
+          1660,
+          463,
+          1694,
+          481
+        ]
+      },
+      {
+        "expected": "33",
+        "actual": "33",
+        "bbox": [
+          1920,
+          465,
+          1942,
+          477
+        ]
+      },
+      {
+        "expected": "11.500 ₫",
+        "actual": "11.500 đ",
+        "bbox": [
+          2200,
+          464,
+          2276,
+          479
+        ]
+      },
+      {
+        "expected": "SKU-0103",
+        "actual": "SKU-0103",
+        "bbox": [
+          710,
+          550,
+          793,
+          562
+        ]
+      },
+      {
+        "expected": "Trà xanh nguyên lá",
+        "actual": "Trà xanh nguyên lá",
+        "bbox": [
+          1019,
+          548,
+          1182,
+          566
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hop",
+        "bbox": [
+          1660,
+          548,
+          1694,
+          566
+        ]
+      },
+      {
+        "expected": "34",
+        "actual": "34",
+        "bbox": [
+          1920,
+          550,
+          1942,
+          562
+        ]
+      },
+      {
+        "expected": "12.500 ₫",
+        "actual": "12.500 đ",
+        "bbox": [
+          2200,
+          549,
+          2276,
+          564
+        ]
+      },
+      {
+        "expected": "SKU-0104",
+        "actual": "SKU-0104",
+        "bbox": [
+          710,
+          635,
+          793,
+          647
+        ]
+      },
+      {
+        "expected": "Bánh quy bơ sữa",
+        "actual": "Bánh quy bơ sữa",
+        "bbox": [
+          1020,
+          633,
+          1163,
+          651
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp",
+        "bbox": [
+          1660,
+          633,
+          1694,
+          651
+        ]
+      },
+      {
+        "expected": "35",
+        "actual": "35",
+        "bbox": [
+          1920,
+          635,
+          1942,
+          647
+        ]
+      },
+      {
+        "expected": "13.500 ₫",
+        "actual": "13.500 đ",
+        "bbox": [
+          2200,
+          634,
+          2276,
+          649
+        ]
+      },
+      {
+        "expected": "SKU-0105",
+        "actual": "SKU-0105",
+        "bbox": [
+          710,
+          720,
+          793,
+          732
+        ]
+      },
+      {
+        "expected": "Trà xanh nguyên lá",
+        "actual": "Trà xanh nguyên lá",
+        "bbox": [
+          1019,
+          718,
+          1182,
+          736
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hop",
+        "bbox": [
+          1660,
+          718,
+          1694,
+          736
+        ]
+      },
+      {
+        "expected": "36",
+        "actual": "36",
+        "bbox": [
+          1920,
+          720,
+          1942,
+          732
+        ]
+      },
+      {
+        "expected": "14.500 ₫",
+        "actual": "14.500 đ",
+        "bbox": [
+          2200,
+          719,
+          2276,
+          734
+        ]
+      },
+      {
+        "expected": "SKU-0106",
+        "actual": "SKU-0106",
+        "bbox": [
+          710,
+          805,
+          793,
+          817
+        ]
+      },
+      {
+        "expected": "Bánh quy bơ sữa",
+        "actual": "Bánh quy bơ sữa",
+        "bbox": [
+          1020,
+          803,
+          1163,
+          821
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          803,
+          1694,
+          821
+        ]
+      },
+      {
+        "expected": "37",
+        "actual": "37",
+        "bbox": [
+          1920,
+          805,
+          1942,
+          817
+        ]
+      },
+      {
+        "expected": "15.500 ₫",
+        "actual": "15.500 d",
+        "bbox": [
+          2200,
+          804,
+          2276,
+          819
+        ]
+      },
+      {
+        "expected": "SKU-0107",
+        "actual": "SKU-0107",
+        "bbox": [
+          710,
+          890,
+          793,
+          902
+        ]
+      },
+      {
+        "expected": "Trà xanh nguyên lá",
+        "actual": "Trà xanh nguyên lá",
+        "bbox": [
+          1019,
+          888,
+          1182,
+          906
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hop",
+        "bbox": [
+          1660,
+          888,
+          1694,
+          906
+        ]
+      },
+      {
+        "expected": "38",
+        "actual": "38",
+        "bbox": [
+          1920,
+          890,
+          1942,
+          902
+        ]
+      },
+      {
+        "expected": "16.500 ₫",
+        "actual": "16.500 đ",
+        "bbox": [
+          2200,
+          889,
+          2276,
+          904
+        ]
+      },
+      {
+        "expected": "SKU-0108",
+        "actual": "SKU-0108",
+        "bbox": [
+          710,
+          975,
+          793,
+          987
+        ]
+      },
+      {
+        "expected": "Bánh quy bơ sữa",
+        "actual": "Bánh quy bơ sữa",
+        "bbox": [
+          1020,
+          973,
+          1163,
+          991
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          973,
+          1694,
+          991
+        ]
+      },
+      {
+        "expected": "39",
+        "actual": "39",
+        "bbox": [
+          1920,
+          975,
+          1942,
+          987
+        ]
+      },
+      {
+        "expected": "17.500 ₫",
+        "actual": "17.500 đ",
+        "bbox": [
+          2200,
+          974,
+          2276,
+          989
+        ]
+      },
+      {
+        "expected": "SKU-0109",
+        "actual": "SKU-0109",
+        "bbox": [
+          710,
+          1060,
+          793,
+          1072
+        ]
+      },
+      {
+        "expected": "Trà xanh nguyên lá",
+        "actual": "Trà xanh nguyên lá",
+        "bbox": [
+          1019,
+          1058,
+          1182,
+          1076
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Họp",
+        "bbox": [
+          1660,
+          1058,
+          1694,
+          1076
+        ]
+      },
+      {
+        "expected": "40",
+        "actual": "40",
+        "bbox": [
+          1920,
+          1060,
+          1942,
+          1072
+        ]
+      },
+      {
+        "expected": "18.500 ₫",
+        "actual": "18.500 đ",
+        "bbox": [
+          2200,
+          1059,
+          2276,
+          1074
+        ]
+      },
+      {
+        "expected": "SKU-0110",
+        "actual": "SKU-0110",
+        "bbox": [
+          710,
+          1145,
+          793,
+          1157
+        ]
+      },
+      {
+        "expected": "Bánh quy bơ sữa",
+        "actual": "Bánh quy bơ sữa",
+        "bbox": [
+          1020,
+          1143,
+          1163,
+          1161
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp.",
+        "bbox": [
+          1660,
+          1143,
+          1694,
+          1161
+        ]
+      },
+      {
+        "expected": "41",
+        "actual": "41",
+        "bbox": [
+          1920,
+          1145,
+          1942,
+          1157
+        ]
+      },
+      {
+        "expected": "19.500 ₫",
+        "actual": "19.500 đ",
+        "bbox": [
+          2200,
+          1144,
+          2276,
+          1159
+        ]
+      }
+    ]
+  },
+  "final": {
+    "regions": 98,
+    "exact": 73,
+    "recall": 98,
+    "cer": 0.029793735676088617,
+    "wer": 0.08754208754208755,
+    "charErrors": 39,
+    "chars": 1309,
+    "wordErrors": 26,
+    "totalWords": 297,
+    "unmatchedWords": 0,
+    "wordCount": 285,
+    "failures": [
+      {
+        "expected": "Bàn làm việc • Báo cáo tuần",
+        "actual": "Bàn làm việc * Báo cáo tuần"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cap nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đề xuất điều chỉnh giá",
+        "actual": "Dé xuất điều chỉnh giá"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay"
+      },
+      {
+        "expected": "10.500 ₫",
+        "actual": "10.500 đ"
+      },
+      {
+        "expected": "11.500 ₫",
+        "actual": "11.500 đ"
+      },
+      {
+        "expected": "12.500 ₫",
+        "actual": "12.500 đ"
+      },
+      {
+        "expected": "13.500 ₫",
+        "actual": "13.500 đ"
+      },
+      {
+        "expected": "14.500 ₫",
+        "actual": "14.500 đ"
+      },
+      {
+        "expected": "15.500 ₫",
+        "actual": "15.500 d"
+      },
+      {
+        "expected": "16.500 ₫",
+        "actual": "16.500 đ"
+      },
+      {
+        "expected": "17.500 ₫",
+        "actual": "17.500 đ"
+      },
+      {
+        "expected": "18.500 ₫",
+        "actual": "18.500 đ"
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp."
+      },
+      {
+        "expected": "19.500 ₫",
+        "actual": "19.500 đ"
+      }
+    ],
+    "predictions": [
+      {
+        "expected": "Danh sách công việc",
+        "actual": "Danh sách công việc",
+        "bbox": [
+          30,
+          24,
+          310,
+          52
+        ]
+      },
+      {
+        "expected": "Bàn làm việc • Báo cáo tuần",
+        "actual": "Bàn làm việc * Báo cáo tuần",
+        "bbox": [
+          700,
+          25,
+          1157,
+          58
+        ]
+      },
+      {
+        "expected": "Tìm kiếm nhanh",
+        "actual": "Tìm kiếm nhanh",
+        "bbox": [
+          39,
+          89,
+          186,
+          104
+        ]
+      },
+      {
+        "expected": "Kiểm tra hàng tồn kho",
+        "actual": "Kiểm tra hàng tồn kho",
+        "bbox": [
+          42,
+          146,
+          255,
+          167
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          179,
+          261,
+          193
+        ]
+      },
+      {
+        "expected": "01/12/2026",
+        "actual": "01/12/2026",
+        "bbox": [
+          450,
+          156,
+          519,
+          166
+        ]
+      },
+      {
+        "expected": "Đối chiếu đơn đặt hàng",
+        "actual": "Đối chiếu đơn đặt hàng",
+        "bbox": [
+          42,
+          247,
+          264,
+          267
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          279,
+          261,
+          293
+        ]
+      },
+      {
+        "expected": "02/12/2026",
+        "actual": "02/12/2026",
+        "bbox": [
+          450,
+          256,
+          519,
+          266
+        ]
+      },
+      {
+        "expected": "Theo dõi hóa đơn",
+        "actual": "Theo dõi hóa đơn",
+        "bbox": [
+          41,
+          348,
+          207,
+          363
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          379,
+          261,
+          393
+        ]
+      },
+      {
+        "expected": "03/12/2026",
+        "actual": "03/12/2026",
+        "bbox": [
+          450,
+          356,
+          519,
+          366
+        ]
+      },
+      {
+        "expected": "Chuyển hàng về kho",
+        "actual": "Chuyển hàng về kho",
+        "bbox": [
+          42,
+          446,
+          238,
+          467
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cap nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          479,
+          261,
+          493
+        ]
+      },
+      {
+        "expected": "04/12/2026",
+        "actual": "04/12/2026",
+        "bbox": [
+          450,
+          456,
+          519,
+          466
+        ]
+      },
+      {
+        "expected": "Cập nhật tiến độ giao hàng",
+        "actual": "Cập nhật tiến độ giao hàng",
+        "bbox": [
+          42,
+          547,
+          301,
+          567
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          579,
+          261,
+          593
+        ]
+      },
+      {
+        "expected": "05/12/2026",
+        "actual": "05/12/2026",
+        "bbox": [
+          450,
+          556,
+          519,
+          566
+        ]
+      },
+      {
+        "expected": "Hàng khuyến mãi tháng này",
+        "actual": "Hàng khuyến mãi tháng này",
+        "bbox": [
+          42,
+          647,
+          312,
+          667
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          679,
+          261,
+          693
+        ]
+      },
+      {
+        "expected": "06/12/2026",
+        "actual": "06/12/2026",
+        "bbox": [
+          450,
+          656,
+          519,
+          666
+        ]
+      },
+      {
+        "expected": "Kế hoạch làm việc hôm nay",
+        "actual": "Kế hoạch làm việc hôm nay",
+        "bbox": [
+          42,
+          747,
+          305,
+          767
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          779,
+          261,
+          793
+        ]
+      },
+      {
+        "expected": "07/12/2026",
+        "actual": "07/12/2026",
+        "bbox": [
+          450,
+          756,
+          519,
+          766
+        ]
+      },
+      {
+        "expected": "Thông báo đơn hàng mới",
+        "actual": "Thông báo đơn hàng mới",
+        "bbox": [
+          41,
+          848,
+          280,
+          867
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          879,
+          261,
+          893
+        ]
+      },
+      {
+        "expected": "08/12/2026",
+        "actual": "08/12/2026",
+        "bbox": [
+          450,
+          856,
+          519,
+          866
+        ]
+      },
+      {
+        "expected": "Nhắc nhở thanh toán",
+        "actual": "Nhắc nhở thanh toán",
+        "bbox": [
+          42,
+          946,
+          242,
+          963
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          979,
+          261,
+          993
+        ]
+      },
+      {
+        "expected": "09/12/2026",
+        "actual": "09/12/2026",
+        "bbox": [
+          450,
+          956,
+          519,
+          966
+        ]
+      },
+      {
+        "expected": "Ghi chú nhà cung cấp",
+        "actual": "Ghi chú nhà cung cấp",
+        "bbox": [
+          42,
+          1047,
+          249,
+          1067
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          1079,
+          261,
+          1093
+        ]
+      },
+      {
+        "expected": "10/12/2026",
+        "actual": "10/12/2026",
+        "bbox": [
+          450,
+          1056,
+          519,
+          1066
+        ]
+      },
+      {
+        "expected": "Đề xuất điều chỉnh giá",
+        "actual": "Dé xuất điều chỉnh giá",
+        "bbox": [
+          42,
+          1147,
+          257,
+          1167
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          1179,
+          261,
+          1193
+        ]
+      },
+      {
+        "expected": "11/12/2026",
+        "actual": "11/12/2026",
+        "bbox": [
+          450,
+          1156,
+          519,
+          1166
+        ]
+      },
+      {
+        "expected": "Tổng hợp dữ liệu bán lẻ",
+        "actual": "Tổng hợp dữ liệu bán lẻ",
+        "bbox": [
+          41,
+          1246,
+          266,
+          1267
+        ]
+      },
+      {
+        "expected": "Đã cập nhật lúc 08:45 • Hôm nay",
+        "actual": "Đã cập nhật lúc 08:45 Hôm nay",
+        "bbox": [
+          42,
+          1279,
+          261,
+          1293
+        ]
+      },
+      {
+        "expected": "12/12/2026",
+        "actual": "12/12/2026",
+        "bbox": [
+          450,
+          1256,
+          519,
+          1266
+        ]
+      },
+      {
+        "expected": "Báo cáo đối chiếu dữ liệu",
+        "actual": "Báo cáo đối chiếu dữ liệu",
+        "bbox": [
+          700,
+          157,
+          1103,
+          190
+        ]
+      },
+      {
+        "expected": "Mã đơn: 0912345678",
+        "actual": "Mã đơn: 0912345678",
+        "bbox": [
+          700,
+          228,
+          871,
+          240
+        ]
+      },
+      {
+        "expected": "SĐT: 0941234567",
+        "actual": "SĐT: 0941234567",
+        "bbox": [
+          1130,
+          228,
+          1273,
+          240
+        ]
+      },
+      {
+        "expected": "Mã vạch: 8938501234567",
+        "actual": "Mã vạch: 8938501234567",
+        "bbox": [
+          1550,
+          228,
+          1760,
+          243
+        ]
+      },
+      {
+        "expected": "Mã hàng",
+        "actual": "Mã hàng",
+        "bbox": [
+          710,
+          313,
+          792,
+          332
+        ]
+      },
+      {
+        "expected": "Tên sản phẩm",
+        "actual": "Tên sản phẩm",
+        "bbox": [
+          1019,
+          311,
+          1153,
+          332
+        ]
+      },
+      {
+        "expected": "Đơn vị",
+        "actual": "Đơn vị",
+        "bbox": [
+          1660,
+          314,
+          1721,
+          332
+        ]
+      },
+      {
+        "expected": "Số lượng",
+        "actual": "Số lượng",
+        "bbox": [
+          1920,
+          312,
+          2003,
+          332
+        ]
+      },
+      {
+        "expected": "Thành tiền",
+        "actual": "Thành tiền",
+        "bbox": [
+          2199,
+          312,
+          2302,
+          328
+        ]
+      },
+      {
+        "expected": "SKU-0101",
+        "actual": "SKU-0101",
+        "bbox": [
+          710,
+          380,
+          793,
+          392
+        ]
+      },
+      {
+        "expected": "Trà xanh nguyên lá",
+        "actual": "Trà xanh nguyên lá",
+        "bbox": [
+          1019,
+          378,
+          1182,
+          396
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          378,
+          1694,
+          396
+        ]
+      },
+      {
+        "expected": "32",
+        "actual": "32",
+        "bbox": [
+          1920,
+          380,
+          1942,
+          392
+        ]
+      },
+      {
+        "expected": "10.500 ₫",
+        "actual": "10.500 đ",
+        "bbox": [
+          2200,
+          379,
+          2276,
+          394
+        ]
+      },
+      {
+        "expected": "SKU-0102",
+        "actual": "SKU-0102",
+        "bbox": [
+          710,
+          465,
+          793,
+          477
+        ]
+      },
+      {
+        "expected": "Bánh quy bơ sữa",
+        "actual": "Bánh quy bơ sữa",
+        "bbox": [
+          1020,
+          463,
+          1163,
+          481
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          463,
+          1694,
+          481
+        ]
+      },
+      {
+        "expected": "33",
+        "actual": "33",
+        "bbox": [
+          1920,
+          465,
+          1942,
+          477
+        ]
+      },
+      {
+        "expected": "11.500 ₫",
+        "actual": "11.500 đ",
+        "bbox": [
+          2200,
+          464,
+          2276,
+          479
+        ]
+      },
+      {
+        "expected": "SKU-0103",
+        "actual": "SKU-0103",
+        "bbox": [
+          710,
+          550,
+          793,
+          562
+        ]
+      },
+      {
+        "expected": "Trà xanh nguyên lá",
+        "actual": "Trà xanh nguyên lá",
+        "bbox": [
+          1019,
+          548,
+          1182,
+          566
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          548,
+          1694,
+          566
+        ]
+      },
+      {
+        "expected": "34",
+        "actual": "34",
+        "bbox": [
+          1920,
+          550,
+          1942,
+          562
+        ]
+      },
+      {
+        "expected": "12.500 ₫",
+        "actual": "12.500 đ",
+        "bbox": [
+          2200,
+          549,
+          2276,
+          564
+        ]
+      },
+      {
+        "expected": "SKU-0104",
+        "actual": "SKU-0104",
+        "bbox": [
+          710,
+          635,
+          793,
+          647
+        ]
+      },
+      {
+        "expected": "Bánh quy bơ sữa",
+        "actual": "Bánh quy bơ sữa",
+        "bbox": [
+          1020,
+          633,
+          1163,
+          651
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          633,
+          1694,
+          651
+        ]
+      },
+      {
+        "expected": "35",
+        "actual": "35",
+        "bbox": [
+          1920,
+          635,
+          1942,
+          647
+        ]
+      },
+      {
+        "expected": "13.500 ₫",
+        "actual": "13.500 đ",
+        "bbox": [
+          2200,
+          634,
+          2276,
+          649
+        ]
+      },
+      {
+        "expected": "SKU-0105",
+        "actual": "SKU-0105",
+        "bbox": [
+          710,
+          720,
+          793,
+          732
+        ]
+      },
+      {
+        "expected": "Trà xanh nguyên lá",
+        "actual": "Trà xanh nguyên lá",
+        "bbox": [
+          1019,
+          718,
+          1182,
+          736
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          718,
+          1694,
+          736
+        ]
+      },
+      {
+        "expected": "36",
+        "actual": "36",
+        "bbox": [
+          1920,
+          720,
+          1942,
+          732
+        ]
+      },
+      {
+        "expected": "14.500 ₫",
+        "actual": "14.500 đ",
+        "bbox": [
+          2200,
+          719,
+          2276,
+          734
+        ]
+      },
+      {
+        "expected": "SKU-0106",
+        "actual": "SKU-0106",
+        "bbox": [
+          710,
+          805,
+          793,
+          817
+        ]
+      },
+      {
+        "expected": "Bánh quy bơ sữa",
+        "actual": "Bánh quy bơ sữa",
+        "bbox": [
+          1020,
+          803,
+          1163,
+          821
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          803,
+          1694,
+          821
+        ]
+      },
+      {
+        "expected": "37",
+        "actual": "37",
+        "bbox": [
+          1920,
+          805,
+          1942,
+          817
+        ]
+      },
+      {
+        "expected": "15.500 ₫",
+        "actual": "15.500 d",
+        "bbox": [
+          2200,
+          804,
+          2276,
+          819
+        ]
+      },
+      {
+        "expected": "SKU-0107",
+        "actual": "SKU-0107",
+        "bbox": [
+          710,
+          890,
+          793,
+          902
+        ]
+      },
+      {
+        "expected": "Trà xanh nguyên lá",
+        "actual": "Trà xanh nguyên lá",
+        "bbox": [
+          1019,
+          888,
+          1182,
+          906
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          888,
+          1694,
+          906
+        ]
+      },
+      {
+        "expected": "38",
+        "actual": "38",
+        "bbox": [
+          1920,
+          890,
+          1942,
+          902
+        ]
+      },
+      {
+        "expected": "16.500 ₫",
+        "actual": "16.500 đ",
+        "bbox": [
+          2200,
+          889,
+          2276,
+          904
+        ]
+      },
+      {
+        "expected": "SKU-0108",
+        "actual": "SKU-0108",
+        "bbox": [
+          710,
+          975,
+          793,
+          987
+        ]
+      },
+      {
+        "expected": "Bánh quy bơ sữa",
+        "actual": "Bánh quy bơ sữa",
+        "bbox": [
+          1020,
+          973,
+          1163,
+          991
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          973,
+          1694,
+          991
+        ]
+      },
+      {
+        "expected": "39",
+        "actual": "39",
+        "bbox": [
+          1920,
+          975,
+          1942,
+          987
+        ]
+      },
+      {
+        "expected": "17.500 ₫",
+        "actual": "17.500 đ",
+        "bbox": [
+          2200,
+          974,
+          2276,
+          989
+        ]
+      },
+      {
+        "expected": "SKU-0109",
+        "actual": "SKU-0109",
+        "bbox": [
+          710,
+          1060,
+          793,
+          1072
+        ]
+      },
+      {
+        "expected": "Trà xanh nguyên lá",
+        "actual": "Trà xanh nguyên lá",
+        "bbox": [
+          1019,
+          1058,
+          1182,
+          1076
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1660,
+          1058,
+          1694,
+          1076
+        ]
+      },
+      {
+        "expected": "40",
+        "actual": "40",
+        "bbox": [
+          1920,
+          1060,
+          1942,
+          1072
+        ]
+      },
+      {
+        "expected": "18.500 ₫",
+        "actual": "18.500 đ",
+        "bbox": [
+          2200,
+          1059,
+          2276,
+          1074
+        ]
+      },
+      {
+        "expected": "SKU-0110",
+        "actual": "SKU-0110",
+        "bbox": [
+          710,
+          1145,
+          793,
+          1157
+        ]
+      },
+      {
+        "expected": "Bánh quy bơ sữa",
+        "actual": "Bánh quy bơ sữa",
+        "bbox": [
+          1020,
+          1143,
+          1163,
+          1161
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp.",
+        "bbox": [
+          1660,
+          1143,
+          1694,
+          1161
+        ]
+      },
+      {
+        "expected": "41",
+        "actual": "41",
+        "bbox": [
+          1920,
+          1145,
+          1942,
+          1157
+        ]
+      },
+      {
+        "expected": "19.500 ₫",
+        "actual": "19.500 đ",
+        "bbox": [
+          2200,
+          1144,
+          2276,
+          1159
+        ]
+      }
+    ]
+  },
+  "chips": [
+    {
+      "type": "phone",
+      "label": "0941 234 567",
+      "value": "0941234567"
+    },
+    {
+      "type": "money",
+      "label": "10.500 đ",
+      "value": "10.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "11.500 đ",
+      "value": "11.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "12.500 đ",
+      "value": "12.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "13.500 đ",
+      "value": "13.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "14.500 đ",
+      "value": "14.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "16.500 đ",
+      "value": "16.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "17.500 đ",
+      "value": "17.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "18.500 đ",
+      "value": "18.500 đ"
+    },
+    {
+      "type": "money",
+      "label": "19.500 đ",
+      "value": "19.500 đ"
+    },
+    {
+      "type": "date",
+      "label": "01/12/2026",
+      "value": "01/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "02/12/2026",
+      "value": "02/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "03/12/2026",
+      "value": "03/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "04/12/2026",
+      "value": "04/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "05/12/2026",
+      "value": "05/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "06/12/2026",
+      "value": "06/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "07/12/2026",
+      "value": "07/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "08/12/2026",
+      "value": "08/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "09/12/2026",
+      "value": "09/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "10/12/2026",
+      "value": "10/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "11/12/2026",
+      "value": "11/12/2026"
+    },
+    {
+      "type": "date",
+      "label": "12/12/2026",
+      "value": "12/12/2026"
+    }
+  ]
+}

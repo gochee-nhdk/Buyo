@@ -334,3 +334,87 @@ export function mergeFaintUiLines(base: readonly LiveTextLine[], candidates: rea
   }
   return result;
 }
+
+export const SHORT_WORD_CROP_VARIANTS = [
+  { scale: 4, filter: 'grayscale(100%)' },
+  { scale: 3.5, filter: 'grayscale(100%) contrast(115%)' },
+] as const;
+export const SHORT_WORD_CROP_PAD = 16;
+export interface ShortWordRegion extends DarkUiRegion {
+  lineIndex: number;
+}
+const shortAlphabeticToken = /^(\p{Script=Latin}{2,5})([.!?,;:]?)$/u;
+const foldVietnamese = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+
+/** Short, isolated small alphabetic tokens can lose Vietnamese marks in page
+ * segmentation, even at high reported confidence. Never reread numeric
+ * identifiers or ordinary paragraph words. */
+export function selectShortWordRegions(lines: readonly LiveTextLine[], width: number, height: number,
+  limit = 32): ShortWordRegion[] {
+  const result: Array<ShortWordRegion & {score:number}> = [];
+  for (const [lineIndex,line] of lines.entries()) {
+    if (line.words.length !== 1 || !shortAlphabeticToken.test(line.text.normalize('NFC'))) continue;
+    const w = line.words[0];
+    if ((w.confidence ?? 0) < 50 || w.text.trim() !== line.text.trim()) continue;
+    const box = w.bbox, pixelH = (box.y1-box.y0)*height, pixelW = (box.x1-box.x0)*width;
+    if (pixelH < 6 || pixelH > 23 || pixelW < 8 || pixelW > 105) continue;
+    const margin = Math.max(4, Math.min(7, Math.ceil(pixelH*.33)));
+    const region = {
+      x0:Math.max(0,Math.floor(box.x0*width)-margin), y0:Math.max(0,Math.floor(box.y0*height)-margin),
+      x1:Math.min(width,Math.ceil(box.x1*width)+margin), y1:Math.min(height,Math.ceil(box.y1*height)+margin),
+      lineIndex, score:pixelH + (w.confidence ?? 50)*.035,
+    };
+    result.push(region);
+  }
+  // Rank first, then bound the more expensive neighbor checks even on dense
+  // tables with thousands of cells. No crop should include another word.
+  const chosen: ShortWordRegion[] = [];
+  const boundedLimit = Math.max(0,Math.min(32,limit));
+  for (const region of result.sort((a,b)=>a.score-b.score).slice(0,128)) {
+    if (chosen.length >= boundedLimit) break;
+    const neighboring = lines.some((other,index) => index !== region.lineIndex && other.words.some(word => {
+      const x0=word.bbox.x0*width, x1=word.bbox.x1*width, y0=word.bbox.y0*height,y1=word.bbox.y1*height;
+      const inter=Math.max(0,Math.min(x1,region.x1)-Math.max(x0,region.x0)) *
+        Math.max(0,Math.min(y1,region.y1)-Math.max(y0,region.y0));
+      const original=lines[region.lineIndex].words[0].bbox;
+      const ox0=original.x0*width,ox1=original.x1*width,oy0=original.y0*height,oy1=original.y1*height;
+      const rowOverlap=Math.max(0,Math.min(y1,oy1)-Math.max(y0,oy0));
+      const gap=Math.max(0,x0-ox1,ox0-x1);
+      const nearParagraphWord=rowOverlap>=Math.min(y1-y0,oy1-oy0)*.5 &&
+        gap<=Math.max(y1-y0,oy1-oy0)*.8;
+      return inter / Math.max(1,(x1-x0)*(y1-y0)) > .08 || nearParagraphWord;
+    }));
+    if (!neighboring) chosen.push(region);
+  }
+  return chosen;
+}
+
+/** Accept a measured, independently repeated reading of the same letters
+ * and existing punctuation. No inferred vocabulary or digit substitution. */
+export function mergeAgreedShortWord(original: LiveTextLine, raw: LiveTextLine, contrast: LiveTextLine): LiveTextLine {
+  const originalMatch = shortAlphabeticToken.exec(original.text.normalize('NFC'));
+  const a = shortAlphabeticToken.exec(raw.text.normalize('NFC'));
+  const b = shortAlphabeticToken.exec(contrast.text.normalize('NFC'));
+  if (!originalMatch || !a || !b || original.words.length !== 1 || raw.words.length !== 1 || contrast.words.length !== 1) return original;
+  if (a[1] !== b[1] || a[1] === originalMatch[1] || foldVietnamese(a[1]) !== foldVietnamese(originalMatch[1])) return original;
+  if (Math.min(raw.confidence ?? 0, contrast.confidence ?? 0, raw.words[0].confidence ?? 0, contrast.words[0].confidence ?? 0) < 92) return original;
+  const old=original.words[0].bbox, ra=raw.words[0].bbox, rb=contrast.words[0].bbox;
+  const w=old.x1-old.x0,h=old.y1-old.y0;
+  if (w<=0 || h<=0 || overlapAreaRatio(old,ra)<.68 || overlapAreaRatio(old,rb)<.68 || overlapAreaRatio(ra,rb)<.8) return original;
+  const geometryOK=(next: LiveTextLine['bbox'])=>{
+    const nw=next.x1-next.x0,nh=next.y1-next.y0;
+    return nw/w>=.7 && nw/w<=1.35 && nh/h>=.6 && nh/h<=1.8 &&
+      Math.abs((next.x0+next.x1-old.x0-old.x1)/2)<=w*.18 &&
+      Math.abs((next.y0+next.y1-old.y0-old.y1)/2)<=h*.38;
+  };
+  if (!geometryOK(ra) || !geometryOK(rb)) return original;
+  const bbox = {
+    x0:Math.min(old.x0,ra.x0,rb.x0), x1:Math.max(old.x1,ra.x1,rb.x1),
+    y0:Math.min(old.y0,ra.y0,rb.y0), y1:Math.max(old.y1,ra.y1,rb.y1),
+  };
+  // Punctuation can belong to a real abbreviation: do not remove it solely
+  // because a recropped recognizer omitted it.
+  const text=a[1]+originalMatch[2];
+  const confidence=Math.min(raw.confidence ?? 0,contrast.confidence ?? 0);
+  return {...original,text,bbox,confidence,words:[{text,bbox,confidence}]};
+}

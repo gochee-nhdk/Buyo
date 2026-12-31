@@ -1,0 +1,1086 @@
+{
+  "primaryMs": 1805,
+  "tileTimes": [
+    1598,
+    1381,
+    1607,
+    1243
+  ],
+  "shortRegions": 0,
+  "wordMs": 0,
+  "repairs": [],
+  "newWrong": [],
+  "before": {
+    "regions": 44,
+    "exact": 25,
+    "recall": 44,
+    "cer": 0.027206370272063702,
+    "wer": 0.06818181818181818,
+    "charErrors": 41,
+    "chars": 1507,
+    "wordErrors": 24,
+    "totalWords": 352,
+    "unmatchedWords": 0,
+    "wordCount": 340,
+    "failures": [
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:3"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra day đủ dữ liệu trước khi xác nhận lưu trữ,"
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để"
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ"
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi lên quan đến giao diện và chức ang của ứng dụnc"
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để"
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ"
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng"
+      }
+    ],
+    "predictions": [
+      {
+        "expected": "Ghi chú của tôi",
+        "actual": "Ghi chú của tôi",
+        "bbox": [
+          50,
+          59,
+          291,
+          85
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 1",
+        "actual": "Tài liệu kiểm tra 1",
+        "bbox": [
+          49,
+          141,
+          202,
+          160
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          172,
+          146,
+          183
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 2",
+        "actual": "Tài liệu kiểm tra 2",
+        "bbox": [
+          49,
+          236,
+          202,
+          255
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          267,
+          146,
+          278
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 3",
+        "actual": "Tài liệu kiểm tra 3",
+        "bbox": [
+          49,
+          331,
+          202,
+          350
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          362,
+          146,
+          373
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 4",
+        "actual": "Tài liệu kiểm tra 4",
+        "bbox": [
+          49,
+          426,
+          202,
+          445
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          457,
+          146,
+          468
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 5",
+        "actual": "Tài liệu kiểm tra 5",
+        "bbox": [
+          49,
+          521,
+          202,
+          540
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          552,
+          146,
+          563
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 6",
+        "actual": "Tài liệu kiểm tra 6",
+        "bbox": [
+          49,
+          616,
+          202,
+          635
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          647,
+          146,
+          658
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 7",
+        "actual": "Tài liệu kiểm tra 7",
+        "bbox": [
+          49,
+          711,
+          202,
+          730
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:3",
+        "bbox": [
+          50,
+          742,
+          146,
+          753
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 8",
+        "actual": "Tài liệu kiểm tra 8",
+        "bbox": [
+          49,
+          806,
+          202,
+          825
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          837,
+          146,
+          848
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 9",
+        "actual": "Tài liệu kiểm tra 9",
+        "bbox": [
+          49,
+          901,
+          202,
+          920
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          932,
+          146,
+          943
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 10",
+        "actual": "Tài liệu kiểm tra 10",
+        "bbox": [
+          49,
+          996,
+          213,
+          1015
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          1027,
+          146,
+          1038
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 11",
+        "actual": "Tài liệu kiểm tra 11",
+        "bbox": [
+          49,
+          1091,
+          213,
+          1110
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11",
+        "bbox": [
+          50,
+          1122,
+          146,
+          1133
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 12",
+        "actual": "Tài liệu kiểm tra 12",
+        "bbox": [
+          49,
+          1186,
+          213,
+          1205
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          1217,
+          146,
+          1228
+        ]
+      },
+      {
+        "expected": "Báo cáo chất lượng hệ thống",
+        "actual": "Báo cáo chất lượng hệ thống",
+        "bbox": [
+          650,
+          62,
+          1082,
+          94
+        ]
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra day đủ dữ liệu trước khi xác nhận lưu trữ,",
+        "bbox": [
+          650,
+          181,
+          1139,
+          197
+        ]
+      },
+      {
+        "expected": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "actual": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "bbox": [
+          650,
+          237,
+          1132,
+          252
+        ]
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "bbox": [
+          650,
+          291,
+          1166,
+          307
+        ]
+      },
+      {
+        "expected": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "actual": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "bbox": [
+          650,
+          347,
+          1156,
+          362
+        ]
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để",
+        "bbox": [
+          650,
+          401,
+          1141,
+          417
+        ]
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ",
+        "bbox": [
+          650,
+          456,
+          1139,
+          472
+        ]
+      },
+      {
+        "expected": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "actual": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "bbox": [
+          650,
+          512,
+          1132,
+          527
+        ]
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi lên quan đến giao diện và chức ang của ứng dụnc",
+        "bbox": [
+          650,
+          566,
+          1166,
+          582
+        ]
+      },
+      {
+        "expected": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "actual": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "bbox": [
+          650,
+          622,
+          1156,
+          637
+        ]
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để",
+        "bbox": [
+          650,
+          676,
+          1141,
+          692
+        ]
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ",
+        "bbox": [
+          650,
+          731,
+          1139,
+          747
+        ]
+      },
+      {
+        "expected": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "actual": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "bbox": [
+          650,
+          787,
+          1132,
+          802
+        ]
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng",
+        "bbox": [
+          650,
+          841,
+          1166,
+          857
+        ]
+      },
+      {
+        "expected": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "actual": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "bbox": [
+          650,
+          897,
+          1156,
+          912
+        ]
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "bbox": [
+          650,
+          951,
+          1141,
+          967
+        ]
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "bbox": [
+          650,
+          1006,
+          1139,
+          1022
+        ]
+      },
+      {
+        "expected": "Mã tài liệu: 0912345678",
+        "actual": "Mã tài liệu: 0912345678",
+        "bbox": [
+          650,
+          1122,
+          833,
+          1137
+        ]
+      },
+      {
+        "expected": "SĐT: 0941234567",
+        "actual": "SĐT: 0941234567",
+        "bbox": [
+          1200,
+          1123,
+          1334,
+          1134
+        ]
+      }
+    ]
+  },
+  "final": {
+    "regions": 44,
+    "exact": 25,
+    "recall": 44,
+    "cer": 0.027206370272063702,
+    "wer": 0.06818181818181818,
+    "charErrors": 41,
+    "chars": 1507,
+    "wordErrors": 24,
+    "totalWords": 352,
+    "unmatchedWords": 0,
+    "wordCount": 340,
+    "failures": [
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:3"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11"
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35"
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra day đủ dữ liệu trước khi xác nhận lưu trữ,"
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để"
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ"
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi lên quan đến giao diện và chức ang của ứng dụnc"
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để"
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ"
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng"
+      }
+    ],
+    "predictions": [
+      {
+        "expected": "Ghi chú của tôi",
+        "actual": "Ghi chú của tôi",
+        "bbox": [
+          50,
+          59,
+          291,
+          85
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 1",
+        "actual": "Tài liệu kiểm tra 1",
+        "bbox": [
+          49,
+          141,
+          202,
+          160
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          172,
+          146,
+          183
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 2",
+        "actual": "Tài liệu kiểm tra 2",
+        "bbox": [
+          49,
+          236,
+          202,
+          255
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          267,
+          146,
+          278
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 3",
+        "actual": "Tài liệu kiểm tra 3",
+        "bbox": [
+          49,
+          331,
+          202,
+          350
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          362,
+          146,
+          373
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 4",
+        "actual": "Tài liệu kiểm tra 4",
+        "bbox": [
+          49,
+          426,
+          202,
+          445
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          457,
+          146,
+          468
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 5",
+        "actual": "Tài liệu kiểm tra 5",
+        "bbox": [
+          49,
+          521,
+          202,
+          540
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          552,
+          146,
+          563
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 6",
+        "actual": "Tài liệu kiểm tra 6",
+        "bbox": [
+          49,
+          616,
+          202,
+          635
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          647,
+          146,
+          658
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 7",
+        "actual": "Tài liệu kiểm tra 7",
+        "bbox": [
+          49,
+          711,
+          202,
+          730
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:3",
+        "bbox": [
+          50,
+          742,
+          146,
+          753
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 8",
+        "actual": "Tài liệu kiểm tra 8",
+        "bbox": [
+          49,
+          806,
+          202,
+          825
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          837,
+          146,
+          848
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 9",
+        "actual": "Tài liệu kiểm tra 9",
+        "bbox": [
+          49,
+          901,
+          202,
+          920
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          932,
+          146,
+          943
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 10",
+        "actual": "Tài liệu kiểm tra 10",
+        "bbox": [
+          49,
+          996,
+          213,
+          1015
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          1027,
+          146,
+          1038
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 11",
+        "actual": "Tài liệu kiểm tra 11",
+        "bbox": [
+          49,
+          1091,
+          213,
+          1110
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11",
+        "bbox": [
+          50,
+          1122,
+          146,
+          1133
+        ]
+      },
+      {
+        "expected": "Tài liệu kiểm tra 12",
+        "actual": "Tài liệu kiểm tra 12",
+        "bbox": [
+          49,
+          1186,
+          213,
+          1205
+        ]
+      },
+      {
+        "expected": "Đã lưu • 11:35",
+        "actual": "Đã lưu 11:35",
+        "bbox": [
+          50,
+          1217,
+          146,
+          1228
+        ]
+      },
+      {
+        "expected": "Báo cáo chất lượng hệ thống",
+        "actual": "Báo cáo chất lượng hệ thống",
+        "bbox": [
+          650,
+          62,
+          1082,
+          94
+        ]
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra day đủ dữ liệu trước khi xác nhận lưu trữ,",
+        "bbox": [
+          650,
+          181,
+          1139,
+          197
+        ]
+      },
+      {
+        "expected": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "actual": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "bbox": [
+          650,
+          237,
+          1132,
+          252
+        ]
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "bbox": [
+          650,
+          291,
+          1166,
+          307
+        ]
+      },
+      {
+        "expected": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "actual": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "bbox": [
+          650,
+          347,
+          1156,
+          362
+        ]
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để",
+        "bbox": [
+          650,
+          401,
+          1141,
+          417
+        ]
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ",
+        "bbox": [
+          650,
+          456,
+          1139,
+          472
+        ]
+      },
+      {
+        "expected": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "actual": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "bbox": [
+          650,
+          512,
+          1132,
+          527
+        ]
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi lên quan đến giao diện và chức ang của ứng dụnc",
+        "bbox": [
+          650,
+          566,
+          1166,
+          582
+        ]
+      },
+      {
+        "expected": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "actual": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "bbox": [
+          650,
+          622,
+          1156,
+          637
+        ]
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để",
+        "bbox": [
+          650,
+          676,
+          1141,
+          692
+        ]
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ",
+        "bbox": [
+          650,
+          731,
+          1139,
+          747
+        ]
+      },
+      {
+        "expected": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "actual": "Không được bỏ sót nội dung quan trọng hoặc thông tin đã nhập.",
+        "bbox": [
+          650,
+          787,
+          1132,
+          802
+        ]
+      },
+      {
+        "expected": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng.",
+        "actual": "Kiểm tra các lỗi liên quan đến giao diện và chức năng của ứng dụng",
+        "bbox": [
+          650,
+          841,
+          1166,
+          857
+        ]
+      },
+      {
+        "expected": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "actual": "Đảm bảo dữ liệu không bị mất trong quá trình cập nhật phần mềm.",
+        "bbox": [
+          650,
+          897,
+          1156,
+          912
+        ]
+      },
+      {
+        "expected": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "actual": "Khi phát hiện lỗi phải xác định nguyên nhân và sửa chữa triệt để.",
+        "bbox": [
+          650,
+          951,
+          1141,
+          967
+        ]
+      },
+      {
+        "expected": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "actual": "Hệ thống phải kiểm tra đầy đủ dữ liệu trước khi xác nhận lưu trữ.",
+        "bbox": [
+          650,
+          1006,
+          1139,
+          1022
+        ]
+      },
+      {
+        "expected": "Mã tài liệu: 0912345678",
+        "actual": "Mã tài liệu: 0912345678",
+        "bbox": [
+          650,
+          1122,
+          833,
+          1137
+        ]
+      },
+      {
+        "expected": "SĐT: 0941234567",
+        "actual": "SĐT: 0941234567",
+        "bbox": [
+          1200,
+          1123,
+          1334,
+          1134
+        ]
+      }
+    ]
+  },
+  "chips": [
+    {
+      "type": "phone",
+      "label": "0941 234 567",
+      "value": "0941234567"
+    }
+  ]
+}

@@ -18,7 +18,7 @@ import {
   shouldPolishOcrLine,
 } from './neuralOcrPostprocess';
 import { logRecoveredError } from '@/lib/logger';
-import { detectDarkUiRegions, selectWeakDarkUiRegions, buildDarkUiCrop, mapDarkUiCropBlocks, mergeRecoveredDarkUiRegion, selectFaintUiTiles, buildFaintUiTilePixels, mapFaintTileBlocks, mergeFaintUiLines, type TesseractBlockLike, type TesseractWordLike } from './localOcrEnhancement';
+import { detectDarkUiRegions, selectWeakDarkUiRegions, buildDarkUiCrop, mapDarkUiCropBlocks, mergeRecoveredDarkUiRegion, selectFaintUiTiles, buildFaintUiTilePixels, mapFaintTileBlocks, mergeFaintUiLines, selectShortWordRegions, mergeAgreedShortWord, SHORT_WORD_CROP_VARIANTS, SHORT_WORD_CROP_PAD, type TesseractBlockLike, type TesseractWordLike } from './localOcrEnhancement';
 
 export interface LiveTextBBox {
   x0: number; // normalized [0..1]
@@ -75,7 +75,7 @@ const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
 const MEMORY_LRU_LIMIT = 40;
-const CACHE_KEY_VERSION = 'v21';
+const CACHE_KEY_VERSION = 'v22';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
 const MIN_UPSCALE_TRIGGER_EDGE = 1200;
@@ -2335,6 +2335,55 @@ async function executeOcrPipeline(
                   lines.splice(0, lines.length, ...merged);
                 } finally {
                   raw.width = raw.height = scaled.width = scaled.height = 0;
+                }
+              }
+            }
+
+            // A page-wide recognizer can confidently misread isolated tiny
+            // Vietnamese words. The same engine reads the native crop as a
+            // single line twice. Require agreement and measured geometry,
+            // never change digits or infer from a vocabulary.
+            if (!qualityIncomplete && !signal?.aborted) {
+              const regions = selectShortWordRegions(lines, sourceW, sourceH);
+              if (regions.length) {
+                const shortDeadline = Date.now() + 2800;
+                modeChanged = true;
+                await worker.setParameters({ tessedit_pageseg_mode: '7' as TesseractPSM });
+                for (const region of regions) {
+                  if (signal?.aborted || Date.now() >= shortDeadline) { qualityIncomplete = true; break; }
+                  const original = lines[region.lineIndex];
+                  const variants: LiveTextLine[][] = [];
+                  for (const variant of SHORT_WORD_CROP_VARIANTS) {
+                    if (signal?.aborted || Date.now() >= shortDeadline) { qualityIncomplete = true; break; }
+                    const crop = document.createElement('canvas');
+                    const sw = Math.round((region.x1-region.x0)*variant.scale);
+                    const sh = Math.round((region.y1-region.y0)*variant.scale);
+                    const cropPad = SHORT_WORD_CROP_PAD;
+                    crop.width = sw + cropPad * 2; crop.height = sh + cropPad * 2;
+                    try {
+                      const ctx = crop.getContext('2d');
+                      // Browsers without Canvas filters cannot produce the
+                      // two required pixel variants. Leave the text alone.
+                      if (!ctx || !('filter' in ctx)) break;
+                      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,crop.width,crop.height);
+                      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+                      ctx.filter = variant.filter;
+                      ctx.drawImage(qualitySource,region.x0,region.y0,region.x1-region.x0,region.y1-region.y0,
+                        cropPad,cropPad,sw,sh);
+                      const { data: wordResult } = await withTimeout(
+                        worker.recognize(await canvasToFastBlob(crop), {}, { text: true, blocks: true }),
+                        Math.max(1, Math.min(1000, shortDeadline - Date.now())),
+                        'Kiểm tra dấu tiếng Việt quá thời gian.', signal);
+                      const mapped = mapFaintTileBlocks(wordResult.blocks ?? [], {
+                        tile: { ...region, background:255, score:0 }, sourceWidth:sourceW, sourceHeight:sourceH,
+                        scaledWidth:sw,scaledHeight:sh,pad:cropPad,
+                      }, normWidth,normHeight,pad);
+                      variants.push(extractTesseractLines(mapped,normWidth,normHeight,pad));
+                    } finally { crop.width = crop.height = 0; }
+                  }
+                  if (variants.length === 2 && variants[0].length === 1 && variants[1].length === 1) {
+                    lines[region.lineIndex] = mergeAgreedShortWord(original,variants[0][0],variants[1][0]);
+                  }
                 }
               }
             }

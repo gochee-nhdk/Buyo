@@ -1,0 +1,1553 @@
+{
+  "primaryMs": 1609,
+  "tileTimes": [
+    612,
+    682,
+    1060,
+    634
+  ],
+  "shortRegions": 32,
+  "wordMs": 1371,
+  "repairs": [
+    {
+      "original": "Sữa",
+      "raw": [
+        "Sữa"
+      ],
+      "contrast": [
+        "Sữa"
+      ],
+      "updated": "Sữa",
+      "region": {
+        "x0": 77,
+        "y0": 953,
+        "x1": 111,
+        "y1": 972,
+        "lineIndex": 3,
+        "score": 13.009999999999991
+      }
+    },
+    {
+      "original": "Đề",
+      "raw": [
+        "Đề"
+      ],
+      "contrast": [
+        "Đề"
+      ],
+      "updated": "Đề",
+      "region": {
+        "x0": 77,
+        "y0": 838,
+        "x1": 103,
+        "y1": 857,
+        "lineIndex": 2,
+        "score": 14.00999999999996
+      }
+    },
+    {
+      "original": "Banh",
+      "raw": [
+        "Bánh"
+      ],
+      "contrast": [
+        "Bánh"
+      ],
+      "updated": "Bánh",
+      "region": {
+        "x0": 77,
+        "y0": 723,
+        "x1": 119,
+        "y1": 742,
+        "lineIndex": 1,
+        "score": 14.219999999999962
+      }
+    },
+    {
+      "original": "Hộc",
+      "raw": [
+        "Hộc"
+      ],
+      "contrast": [
+        "Hộc"
+      ],
+      "updated": "Hộc",
+      "region": {
+        "x0": 1667,
+        "y0": 264,
+        "x1": 1702,
+        "y1": 284,
+        "lineIndex": 36,
+        "score": 15.220000000000004
+      }
+    },
+    {
+      "original": "Dử",
+      "raw": [
+        "Dử"
+      ],
+      "contrast": [
+        "Dử"
+      ],
+      "updated": "Dử",
+      "region": {
+        "x0": 607,
+        "y0": 1070,
+        "x1": 640,
+        "y1": 1090,
+        "lineIndex": 10,
+        "score": 15.220000000000079
+      }
+    },
+    {
+      "original": "Banh",
+      "raw": [],
+      "contrast": [],
+      "updated": "Banh",
+      "region": {
+        "x0": 1668,
+        "y0": 724,
+        "x1": 1714,
+        "y1": 744,
+        "lineIndex": 15,
+        "score": 15.254999999999932
+      }
+    },
+    {
+      "original": "Mo",
+      "raw": [
+        "Mơ"
+      ],
+      "contrast": [
+        "Mơ"
+      ],
+      "updated": "Mơ",
+      "region": {
+        "x0": 608,
+        "y0": 610,
+        "x1": 639,
+        "y1": 630,
+        "lineIndex": 6,
+        "score": 15.360000000000003
+      }
+    },
+    {
+      "original": "Dé",
+      "raw": [
+        "Dé"
+      ],
+      "contrast": [
+        "Dé"
+      ],
+      "updated": "Dé",
+      "region": {
+        "x0": 606,
+        "y0": 838,
+        "x1": 636,
+        "y1": 861,
+        "lineIndex": 8,
+        "score": 15.6599999999999
+      }
+    },
+    {
+      "original": "Hẹt",
+      "raw": [
+        "Hẹt"
+      ],
+      "contrast": [
+        "Hẹt"
+      ],
+      "updated": "Hẹt",
+      "region": {
+        "x0": 75,
+        "y0": 493,
+        "x1": 111,
+        "y1": 517,
+        "lineIndex": 29,
+        "score": 16.255000000000045
+      }
+    },
+    {
+      "original": "Mồ",
+      "raw": [
+        "Mồ"
+      ],
+      "contrast": [
+        "Mồ"
+      ],
+      "updated": "Mồ",
+      "region": {
+        "x0": 1666,
+        "y0": 607,
+        "x1": 1697,
+        "y1": 630,
+        "lineIndex": 39,
+        "score": 16.255000000000045
+      }
+    },
+    {
+      "original": "Hạt",
+      "raw": [
+        "Hạt"
+      ],
+      "contrast": [
+        "Hạt"
+      ],
+      "updated": "Hạt",
+      "region": {
+        "x0": 76,
+        "y0": 378,
+        "x1": 110,
+        "y1": 401,
+        "lineIndex": 27,
+        "score": 16.359999999999975
+      }
+    },
+    {
+      "original": "hộp",
+      "raw": [
+        "hộp"
+      ],
+      "contrast": [
+        "hộp"
+      ],
+      "updated": "hộp",
+      "region": {
+        "x0": 76,
+        "y0": 263,
+        "x1": 109,
+        "y1": 286,
+        "lineIndex": 25,
+        "score": 16.39500000000001
+      }
+    },
+    {
+      "original": "Hộp",
+      "raw": [
+        "Hộp"
+      ],
+      "contrast": [
+        "Hộp"
+      ],
+      "updated": "Hộp",
+      "region": {
+        "x0": 76,
+        "y0": 32,
+        "x1": 112,
+        "y1": 56,
+        "lineIndex": 22,
+        "score": 16.869999999999997
+      }
+    },
+    {
+      "original": "Hốp",
+      "raw": [
+        "Hốp"
+      ],
+      "contrast": [
+        "Hốp"
+      ],
+      "updated": "Hốp",
+      "region": {
+        "x0": 75,
+        "y0": 147,
+        "x1": 115,
+        "y1": 171,
+        "lineIndex": 23,
+        "score": 17.185
+      }
+    },
+    {
+      "original": "Hét",
+      "raw": [
+        "Hết"
+      ],
+      "contrast": [
+        "Hết"
+      ],
+      "updated": "Hết",
+      "region": {
+        "x0": 1666,
+        "y0": 376,
+        "x1": 1703,
+        "y1": 400,
+        "lineIndex": 37,
+        "score": 17.185000000000016
+      }
+    },
+    {
+      "original": "Dừ",
+      "raw": [
+        "Dừ"
+      ],
+      "contrast": [
+        "Dừ"
+      ],
+      "updated": "Dừ",
+      "region": {
+        "x0": 1136,
+        "y0": 1070,
+        "x1": 1172,
+        "y1": 1094,
+        "lineIndex": 32,
+        "score": 17.21999999999987
+      }
+    },
+    {
+      "original": "Hỗi",
+      "raw": [
+        "Hỗi"
+      ],
+      "contrast": [
+        "Hỗi"
+      ],
+      "updated": "Hỗi",
+      "region": {
+        "x0": 1666,
+        "y0": 490,
+        "x1": 1704,
+        "y1": 515,
+        "lineIndex": 38,
+        "score": 17.220000000000017
+      }
+    },
+    {
+      "original": "Sửa",
+      "raw": [
+        "Sửa"
+      ],
+      "contrast": [
+        "Sửa"
+      ],
+      "updated": "Sửa",
+      "region": {
+        "x0": 606,
+        "y0": 952,
+        "x1": 646,
+        "y1": 976,
+        "lineIndex": 9,
+        "score": 17.290000000000017
+      }
+    },
+    {
+      "original": "Banh",
+      "raw": [
+        "Bành"
+      ],
+      "contrast": [
+        "Bành"
+      ],
+      "updated": "Banh",
+      "region": {
+        "x0": 606,
+        "y0": 722,
+        "x1": 660,
+        "y1": 746,
+        "lineIndex": 7,
+        "score": 17.360000000000017
+      }
+    },
+    {
+      "original": "Hệt",
+      "raw": [
+        "Hệt"
+      ],
+      "contrast": [
+        "Hệt"
+      ],
+      "updated": "Hệt",
+      "region": {
+        "x0": 606,
+        "y0": 493,
+        "x1": 642,
+        "y1": 518,
+        "lineIndex": 30,
+        "score": 18.149999999999984
+      }
+    },
+    {
+      "original": "Bãnh",
+      "raw": [
+        "Bãnh"
+      ],
+      "contrast": [
+        "Bãnh"
+      ],
+      "updated": "Bãnh",
+      "region": {
+        "x0": 1137,
+        "y0": 724,
+        "x1": 1191,
+        "y1": 749,
+        "lineIndex": 13,
+        "score": 18.184999999999988
+      }
+    },
+    {
+      "original": "Mờ",
+      "raw": [
+        "Mờ"
+      ],
+      "contrast": [
+        "Mờ"
+      ],
+      "updated": "Mờ",
+      "region": {
+        "x0": 1136,
+        "y0": 609,
+        "x1": 1178,
+        "y1": 634,
+        "lineIndex": 21,
+        "score": 18.184999999999988
+      }
+    },
+    {
+      "original": "Hóp",
+      "raw": [
+        "Hóp"
+      ],
+      "contrast": [
+        "Hóp"
+      ],
+      "updated": "Hóp",
+      "region": {
+        "x0": 1666,
+        "y0": 33,
+        "x1": 1707,
+        "y1": 58,
+        "lineIndex": 34,
+        "score": 18.185000000000002
+      }
+    },
+    {
+      "original": "Hắt",
+      "raw": [
+        "Hät"
+      ],
+      "contrast": [
+        "Hat"
+      ],
+      "updated": "Hắt",
+      "region": {
+        "x0": 606,
+        "y0": 376,
+        "x1": 647,
+        "y1": 401,
+        "lineIndex": 28,
+        "score": 18.219999999999985
+      }
+    },
+    {
+      "original": "họp",
+      "raw": [
+        "họp"
+      ],
+      "contrast": [
+        "họp"
+      ],
+      "updated": "họp",
+      "region": {
+        "x0": 1664,
+        "y0": 148,
+        "x1": 1705,
+        "y1": 173,
+        "lineIndex": 35,
+        "score": 18.324999999999985
+      }
+    },
+    {
+      "original": "Hất",
+      "raw": [
+        "Hất"
+      ],
+      "contrast": [
+        "Hất"
+      ],
+      "updated": "Hất",
+      "region": {
+        "x0": 1135,
+        "y0": 377,
+        "x1": 1178,
+        "y1": 405,
+        "lineIndex": 19,
+        "score": 19.254999999999956
+      }
+    },
+    {
+      "original": "Họp",
+      "raw": [
+        "Họp"
+      ],
+      "contrast": [
+        "Họp"
+      ],
+      "updated": "Họp",
+      "region": {
+        "x0": 605,
+        "y0": 148,
+        "x1": 647,
+        "y1": 176,
+        "lineIndex": 24,
+        "score": 19.359999999999992
+      }
+    },
+    {
+      "original": "Hợp",
+      "raw": [
+        "Hợp"
+      ],
+      "contrast": [
+        "Hợp"
+      ],
+      "updated": "Hợp",
+      "region": {
+        "x0": 605,
+        "y0": 263,
+        "x1": 649,
+        "y1": 291,
+        "lineIndex": 26,
+        "score": 19.359999999999992
+      }
+    },
+    {
+      "original": "Hop",
+      "raw": [
+        "Họp"
+      ],
+      "contrast": [
+        "Họp"
+      ],
+      "updated": "Họp",
+      "region": {
+        "x0": 605,
+        "y0": 33,
+        "x1": 651,
+        "y1": 61,
+        "lineIndex": 5,
+        "score": 19.36
+      }
+    },
+    {
+      "original": "Hỏi",
+      "raw": [
+        "Hỏi"
+      ],
+      "contrast": [
+        "Hỏi"
+      ],
+      "updated": "Hỏi",
+      "region": {
+        "x0": 1136,
+        "y0": 492,
+        "x1": 1177,
+        "y1": 520,
+        "lineIndex": 20,
+        "score": 19.360000000000028
+      }
+    },
+    {
+      "original": "Dề",
+      "raw": [
+        "Dề"
+      ],
+      "contrast": [
+        "Dề"
+      ],
+      "updated": "Dề",
+      "region": {
+        "x0": 1136,
+        "y0": 836,
+        "x1": 1172,
+        "y1": 865,
+        "lineIndex": 31,
+        "score": 20.219999999999924
+      }
+    },
+    {
+      "original": "sửa",
+      "raw": [
+        "sửa"
+      ],
+      "contrast": [
+        "sửa"
+      ],
+      "updated": "sửa",
+      "region": {
+        "x0": 1135,
+        "y0": 951,
+        "x1": 1180,
+        "y1": 980,
+        "lineIndex": 14,
+        "score": 20.36000000000007
+      }
+    }
+  ],
+  "newWrong": [],
+  "before": {
+    "regions": 43,
+    "exact": 32,
+    "recall": 40,
+    "cer": 0.1079136690647482,
+    "wer": 0.25,
+    "charErrors": 15,
+    "chars": 139,
+    "wordErrors": 11,
+    "totalWords": 44,
+    "unmatchedWords": 0,
+    "wordCount": 41,
+    "failures": [
+      {
+        "expected": "Họp",
+        "actual": "Hop"
+      },
+      {
+        "expected": "Hết",
+        "actual": "Hét"
+      },
+      {
+        "expected": "Mở",
+        "actual": "Me"
+      },
+      {
+        "expected": "Mơ",
+        "actual": "Mo"
+      },
+      {
+        "expected": "Bánh",
+        "actual": "Banh"
+      },
+      {
+        "expected": "Bành",
+        "actual": "Banh"
+      },
+      {
+        "expected": "Bạnh",
+        "actual": "Banh"
+      },
+      {
+        "expected": "Dế",
+        "actual": ""
+      },
+      {
+        "expected": "sữa",
+        "actual": ""
+      },
+      {
+        "expected": "Dữ",
+        "actual": ""
+      },
+      {
+        "expected": "17.500 ₫",
+        "actual": "17.500 ¢"
+      }
+    ],
+    "predictions": [
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          80,
+          37,
+          108,
+          51
+        ]
+      },
+      {
+        "expected": "Họp",
+        "actual": "Hop",
+        "bbox": [
+          610,
+          39,
+          646,
+          55
+        ]
+      },
+      {
+        "expected": "Hợp",
+        "actual": "Hợp",
+        "bbox": [
+          1140,
+          40,
+          1179,
+          58
+        ]
+      },
+      {
+        "expected": "Hóp",
+        "actual": "Hóp",
+        "bbox": [
+          1670,
+          37,
+          1702,
+          53
+        ]
+      },
+      {
+        "expected": "Hốp",
+        "actual": "Hốp",
+        "bbox": [
+          80,
+          152,
+          110,
+          166
+        ]
+      },
+      {
+        "expected": "Họp",
+        "actual": "Họp",
+        "bbox": [
+          610,
+          154,
+          641,
+          170
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1140,
+          153,
+          1180,
+          173
+        ]
+      },
+      {
+        "expected": "họp",
+        "actual": "họp",
+        "bbox": [
+          1670,
+          153,
+          1700,
+          168
+        ]
+      },
+      {
+        "expected": "hộp",
+        "actual": "hộp",
+        "bbox": [
+          80,
+          268,
+          104,
+          281
+        ]
+      },
+      {
+        "expected": "Hợp",
+        "actual": "Hợp",
+        "bbox": [
+          610,
+          269,
+          644,
+          285
+        ]
+      },
+      {
+        "expected": "Học",
+        "actual": "Học",
+        "bbox": [
+          1140,
+          269,
+          1181,
+          288
+        ]
+      },
+      {
+        "expected": "Hộc",
+        "actual": "Hộc",
+        "bbox": [
+          1670,
+          267,
+          1698,
+          282
+        ]
+      },
+      {
+        "expected": "Hạt",
+        "actual": "Hạt",
+        "bbox": [
+          80,
+          383,
+          105,
+          396
+        ]
+      },
+      {
+        "expected": "Hắt",
+        "actual": "Hắt",
+        "bbox": [
+          610,
+          381,
+          642,
+          396
+        ]
+      },
+      {
+        "expected": "Hất",
+        "actual": "Hất",
+        "bbox": [
+          1140,
+          383,
+          1172,
+          399
+        ]
+      },
+      {
+        "expected": "Hết",
+        "actual": "Hét",
+        "bbox": [
+          1670,
+          381,
+          1698,
+          395
+        ]
+      },
+      {
+        "expected": "Hẹt",
+        "actual": "Hẹt",
+        "bbox": [
+          80,
+          498,
+          106,
+          511
+        ]
+      },
+      {
+        "expected": "Hệt",
+        "actual": "Hệt",
+        "bbox": [
+          610,
+          498,
+          637,
+          513
+        ]
+      },
+      {
+        "expected": "Hỏi",
+        "actual": "Hỏi",
+        "bbox": [
+          1140,
+          498,
+          1173,
+          514
+        ]
+      },
+      {
+        "expected": "Hỗi",
+        "actual": "Hỗi",
+        "bbox": [
+          1670,
+          496,
+          1699,
+          510
+        ]
+      },
+      {
+        "expected": "Mở",
+        "actual": "Me",
+        "bbox": [
+          80,
+          613,
+          101,
+          623
+        ]
+      },
+      {
+        "expected": "Mơ",
+        "actual": "Mo",
+        "bbox": [
+          610,
+          614,
+          636,
+          626
+        ]
+      },
+      {
+        "expected": "Mờ",
+        "actual": "Mờ",
+        "bbox": [
+          1140,
+          613,
+          1173,
+          629
+        ]
+      },
+      {
+        "expected": "Mồ",
+        "actual": "Mồ",
+        "bbox": [
+          1670,
+          612,
+          1692,
+          625
+        ]
+      },
+      {
+        "expected": "Bánh",
+        "actual": "Banh",
+        "bbox": [
+          80,
+          727,
+          116,
+          738
+        ]
+      },
+      {
+        "expected": "Bành",
+        "actual": "Banh",
+        "bbox": [
+          610,
+          727,
+          655,
+          741
+        ]
+      },
+      {
+        "expected": "Bãnh",
+        "actual": "Bãnh",
+        "bbox": [
+          1140,
+          729,
+          1187,
+          744
+        ]
+      },
+      {
+        "expected": "Bạnh",
+        "actual": "Banh",
+        "bbox": [
+          1670,
+          728,
+          1711,
+          743
+        ]
+      },
+      {
+        "expected": "Đề",
+        "actual": "Đề",
+        "bbox": [
+          80,
+          842,
+          100,
+          853
+        ]
+      },
+      {
+        "expected": "Dé",
+        "actual": "Dé",
+        "bbox": [
+          610,
+          843,
+          632,
+          856
+        ]
+      },
+      {
+        "expected": "Dề",
+        "actual": "Dề",
+        "bbox": [
+          1140,
+          842,
+          1168,
+          859
+        ]
+      },
+      {
+        "expected": "Dế",
+        "actual": "",
+        "bbox": [
+          1670,
+          841,
+          1693,
+          855
+        ]
+      },
+      {
+        "expected": "Sữa",
+        "actual": "Sữa",
+        "bbox": [
+          80,
+          958,
+          107,
+          968
+        ]
+      },
+      {
+        "expected": "Sửa",
+        "actual": "Sửa",
+        "bbox": [
+          610,
+          957,
+          642,
+          971
+        ]
+      },
+      {
+        "expected": "sửa",
+        "actual": "sửa",
+        "bbox": [
+          1140,
+          956,
+          1175,
+          974
+        ]
+      },
+      {
+        "expected": "sữa",
+        "actual": "",
+        "bbox": [
+          1670,
+          958,
+          1698,
+          970
+        ]
+      },
+      {
+        "expected": "Dữ",
+        "actual": "",
+        "bbox": [
+          80,
+          1072,
+          101,
+          1083
+        ]
+      },
+      {
+        "expected": "Dử",
+        "actual": "Dử",
+        "bbox": [
+          610,
+          1071,
+          636,
+          1086
+        ]
+      },
+      {
+        "expected": "Dừ",
+        "actual": "Dừ",
+        "bbox": [
+          1140,
+          1074,
+          1168,
+          1089
+        ]
+      },
+      {
+        "expected": "0912345678",
+        "actual": "0912345678",
+        "bbox": [
+          1670,
+          1073,
+          1772,
+          1085
+        ]
+      },
+      {
+        "expected": "SKU-0109",
+        "actual": "SKU-0109",
+        "bbox": [
+          80,
+          1188,
+          151,
+          1198
+        ]
+      },
+      {
+        "expected": "17.500 ₫",
+        "actual": "17.500 ¢",
+        "bbox": [
+          610,
+          1189,
+          675,
+          1201
+        ]
+      },
+      {
+        "expected": "Họp",
+        "actual": "Họp",
+        "bbox": [
+          1140,
+          1189,
+          1180,
+          1208
+        ]
+      }
+    ]
+  },
+  "final": {
+    "regions": 43,
+    "exact": 36,
+    "recall": 40,
+    "cer": 0.07913669064748201,
+    "wer": 0.1590909090909091,
+    "charErrors": 11,
+    "chars": 139,
+    "wordErrors": 7,
+    "totalWords": 44,
+    "unmatchedWords": 0,
+    "wordCount": 41,
+    "failures": [
+      {
+        "expected": "Mở",
+        "actual": "Me"
+      },
+      {
+        "expected": "Bành",
+        "actual": "Banh"
+      },
+      {
+        "expected": "Bạnh",
+        "actual": "Banh"
+      },
+      {
+        "expected": "Dế",
+        "actual": ""
+      },
+      {
+        "expected": "sữa",
+        "actual": ""
+      },
+      {
+        "expected": "Dữ",
+        "actual": ""
+      },
+      {
+        "expected": "17.500 ₫",
+        "actual": "17.500 ¢"
+      }
+    ],
+    "predictions": [
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          80,
+          37,
+          108,
+          51
+        ]
+      },
+      {
+        "expected": "Họp",
+        "actual": "Họp",
+        "bbox": [
+          610,
+          39,
+          646,
+          55
+        ]
+      },
+      {
+        "expected": "Hợp",
+        "actual": "Hợp",
+        "bbox": [
+          1140,
+          40,
+          1179,
+          58
+        ]
+      },
+      {
+        "expected": "Hóp",
+        "actual": "Hóp",
+        "bbox": [
+          1670,
+          37,
+          1702,
+          53
+        ]
+      },
+      {
+        "expected": "Hốp",
+        "actual": "Hốp",
+        "bbox": [
+          80,
+          152,
+          110,
+          166
+        ]
+      },
+      {
+        "expected": "Họp",
+        "actual": "Họp",
+        "bbox": [
+          610,
+          154,
+          641,
+          170
+        ]
+      },
+      {
+        "expected": "Hộp",
+        "actual": "Hộp",
+        "bbox": [
+          1140,
+          153,
+          1180,
+          173
+        ]
+      },
+      {
+        "expected": "họp",
+        "actual": "họp",
+        "bbox": [
+          1670,
+          153,
+          1700,
+          168
+        ]
+      },
+      {
+        "expected": "hộp",
+        "actual": "hộp",
+        "bbox": [
+          80,
+          268,
+          104,
+          281
+        ]
+      },
+      {
+        "expected": "Hợp",
+        "actual": "Hợp",
+        "bbox": [
+          610,
+          269,
+          644,
+          285
+        ]
+      },
+      {
+        "expected": "Học",
+        "actual": "Học",
+        "bbox": [
+          1140,
+          269,
+          1181,
+          288
+        ]
+      },
+      {
+        "expected": "Hộc",
+        "actual": "Hộc",
+        "bbox": [
+          1670,
+          267,
+          1698,
+          282
+        ]
+      },
+      {
+        "expected": "Hạt",
+        "actual": "Hạt",
+        "bbox": [
+          80,
+          383,
+          105,
+          396
+        ]
+      },
+      {
+        "expected": "Hắt",
+        "actual": "Hắt",
+        "bbox": [
+          610,
+          381,
+          642,
+          396
+        ]
+      },
+      {
+        "expected": "Hất",
+        "actual": "Hất",
+        "bbox": [
+          1140,
+          383,
+          1172,
+          399
+        ]
+      },
+      {
+        "expected": "Hết",
+        "actual": "Hết",
+        "bbox": [
+          1670,
+          381,
+          1698,
+          395
+        ]
+      },
+      {
+        "expected": "Hẹt",
+        "actual": "Hẹt",
+        "bbox": [
+          80,
+          498,
+          106,
+          511
+        ]
+      },
+      {
+        "expected": "Hệt",
+        "actual": "Hệt",
+        "bbox": [
+          610,
+          498,
+          637,
+          513
+        ]
+      },
+      {
+        "expected": "Hỏi",
+        "actual": "Hỏi",
+        "bbox": [
+          1140,
+          498,
+          1173,
+          514
+        ]
+      },
+      {
+        "expected": "Hỗi",
+        "actual": "Hỗi",
+        "bbox": [
+          1670,
+          496,
+          1699,
+          510
+        ]
+      },
+      {
+        "expected": "Mở",
+        "actual": "Me",
+        "bbox": [
+          80,
+          613,
+          101,
+          623
+        ]
+      },
+      {
+        "expected": "Mơ",
+        "actual": "Mơ",
+        "bbox": [
+          610,
+          614,
+          636,
+          626
+        ]
+      },
+      {
+        "expected": "Mờ",
+        "actual": "Mờ",
+        "bbox": [
+          1140,
+          613,
+          1173,
+          629
+        ]
+      },
+      {
+        "expected": "Mồ",
+        "actual": "Mồ",
+        "bbox": [
+          1670,
+          612,
+          1692,
+          625
+        ]
+      },
+      {
+        "expected": "Bánh",
+        "actual": "Bánh",
+        "bbox": [
+          80,
+          727,
+          116,
+          738
+        ]
+      },
+      {
+        "expected": "Bành",
+        "actual": "Banh",
+        "bbox": [
+          610,
+          727,
+          655,
+          741
+        ]
+      },
+      {
+        "expected": "Bãnh",
+        "actual": "Bãnh",
+        "bbox": [
+          1140,
+          729,
+          1187,
+          744
+        ]
+      },
+      {
+        "expected": "Bạnh",
+        "actual": "Banh",
+        "bbox": [
+          1670,
+          728,
+          1711,
+          743
+        ]
+      },
+      {
+        "expected": "Đề",
+        "actual": "Đề",
+        "bbox": [
+          80,
+          842,
+          100,
+          853
+        ]
+      },
+      {
+        "expected": "Dé",
+        "actual": "Dé",
+        "bbox": [
+          610,
+          843,
+          632,
+          856
+        ]
+      },
+      {
+        "expected": "Dề",
+        "actual": "Dề",
+        "bbox": [
+          1140,
+          842,
+          1168,
+          859
+        ]
+      },
+      {
+        "expected": "Dế",
+        "actual": "",
+        "bbox": [
+          1670,
+          841,
+          1693,
+          855
+        ]
+      },
+      {
+        "expected": "Sữa",
+        "actual": "Sữa",
+        "bbox": [
+          80,
+          958,
+          107,
+          968
+        ]
+      },
+      {
+        "expected": "Sửa",
+        "actual": "Sửa",
+        "bbox": [
+          610,
+          957,
+          642,
+          971
+        ]
+      },
+      {
+        "expected": "sửa",
+        "actual": "sửa",
+        "bbox": [
+          1140,
+          956,
+          1175,
+          974
+        ]
+      },
+      {
+        "expected": "sữa",
+        "actual": "",
+        "bbox": [
+          1670,
+          958,
+          1698,
+          970
+        ]
+      },
+      {
+        "expected": "Dữ",
+        "actual": "",
+        "bbox": [
+          80,
+          1072,
+          101,
+          1083
+        ]
+      },
+      {
+        "expected": "Dử",
+        "actual": "Dử",
+        "bbox": [
+          610,
+          1071,
+          636,
+          1086
+        ]
+      },
+      {
+        "expected": "Dừ",
+        "actual": "Dừ",
+        "bbox": [
+          1140,
+          1074,
+          1168,
+          1089
+        ]
+      },
+      {
+        "expected": "0912345678",
+        "actual": "0912345678",
+        "bbox": [
+          1670,
+          1073,
+          1772,
+          1085
+        ]
+      },
+      {
+        "expected": "SKU-0109",
+        "actual": "SKU-0109",
+        "bbox": [
+          80,
+          1188,
+          151,
+          1198
+        ]
+      },
+      {
+        "expected": "17.500 ₫",
+        "actual": "17.500 ¢",
+        "bbox": [
+          610,
+          1189,
+          675,
+          1201
+        ]
+      },
+      {
+        "expected": "Họp",
+        "actual": "Họp",
+        "bbox": [
+          1140,
+          1189,
+          1180,
+          1208
+        ]
+      }
+    ]
+  },
+  "chips": []
+}
