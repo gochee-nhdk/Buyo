@@ -226,9 +226,10 @@ function UpdateAvailableToast({
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="w-8 h-8 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+          {/* Keep the same rotating node while ready and while applying the update. */}
           <span
             aria-hidden="true"
-            className={isUpdating ? 'inline-flex items-center justify-center apple-continuous-spin' : 'inline-flex items-center justify-center'}
+            className="apple-continuous-spin w-[15px] h-[15px] shrink-0"
           >
             <SFArrowClockwise size={15} />
           </span>

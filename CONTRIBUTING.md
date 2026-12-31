@@ -76,6 +76,8 @@ Buyo/
 ### Note multimedia regression gates
 - Exercise distinct image files, identical image uploads, broken/unsupported image inputs, per-occurrence edit/delete and reload; never replace a failed decode with another image.
 - Exercise each Office format routed by the shared validator, TSV, empty formula cache vs legitimate zero, identical filenames/sizes and equal prefix with different suffixes, and sheet switch isolation.
+- The 50k-character Markdown timing benchmark runs alone before concurrent standalone suites; its original elapsed-time thresholds and failure gate are unchanged.
+- Update-toast QA: verify continuous linear rotation from ready through updating, stable DOM identity and no new network action; respect the effective motion policy.
 - Verify the empty image text hint is not editable/exported, the frame and hint update during Vietnamese IME typing and clearing, and text remains WYSIWYG at multiple zoom levels.
 - Verify card removal affects only the selected card and does not erase shared content-addressed attachments. Never execute uploaded macros or active SVG for preview.
 
