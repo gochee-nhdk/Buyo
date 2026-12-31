@@ -107,6 +107,7 @@ export const Drawer: React.FC<DrawerProps> = ({
       <div
         ref={drawerPanelRef}
         tabIndex={-1}
+        style={mobileViewport?.isKeyboardOpen ? { maxHeight: '100%' } : undefined}
         onClick={(e) => e.stopPropagation()}
         className={cn(
           'relative w-full bg-[var(--fm-surface-modal)] shadow-fm-modal border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-[24px] sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh] overflow-hidden z-10 outline-none',
@@ -140,7 +141,7 @@ export const Drawer: React.FC<DrawerProps> = ({
             <CloseButton onClick={handleClose} size="md" className="shrink-0" />
           </div>
         </div>
-        <div ref={bodyScrollRef} className="p-4 sm:p-6 overflow-y-auto overscroll-contain flex-1 apple-thin-scrollbar">
+        <div ref={bodyScrollRef} className="p-4 sm:p-6 overflow-y-auto overscroll-contain min-h-0 flex-1 apple-thin-scrollbar">
           {isExiting && lastChildrenRef.current ? lastChildrenRef.current : children}
         </div>
       </div>

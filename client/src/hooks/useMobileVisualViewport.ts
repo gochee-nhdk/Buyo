@@ -6,28 +6,34 @@ export interface MobileVisualViewportState {
   isKeyboardOpen: boolean;
 }
 
-const MOBILE_BREAKPOINT_PX = 640;
+const MOBILE_BREAKPOINT_PX = 768;
 const KEYBOARD_OPEN_THRESHOLD_PX = 120;
 
 export function computeMobileVisualViewport(
   innerWidth: number,
   innerHeight: number,
-  visualViewport: { offsetTop: number; height: number } | null | undefined
+  visualViewport: { offsetTop: number; height: number; scale?: number } | null | undefined,
+  coarsePointer = false
 ): MobileVisualViewportState | null {
-  if (innerWidth >= MOBILE_BREAKPOINT_PX || !visualViewport) {
+  if ((!coarsePointer && innerWidth >= MOBILE_BREAKPOINT_PX) || !visualViewport ||
+      !Number.isFinite(visualViewport.height) || visualViewport.height <= 0 ||
+      !Number.isFinite(visualViewport.offsetTop) ||
+      (visualViewport.scale !== undefined && (!Number.isFinite(visualViewport.scale) || Math.abs(visualViewport.scale - 1) > 0.03))) {
+    // A pinch-zoomed visualViewport is not a keyboard. Let the native browser
+    // pan/zoom instead of resizing or jumping the app underneath the fingers.
     return null;
   }
 
-  const top = Math.max(0, Math.round(visualViewport.offsetTop));
-  const height = Math.max(1, Math.round(visualViewport.height));
+  const top = Math.max(0, Math.min(Math.round(innerHeight) - 1, Math.round(visualViewport.offsetTop)));
+  const height = Math.max(1, Math.min(Math.round(innerHeight) - top, Math.round(visualViewport.height)));
   const isKeyboardOpen = innerHeight - visualViewport.height > KEYBOARD_OPEN_THRESHOLD_PX;
 
   return { top, height, isKeyboardOpen };
 }
 
 /**
- * Tracks `window.visualViewport` on mobile viewports (< 640px) via rAF throttling.
- * Returns `null` on desktop (>= 640px) or when disabled so desktop layouts remain untouched.
+ * Tracks the mobile visual viewport on phones and touch-first tablets in a
+ * single rAF-coalesced listener. Desktop windows and pinch zoom remain native.
  */
 export function useMobileVisualViewport(enabled: boolean): MobileVisualViewportState | null {
   const [viewport, setViewport] = useState<MobileVisualViewportState | null>(null);
@@ -45,7 +51,8 @@ export function useMobileVisualViewport(enabled: boolean): MobileVisualViewportS
       const next = computeMobileVisualViewport(
         window.innerWidth,
         window.innerHeight,
-        window.visualViewport
+        window.visualViewport,
+        window.matchMedia?.('(any-pointer: coarse)').matches ?? false,
       );
 
       setViewport((prev) => {
@@ -85,5 +92,5 @@ export function useMobileVisualViewport(enabled: boolean): MobileVisualViewportS
     };
   }, [enabled]);
 
-  return viewport;
+  return enabled ? viewport : null;
 }

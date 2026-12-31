@@ -66,6 +66,7 @@ import {
 import { QuickNoteVoiceBar } from './quick-note/QuickNoteVoiceBar';
 import { CAMERA_MAX_EDGE } from './quick-note/cameraCapture';
 import { useVoiceDictation } from '@/hooks/useVoiceDictation';
+import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
 import type { LiveTextStatus } from '@/components/notes/LiveTextOverlay';
 const QuickNoteCameraModal = React.lazy(() =>
   import('./quick-note/QuickNoteCameraModal').then((m) => ({ default: m.QuickNoteCameraModal }))
@@ -461,7 +462,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [isMobileScreen, setIsMobileScreen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
-  const [mobileViewport, setMobileViewport] = useState<{ top: number; height: number; isKeyboardOpen: boolean } | null>(null);
+  const mobileViewport = useMobileVisualViewport(isMobileScreen && isOpen);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -496,40 +497,6 @@ export const QuickNoteWindow: React.FC = () => {
     if (!isMobileScreen || !isOpen) return;
     return acquireBodyScrollLock();
   }, [isMobileScreen, isOpen]);
-
-
-  // Track iOS/Android VisualViewport when soft keyboard opens so formatting toolbar never collides with iOS status bar
-  useEffect(() => {
-    if (!isMobileScreen || !isOpen || typeof window === 'undefined' || !window.visualViewport) {
-      setMobileViewport(null);
-      return;
-    }
-    const vv = window.visualViewport;
-    let rafId: number | null = null;
-    const syncViewport = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        const top = Math.max(0, Math.round(vv.offsetTop));
-        const height = Math.max(1, Math.round(vv.height));
-        const isKeyboardOpen = window.innerHeight - vv.height > 120;
-        setMobileViewport((prev) =>
-          prev && prev.top === top && prev.height === height && prev.isKeyboardOpen === isKeyboardOpen
-            ? prev
-            : { top, height, isKeyboardOpen }
-        );
-      });
-    };
-    syncViewport();
-    vv.addEventListener('resize', syncViewport, { passive: true });
-    vv.addEventListener('scroll', syncViewport, { passive: true });
-    return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      vv.removeEventListener('resize', syncViewport);
-      vv.removeEventListener('scroll', syncViewport);
-    };
-  }, [isMobileScreen, isOpen]);
-
 
 
   // Auto-close Note Templates & Zalo Copy popovers when clicking outside or pressing Escape

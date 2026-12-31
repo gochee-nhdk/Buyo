@@ -565,29 +565,45 @@
                 color var(--motion-duration-sidebar) var(--motion-ease-smooth);
   }
 
-  /* Real circular iris. Only one clipped snapshot/surface animates; the
-     underlying theme changes once instead of interpolating thousands of rows. */
-  @keyframes buyo-iris-expand {
-    from { clip-path: circle(0px at var(--iris-x) var(--iris-y)); }
-    to { clip-path: circle(var(--iris-radius) at var(--iris-x) var(--iris-y)); }
+  /* Capture the old palette only; an un-named new root stays live. */
+  html[data-theme-live] { view-transition-name: none !important; }
+  @keyframes buyo-iris-hole-expand {
+    from { clip-path: var(--iris-hole-start); }
+    to { clip-path: var(--iris-hole-end); }
   }
   @keyframes buyo-iris-contract {
     from { clip-path: circle(var(--iris-radius) at var(--iris-x) var(--iris-y)); }
     to { clip-path: circle(0px at var(--iris-x) var(--iris-y)); }
   }
-  .buyo-theme-iris-surface {
+  /* Compatibility: a translucent optical edge, not an opaque blank screen.
+     The actual new palette is visible and interactive from the first frame. */
+  .buyo-theme-iris-lens {
     position: fixed;
-    inset: 0;
+    left: var(--iris-x);
+    top: var(--iris-y);
+    /* Avoid oversized compositor textures on 4K/low-memory devices. */
+    width: min(calc(var(--iris-radius) * 2), 1600px);
+    height: min(calc(var(--iris-radius) * 2), 1600px);
     z-index: 9999999;
     pointer-events: none !important;
-    background-color: #0f0f13;
-    will-change: clip-path;
+    border-radius: 50%;
+    background: radial-gradient(circle, transparent 67%, rgba(113, 168, 255, 0.04) 68%, rgba(113, 168, 255, 0.20) 69%, transparent 71%);
+    will-change: transform, opacity;
   }
-  html[data-theme-transition="to-dark"] .buyo-theme-iris-surface {
-    animation: buyo-iris-expand var(--iris-duration) var(--iris-easing) both;
+  @keyframes buyo-iris-lens-expand {
+    from { transform: translate(-50%, -50%) scale(0.001); opacity: 0.85; }
+    to { transform: translate(-50%, -50%) scale(1); opacity: 0; }
   }
-  html[data-theme-transition="to-light"] .buyo-theme-iris-surface {
-    animation: buyo-iris-contract var(--iris-duration) var(--iris-easing) both;
+  @keyframes buyo-iris-lens-contract {
+    from { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+    25% { opacity: 0.8; }
+    to { transform: translate(-50%, -50%) scale(0.001); opacity: 0; }
+  }
+  html[data-theme-transition="to-dark"] .buyo-theme-iris-lens {
+    animation: buyo-iris-lens-expand var(--iris-duration) var(--iris-easing) both;
+  }
+  html[data-theme-transition="to-light"] .buyo-theme-iris-lens {
+    animation: buyo-iris-lens-contract var(--iris-duration) var(--iris-easing) both;
   }
   html[data-theme-transition]::view-transition,
   html[data-theme-transition]::view-transition-group(root),
@@ -597,23 +613,20 @@
     pointer-events: none;
   }
   html[data-theme-transition]::view-transition-group(root) {
-    animation-duration: 0s;
+    animation: none;
   }
   html[data-theme-transition]::view-transition-image-pair(root) {
     isolation: isolate;
   }
-  html[data-theme-transition]::view-transition-old(root),
-  html[data-theme-transition]::view-transition-new(root) {
+  html[data-theme-transition]::view-transition-old(root) {
     animation: none;
     mix-blend-mode: normal;
     opacity: 1;
   }
-  html[data-theme-transition="to-dark"]::view-transition-new(root) {
-    z-index: 1;
-    animation: buyo-iris-expand var(--iris-duration) var(--iris-easing) both;
+  html[data-theme-transition="to-dark"]::view-transition-old(root) {
+    animation: buyo-iris-hole-expand var(--iris-duration) var(--iris-easing) both;
   }
   html[data-theme-transition="to-light"]::view-transition-old(root) {
-    z-index: 1;
     animation: buyo-iris-contract var(--iris-duration) var(--iris-easing) both;
   }
   /* Prevent a mixed-color screenshot during capture only. */

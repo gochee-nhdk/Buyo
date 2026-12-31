@@ -79,6 +79,7 @@ function fixture(native = false, blocked = false) {
     startViewTransition: native ? startViewTransition : undefined,
   });
   vi.stubGlobal('document', doc);
+  vi.stubGlobal('CSS', { supports: () => true });
   vi.stubGlobal('window', Object.assign(new EventTarget(), { innerWidth: 1200, innerHeight: 800 }));
   return { doc, classes, dataset, properties, overlays, transitions };
 }
@@ -108,10 +109,11 @@ describe('Circular theme reveal and withdrawal', () => {
     expect(parseFloat(f.properties.get('--iris-radius')!)).toBeGreaterThan(Math.hypot(1140,760));
     expect(f.properties.get('--iris-duration')).toBe('340ms');
     const wipe = [...f.overlays][0];
-    expect(wipe.className).toBe('buyo-theme-iris-surface');
+    expect(wipe.className).toBe('buyo-theme-iris-lens');
     expect(wipe.style.pointerEvents).toBe('none');
     expect(wipe.attrs.get('aria-hidden')).toBe('true');
-    expect(state.theme).toBe('light'); // Old light UI is visible outside the growing dark circle.
+    expect(state.theme).toBe('dark'); // The real new palette is immediately visible; no opaque surface.
+    expect(state.writes).toEqual(['dark']);
     wipe.dispatchEvent(new Event('animationend'));
     expect(state.theme).toBe('dark');
     expect(f.classes.has('dark')).toBe(true);
@@ -135,6 +137,7 @@ describe('Circular theme reveal and withdrawal', () => {
     await Promise.resolve();
     expect(state.theme).toBe('dark');
     expect(f.dataset.themeCapturing).toBeUndefined();
+    expect(f.dataset.themeLive).toBe('true');
     expect(f.overlays.size).toBe(0);
     f.transitions[0].finish();
     await Promise.resolve();
@@ -157,6 +160,8 @@ describe('Circular theme reveal and withdrawal', () => {
     await Promise.resolve();
     expect(f.transitions[0].skipTransition).toHaveBeenCalled();
     expect(f.overlays.size).toBe(1);
+    expect(f.dataset.themeLive).toBeUndefined();
+    expect(state.writes).toEqual(['dark']);
     const pointer = new Event('pointerdown', { cancelable: true });
     expect(f.doc.dispatchEvent(pointer)).toBe(true);
     expect(pointer.defaultPrevented).toBe(false);
@@ -166,6 +171,7 @@ describe('Circular theme reveal and withdrawal', () => {
     expect(f.transitions.length).toBe(1);
     expect(f.overlays.size).toBe(1);
     expect(state.theme).toBe('light');
+    expect(state.writes).toEqual(['dark', 'light']);
   });
 
   it('rapid toggles and late callbacks cannot write a stale theme or clear the current animation', async () => {
@@ -198,6 +204,33 @@ describe('Circular theme reveal and withdrawal', () => {
     window.dispatchEvent(new Event('resize'));
     expect(f.overlays.size).toBe(0);
     expect(state.theme).toBe('dark');
+  });
+
+  it('native capture removes name for the new live document and never reverts committed palette on interruption', async () => {
+    const f = fixture(true);
+    const { toggleThemeWithIris, irisHolePath } = await import('./themeTransition');
+    expect(irisHolePath(100, 50, 300, 200, 20)).toContain('A 20 20 0 1 0 80 50');
+    toggleThemeWithIris('dark');
+    expect(f.dataset.themeLive).toBeUndefined();
+    f.transitions[0].capture();
+    await Promise.resolve();
+    expect(f.dataset.themeLive).toBe('true');
+    expect(state.writes).toEqual(['dark']);
+    state.theme = 'light'; // system or restore changed choice externally
+    f.doc.dispatchEvent(new Event('wheel'));
+    expect(state.writes).toEqual(['dark']);
+    expect(state.theme).toBe('light');
+    expect(f.dataset).toEqual({});
+  });
+
+  it('bounds capture-time gesture recovery to the exact visible toggle', async () => {
+    fixture();
+    const { isThemeGestureAt } = await import('./themeTransition');
+    const box = { left: 20, top: 10, right: 60, bottom: 50 };
+    expect(isThemeGestureAt(box, 40, 20)).toBe(true);
+    expect(isThemeGestureAt(box, 61, 20)).toBe(false);
+    expect(isThemeGestureAt(box, 40, 9)).toBe(false);
+    expect(isThemeGestureAt(box, NaN, 20)).toBe(false);
   });
 
   it('honors mid-animation motion reduction and applies future requests without animation', async () => {

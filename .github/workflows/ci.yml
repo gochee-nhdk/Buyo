@@ -48,6 +48,12 @@ jobs:
       - name: Doctor Security Leak & Bundle Budget Gate
         run: npm run doctor:check
 
+      - name: Install pinned Chromium for browser smoke
+        run: npx --no-install playwright-core install --with-deps chromium
+
+      - name: Real Browser UX Regression Gate (local built app)
+        run: node scripts/browser-smoke.mjs
+
       - name: Install Gitleaks (pinned and verified)
         run: |
           set -euo pipefail

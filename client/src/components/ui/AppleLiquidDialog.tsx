@@ -284,7 +284,12 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
         ref={dialogPanelRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        style={isExiting && exitDurationMs !== undefined ? { animationDuration: `${exitDurationMs}ms` } : undefined}
+        style={{
+          ...(isExiting && exitDurationMs !== undefined ? { animationDuration: `${exitDurationMs}ms` } : {}),
+          // Custom panel max-height classes often use dvh (layout viewport).
+          // Clamp to the actual visible overlay when the keyboard occludes it.
+          ...(mobileViewport?.isKeyboardOpen ? { maxHeight: '100%' } : {}),
+        }}
         className={cn(
           effectiveFullscreen
             ? [
