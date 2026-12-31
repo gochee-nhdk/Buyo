@@ -3839,6 +3839,24 @@ summary:focus-visible,
   to { opacity: 1; transform: scale3d(1,1,1); }
 }
 .photo-booth-countdown { animation: photoBoothCountdown var(--motion-duration-popover) var(--motion-ease-spring) both; }
+/* Feedback accents only: do not animate the live camera dimensions or
+ * repaint a large collage on every keyframe. Shared reduced-motion policy
+ * shortens these timing tokens like the rest of Buyo. */
+@keyframes boothCaptureOverlayEnter {
+  from { opacity:0; transform: translate3d(0,4px,0); }
+  to { opacity:1; transform: translate3d(0,0,0); }
+}
+.booth-capture-overlay-enter { animation: boothCaptureOverlayEnter var(--motion-duration-popover) var(--motion-ease-fluid) both; }
+@keyframes boothReviewControlEnter {
+  from { opacity:.45; transform: scale3d(.9,.9,1); }
+  to { opacity:1; transform: scale3d(1,1,1); }
+}
+.booth-review-control-enter { animation: boothReviewControlEnter var(--motion-duration-popover) var(--motion-ease-spring) both; }
+/* The illumination stays white during the actual exposure. Only a brief
+ * ramp-in, never an animation that fades before the shutter captures. */
+@keyframes boothScreenFlashEnter { from { opacity:.82; } to { opacity:1; } }
+.booth-screen-flash-enter { animation: boothScreenFlashEnter var(--motion-duration-micro) var(--motion-ease-fluid) both; }
+
 
 
 @keyframes appleContinuousSpin {

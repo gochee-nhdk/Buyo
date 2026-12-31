@@ -387,6 +387,16 @@ function sanitizeTagAttributes(rawAttrs: string): string {
       continue;
     }
 
+    // Native image hints are enumerated, non-executable attributes. Keep
+    // only valid values so sanitizer and browser behavior stay predictable.
+    if (lowerName === 'loading' || lowerName === 'decoding') {
+      const value = attrVal.trim().toLowerCase();
+      if (hasValue && (lowerName === 'loading' ? /^(lazy|eager)$/.test(value) : /^(async|sync|auto)$/.test(value))) {
+        out.push(`${lowerName}="${value}"`);
+      }
+      continue;
+    }
+
     if (hasValue && (lowerName === 'href' || lowerName === 'src' || lowerName === 'action')) {
       if (isDangerousUriValue(attrVal)) {
         out.push(`${attrName}=""`);
@@ -542,7 +552,7 @@ export function sanitizeNoteHTML(dirty: string): string {
             'svg', 'line', 'path', 'circle', 'rect', 'polyline', 'polygon', 'text', 'button',
           ],
           ALLOWED_ATTR: [
-            'href', 'target', 'rel', 'src', 'alt', 'title', 'class', 'style', 'width', 'height',
+            'href', 'target', 'rel', 'src', 'alt', 'title', 'class', 'style', 'width', 'height', 'loading', 'decoding',
             'color', 'face', 'size', 'colspan', 'rowspan', 'align', 'valign', 'start', 'reversed', 'dir', 'open',
             'role', 'aria-label', 'aria-checked', 'aria-hidden',
             'contenteditable', 'data-media-type', 'data-image-id', 'data-checked', 'data-id', 'data-url', 'data-name', 'data-size',

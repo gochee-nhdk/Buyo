@@ -1,10 +1,10 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SFBoltFill, SFBoltSlash, SFCheckmark, SFCircleLefthalfFilled, SFClock, SFSquareGrid3x3 } from '@/components/ui/AppleIcon';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { cn } from '@/lib/utils';
 import { useAppleTabSpring } from '@/lib/motion';
-import { BOOTH_COUNTDOWN_CHOICES, type BoothCountdown } from './photoBooth';
-import { BOOTH_LAYOUTS, BOOTH_FRAMES_STYLES, BOOTH_FILMS, boothFilmCss, getBoothLayout, type BoothDesign, type BoothFrameStyle, type BoothFilm, type BoothLayoutId } from './photoBoothDesign';
+import { BOOTH_COUNTDOWN_CHOICES, boothLayout, type BoothCountdown } from './photoBooth';
+import { BOOTH_LAYOUTS, BOOTH_FRAMES_STYLES, BOOTH_FILMS, BOOTH_FILM_FAMILIES, boothFilmCss, drawBoothFrame, getBoothLayout, type BoothDesign, type BoothFrameStyle, type BoothFilm, type BoothLayoutId } from './photoBoothDesign';
 
 type StudioTab = 'layout' | 'frame' | 'film';
 const TABS = [
@@ -14,47 +14,51 @@ const TABS = [
 ] as const;
 
 const cardStyle = 'relative flex flex-col items-center justify-center gap-1 w-[92px] shrink-0 min-h-[74px] rounded-[13px] px-1.5 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] focus-visible:ring-inset disabled:opacity-40 disabled:cursor-not-allowed transition-[background-color,color,border-color,transform,opacity] duration-hover ease-spring border [@media(max-height:560px)]:min-h-[52px] [@media(max-height:560px)]:flex-row [@media(max-height:560px)]:w-[110px]';
-const cardLabel = 'font-semibold leading-[1.13] text-[11px] text-center [@media(max-height:560px)]:text-left whitespace-nowrap [@media(max-height:560px)]:whitespace-normal';
+const cardLabel = 'font-semibold leading-[1.13] text-[11px] text-center [@media(max-height:560px)]:text-left whitespace-normal';
 const artStyle = 'shrink-0 w-[66px] h-[42px] [@media(max-height:560px)]:w-[38px] [@media(max-height:560px)]:h-[33px] flex items-center justify-center relative';
 
-/** A layout schematic with exact row/column count and natural tile proportions. */
-function LayoutThumbnail({ id }: {id: BoothLayoutId}) {
-  const {rows,columns,count}=getBoothLayout(id);
-  const aspect=(columns*4)/(rows*3);
+/** The exact export geometry, not a guessed uniform CSS grid. */
+const LayoutThumbnail=React.memo(function LayoutThumbnail({ id }: {id: BoothLayoutId}) {
+  const {count}=getBoothLayout(id);
+  const geometry=boothLayout(Array.from({length:count},()=>({width:320,height:240})),{layout:id,frame:'classic',film:'natural'},{maxEdge:144,maxPixels:20736});
   return <span className={artStyle} aria-hidden="true">
-    <span className="grid p-[2px] gap-[2px] rounded-[3px] border border-current overflow-hidden"
-      style={{gridTemplateColumns:`repeat(${columns},1fr)`,width:`min(100%, ${aspect*30}px)`,aspectRatio:aspect}}>
-      {Array.from({length:count},(_,index)=><span key={index} className="min-w-0 min-h-0 rounded-[1px] bg-current opacity-65"/>)}
-    </span>
-  </span>;
-}
-
-/** Frame card mirrors the design's palette and motif without drawing the user's images. */
-function FrameThumbnail({ frame }: {frame: BoothFrameStyle}) {
-  const motif=frame.motif;
-  return <span className={artStyle} aria-hidden="true">
-    <svg viewBox="0 0 64 44" className="h-full max-w-full" fill="none">
-      <rect x="3" y="1" width="58" height="42" rx="3" fill={frame.background} stroke={frame.accent2}/>
-      {[0,1,2,3].map(i=><g key={i} transform={`translate(${12+(i%2)*20} ${7+Math.floor(i/2)*14})`}>
-        <rect width="19" height="12" rx="1" fill={frame.accent} opacity=".74"/>
-        <path d="M0 12L6 5L11 9L15 5L19 12Z" fill={frame.accent2} opacity=".9"/>
-        <circle cx="13" cy="3" r="1.5" fill={frame.background}/>
-      </g>)}
-      {motif==='hearts'&&[7,57].map(x=><path key={x} d={`M${x} 36c-5-3-4-6 0-4 4-2 5 1 0 4Z`} fill={frame.accent}/>)}
-      {motif==='film'&&[7,55].map(x=><g key={x}>{[8,15,22,29,36].map(y=><rect key={y} x={x} y={y} width="3" height="3" rx=".5" fill={frame.accent2}/>)}</g>)}
-      {motif==='stars'&&[8,56].map(x=><path key={x} d={`M${x} 5l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2Z`} fill={frame.accent2}/>)}
-      {motif==='leaves'&&[8,56].map(x=><ellipse key={x} cx={x} cy="36" rx="2" ry="4" transform={`rotate(36 ${x} 36)`} fill={frame.accent2}/>)}
-      {motif==='waves'&&<path d="M6 37Q10 33 14 37T22 37T30 37T38 37T46 37T54 37" stroke={frame.accent} strokeWidth="1.4"/>}
-      {motif==='confetti'&&[7,56].map(x=><g key={x} transform={`translate(${x} 8)`}><rect width="3" height="5" transform="rotate(25)" fill={frame.accent}/><circle cx="0" cy="27" r="2" fill={frame.accent2}/></g>)}
-      {motif==='lines'&&<path d="M7 37H57M14 39H50" stroke={frame.accent2}/>}
-      {motif!=='none'&&<path d="M24 38H40" stroke={frame.accent} strokeWidth="1.2" strokeLinecap="round"/>}
+    <svg viewBox={`0 0 ${geometry.width} ${geometry.height}`} className="h-full max-w-full" fill="none">
+      <rect x=".7" y=".7" width={geometry.width-1.4} height={geometry.height-1.4} rx="3" stroke="currentColor" strokeWidth="1.4"/>
+      {geometry.cells.map((cell,i)=><rect key={i} x={cell.left} y={cell.top} width={cell.width} height={cell.height} rx="1.1" fill="currentColor" opacity=".66"/>)}
     </svg>
   </span>;
-}
+});
+
+/** The actual vector frame renderer, at a tiny fixed budget, with neutral
+ * synthetic photo placeholders. No camera image, data URL or external asset. */
+const FrameThumbnail=React.memo(function FrameThumbnail({ frame, layoutId }: {frame: BoothFrameStyle;layoutId:BoothLayoutId}) {
+  const ref=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{
+    const canvas=ref.current;if(!canvas)return;
+    const {count}=getBoothLayout(layoutId);
+    const layout=boothLayout(Array.from({length:count},()=>({width:320,height:240})),{layout:layoutId,frame:frame.id,film:'natural'},{maxEdge:144,maxPixels:20736});
+    canvas.width=layout.width;canvas.height=layout.height;
+    const ctx=canvas.getContext('2d');if(!ctx)return;
+    drawBoothFrame(ctx,frame,layout.width,layout.height,layout.inset,layout.footer);
+    for(const cell of layout.cells){
+      // Preserve the original 4:3 synthetic image inside asymmetric cells.
+      const ratio=Math.min(cell.width/4,cell.height/3),w=4*ratio,h=3*ratio;
+      const x=cell.left+(cell.width-w)/2,y=cell.top+(cell.height-h)/2;
+      ctx.fillStyle='#baced5';ctx.fillRect(x,y,w,h);
+      ctx.fillStyle='#edcc93';ctx.beginPath();ctx.arc(x+w*.72,y+h*.26,Math.min(w,h)*.085,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#6b9290';ctx.beginPath();ctx.moveTo(x,y+h*.72);ctx.lineTo(x+w*.34,y+h*.28);ctx.lineTo(x+w*.61,y+h*.66);ctx.lineTo(x+w*.80,y+h*.43);ctx.lineTo(x+w,y+h*.77);ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#466b69';ctx.beginPath();ctx.moveTo(x,y+h*.87);ctx.lineTo(x+w*.29,y+h*.69);ctx.lineTo(x+w*.58,y+h*.92);ctx.lineTo(x+w,y+h*.70);ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.closePath();ctx.fill();
+    }
+    return()=>{canvas.width=0;canvas.height=0;};
+  },[frame,layoutId]);
+  return <span className={artStyle} aria-hidden="true">
+    <canvas ref={ref} className="block max-w-full max-h-full rounded-[3px] object-contain" style={{backgroundColor:frame.background}}/>
+  </span>;
+});
 
 /** Always the same original vector color sample, filtered by the actual
  * capture filter. Color changes are comparable, with no camera or assets. */
-export function FilmThumbnail({ film, className }: {film: BoothFilm;className?:string}) {
+export const FilmThumbnail=React.memo(function FilmThumbnail({ film, className }: {film: BoothFilm;className?:string}) {
   return <span className={cn(artStyle,className)} aria-hidden="true">
     <svg viewBox="0 0 66 42" className="h-full max-w-full rounded-[5px]" style={{filter:boothFilmCss(film.id)}}>
       <rect width="66" height="42" fill="#c5ddec"/>
@@ -66,7 +70,7 @@ export function FilmThumbnail({ film, className }: {film: BoothFilm;className?:s
       <circle cx="54" cy="33" r="5" fill="#b64e58"/>
     </svg>
   </span>;
-}
+});
 
 interface ChoiceProps {
   label: string;
@@ -113,6 +117,7 @@ export const PhotoBoothStudioControls = React.memo(function PhotoBoothStudioCont
   design, onChange, disabled, capturedCount, lockedCount, partialCount, light, updating, countdown, onCountdown, autoFlash, onAutoFlash, flashLabel,
 }: {design:BoothDesign;onChange:(design:BoothDesign)=>void;disabled:boolean;capturedCount?:number;lockedCount?:number;partialCount?:number;light:boolean;updating:boolean;countdown:BoothCountdown;onCountdown:(value:BoothCountdown)=>void;autoFlash:boolean;onAutoFlash:(value:boolean)=>void;flashLabel:string}) {
   const [tab,setTab]=useState<StudioTab>('layout');
+  const [filmFamily,setFilmFamily]=useState<typeof BOOTH_FILM_FAMILIES[number]['id']>('all');
   const railRef=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
     const rail=railRef.current;
@@ -130,11 +135,11 @@ export const PhotoBoothStudioControls = React.memo(function PhotoBoothStudioCont
     const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(revealSelected):null;
     observer?.observe(rail);
     return()=>observer?.disconnect();
-  },[tab,design.frame,design.film,design.layout]);
+  },[tab,design.frame,design.film,design.layout,filmFamily]);
   const layout=getBoothLayout(design.layout);
   const flashSupported=flashLabel!=='Flash không hỗ trợ';
   const countConstraint=lockedCount||capturedCount;
-  const status=updating?'Đang áp dụng…':partialCount&&lockedCount?`${partialCount}/${lockedCount} ảnh đã chụp`:capturedCount?`${capturedCount} ảnh đã chụp`:`Xem trực tiếp · ${layout.count} ảnh`;
+  const status=updating?'Đang xử lý…':partialCount&&lockedCount?`${partialCount}/${lockedCount} ảnh đã chụp`:capturedCount?`${capturedCount} ảnh đã chụp`:`Xem trực tiếp · ${layout.count} ảnh`;
   return (
     <section aria-label="Tùy chỉnh BuyoBooth" data-photo-booth-controls
       className={cn('@container shrink-0 relative border-t px-[max(.75rem,env(safe-area-inset-left))] pr-[max(.75rem,env(safe-area-inset-right))] pt-2 pb-1.5 transition-colors duration-hover [@media(max-height:560px)]:pt-1 [@media(max-height:560px)]:pb-0.5',
@@ -147,6 +152,12 @@ export const PhotoBoothStudioControls = React.memo(function PhotoBoothStudioCont
               light&&'bg-[#f0f0f2] [&>div]:bg-white [&_[role=tab][aria-selected=true]]:text-[#0066cc] [&_[role=tab][aria-selected=false]]:text-[#49494e] [&_[role=tab][aria-selected=true]>span]:text-[#0066cc] [&_[role=tab][aria-selected=false]>span]:text-[#49494e]')}/>
           <span className={cn('sr-only @min-[400px]:not-sr-only text-[11px] font-medium tabular-nums shrink-0',light?'text-black/55':'text-white/60')} role="status">{status}</span>
         </div>
+        {tab==='film'&&<div role="group" aria-label="Nhóm màu phim" className="flex gap-1 overflow-x-auto overscroll-x-contain scrollbar-none pb-1.5 photo-booth-rail-enter">
+          {BOOTH_FILM_FAMILIES.map(family=><button type="button" key={family.id} disabled={disabled}
+            onClick={()=>setFilmFamily(family.id)} aria-pressed={filmFamily===family.id}
+            className={cn('shrink-0 rounded-full px-2.5 min-h-[30px] text-[10.5px] font-semibold transition-[background-color,color,transform] duration-hover ease-spring active:scale-95 focus-visible:ring-2 focus-visible:ring-[#0a84ff] disabled:opacity-40',
+              filmFamily===family.id?light?'bg-[#e3efff] text-[#0066cc]':'bg-white/[.17] text-white':light?'bg-[#f4f4f6] text-[#55555a]':'bg-white/[.06] text-white/65')}>{family.label}</button>)}
+        </div>}
         <div ref={railRef} key={tab} role="group" aria-label={tab==='layout'?'Kiểu bố cục':tab==='frame'?'Bộ khung ảnh':'Bộ lọc màu phim'}
           className="photo-booth-rail-enter relative flex w-full gap-1.5 overflow-x-auto overscroll-x-contain scrollbar-none touch-pan-x select-none p-0.5 pb-1.5">
           {tab==='layout'&&BOOTH_LAYOUTS.map(item=><Choice key={item.id} accessibleLabel={item.label} label={item.label} selected={design.layout===item.id}
@@ -155,8 +166,8 @@ export const PhotoBoothStudioControls = React.memo(function PhotoBoothStudioCont
             <LayoutThumbnail id={item.id}/>
           </Choice>)}
           {tab==='frame'&&BOOTH_FRAMES_STYLES.map(item=><Choice key={item.id} accessibleLabel={`Khung ${item.label}`} label={item.label} selected={design.frame===item.id}
-            light={light} disabled={disabled} onClick={()=>onChange({...design,frame:item.id})}><FrameThumbnail frame={item}/></Choice>)}
-          {tab==='film'&&BOOTH_FILMS.map(item=><Choice key={item.id} accessibleLabel={`Màu phim ${item.label}`} label={item.label} selected={design.film===item.id}
+            light={light} disabled={disabled} onClick={()=>onChange({...design,frame:item.id})}><FrameThumbnail frame={item} layoutId={design.layout}/></Choice>)}
+          {tab==='film'&&BOOTH_FILMS.filter(item=>filmFamily==='all'||item.family===filmFamily||item.id==='natural'||item.id===design.film).map(item=><Choice key={item.id} accessibleLabel={`Màu phim ${item.label}`} label={item.label} selected={design.film===item.id}
             light={light} disabled={disabled} onClick={()=>onChange({...design,film:item.id})}><FilmThumbnail film={item}/></Choice>)}
         </div>
         {capturedCount&&!partialCount?<div className={cn('@min-[400px]:hidden text-[11px] text-center h-4 font-medium',light?'text-black/55':'text-white/65')} aria-hidden="true">{status}</div>:

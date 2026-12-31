@@ -138,6 +138,16 @@ describe('Buyo V7 Master Overhaul Regression Suite', () => {
     it('sanitizes every non-empty innerHTML assignment in QuickNoteWindow.tsx and ImageEditorModal.tsx', () => {
       const quickNote = fs.readFileSync(path.join(srcDir, 'components', 'notes', 'QuickNoteWindow.tsx'), 'utf8');
       const imageEditor = fs.readFileSync(path.join(srcDir, 'components', 'notes', 'ImageEditorModal.tsx'), 'utf8');
+      const hydration = fs.readFileSync(path.join(srcDir, 'components', 'notes', 'quick-note', 'noteEditorHydration.ts'), 'utf8');
+      // Cache hits must be safe without re-sanitizing an entire rich note on
+      // every switch. The only additional sink accepts the branded result of
+      // prepare(), whose final sanitizer is mandatory even for custom normalizers.
+      expect(hydration).toMatch(/const html = sanitizeNoteHTML\(this\.normalize\(source, images\)\) as SanitizedEditorHtml/);
+      expect(hydration).toMatch(/function mountPreparedNoteHtml\(editor: HTMLElement, html: SanitizedEditorHtml\): void \{\s*editor\.innerHTML = html;\s*\}/);
+      expect(hydration.match(/\.innerHTML\s*=/g)).toHaveLength(1);
+      expect(quickNote).toMatch(/const prepared = isNoteLocked \? null : editorHydration\.current\.prepare[\s\S]*?mountPreparedNoteHtml\(editorRef\.current, prepared\)/);
+      expect(quickNote).toMatch(/const html = editorHydration\.current\.prepare[\s\S]*?mountPreparedNoteHtml\(editor, html\)/);
+      expect(quickNote.match(/mountPreparedNoteHtml\(/g)).toHaveLength(2);
 
       for (const [name, src] of [
         ['QuickNoteWindow.tsx', quickNote],

@@ -1,11 +1,24 @@
 /** Original local-only studio designs. No downloaded artwork, model or font. */
+/** Grid spans are shared by live preview, thumbnails and final export.
+ * Each rectangle is an integer half/open cell span; photos never overlap. */
+export interface BoothTile { column: number; row: number; columns: number; rows: number; }
+const tile = (column:number,row:number,columns=1,rows=1):BoothTile=>({column,row,columns,rows});
+const regular = (rows:number,columns:number):BoothTile[]=>Array.from({length:rows*columns},(_,i)=>tile(i%columns,Math.floor(i/columns)));
 export const BOOTH_LAYOUTS = [
-  { id: 'strip-3', label: '3 ảnh dọc', rows: 3, columns: 1, count: 3 },
-  { id: 'wide-3', label: '3 ảnh ngang', rows: 1, columns: 3, count: 3 },
-  { id: 'strip-4', label: '4 ảnh dọc', rows: 4, columns: 1, count: 4 },
-  { id: 'grid-4', label: '4 ảnh 2×2', rows: 2, columns: 2, count: 4 },
-  { id: 'grid-6', label: '6 ảnh 2×3', rows: 3, columns: 2, count: 6 },
-  { id: 'wide-6', label: '6 ảnh 3×2', rows: 2, columns: 3, count: 6 },
+  { id: 'strip-3', label: '3 ảnh dọc', rows: 3, columns: 1, count: 3, tiles: regular(3,1) },
+  { id: 'wide-3', label: '3 ảnh ngang', rows: 1, columns: 3, count: 3, tiles: regular(1,3) },
+  { id: 'hero-3', label: '3 ảnh Hero', rows: 2, columns: 3, count: 3, tiles: [tile(0,0,2,2),tile(2,0),tile(2,1)] },
+  { id: 'story-3', label: '3 ảnh Story', rows: 3, columns: 2, count: 3, tiles: [tile(0,0,2,2),tile(0,2),tile(1,2)] },
+  { id: 'strip-4', label: '4 ảnh dọc', rows: 4, columns: 1, count: 4, tiles: regular(4,1) },
+  { id: 'grid-4', label: '4 ảnh 2×2', rows: 2, columns: 2, count: 4, tiles: regular(2,2) },
+  { id: 'feature-4', label: '4 ảnh Gallery', rows: 3, columns: 4, count: 4, tiles: [tile(0,0,3,3),tile(3,0),tile(3,1),tile(3,2)] },
+  { id: 'story-4', label: '4 ảnh Story', rows: 4, columns: 3, count: 4, tiles: [tile(0,0,3,3),tile(0,3),tile(1,3),tile(2,3)] },
+  { id: 'duo-4', label: '4 ảnh Duo', rows: 2, columns: 5, count: 4, tiles: [tile(0,0,2,2),tile(2,0),tile(2,1),tile(3,0,2,2)] },
+  { id: 'grid-6', label: '6 ảnh 2×3', rows: 3, columns: 2, count: 6, tiles: regular(3,2) },
+  { id: 'wide-6', label: '6 ảnh 3×2', rows: 2, columns: 3, count: 6, tiles: regular(2,3) },
+  { id: 'bento-6', label: '6 ảnh Bento', rows: 3, columns: 3, count: 6, tiles: [tile(0,0,2,2),tile(2,0),tile(2,1),tile(0,2),tile(1,2),tile(2,2)] },
+  { id: 'duo-6', label: '6 ảnh Duo', rows: 3, columns: 4, count: 6, tiles: [tile(0,0,2,2),tile(2,0,2,2),tile(0,2),tile(1,2),tile(2,2),tile(3,2)] },
+  { id: 'portrait-6', label: '6 ảnh Album', rows: 4, columns: 3, count: 6, tiles: [tile(0,0,2,2),tile(2,0),tile(2,1),tile(0,2,2,2),tile(2,2),tile(2,3)] },
 ] as const;
 export type BoothLayoutId = typeof BOOTH_LAYOUTS[number]['id'];
 
@@ -19,106 +32,199 @@ export const BOOTH_FRAMES_STYLES = [
   { id: 'ocean', label: 'Blue Hour', caption: 'STAY BLUE', background: '#dbe9ff', accent: '#3659a5', accent2: '#8cacf9', motif: 'waves' },
   { id: 'pop', label: 'Color Pop', caption: 'MAKE IT FUN', background: '#fff0bc', accent: '#a43726', accent2: '#4b82b8', motif: 'confetti' },
   { id: 'editorial', label: 'Editorial', caption: 'THE STUDIO', background: '#ecebea', accent: '#38343a', accent2: '#ac9ea1', motif: 'lines' },
+  { id: 'champagne', label: 'Champagne', caption: 'A MOMENT TO REMEMBER', background: '#f5efe3', accent: '#765d36', accent2: '#c2a46d', motif: 'deco' },
+  { id: 'sakura', label: 'Sakura', caption: 'BLOOM SOFTLY', background: '#f7e6e8', accent: '#9f4c68', accent2: '#e7a0b8', motif: 'petals' },
+  { id: 'midnight', label: 'Moonlight', caption: 'UNDER THE SAME SKY', background: '#182a40', accent: '#d6e5f5', accent2: '#8ca4cb', motif: 'moon' },
+  { id: 'pearl', label: 'Pearl Lace', caption: 'TIMELESS', background: '#f5eff7', accent: '#6a527d', accent2: '#bba7ca', motif: 'lace' },
+  { id: 'mosaic', label: 'Mosaic', caption: 'PIECES OF US', background: '#e7eadf', accent: '#304c6e', accent2: '#c47656', motif: 'diamonds' },
+  { id: 'postcard', label: 'Postcard', caption: 'WISH YOU WERE HERE', background: '#f7eddc', accent: '#a13d34', accent2: '#577c9e', motif: 'postage' },
+  { id: 'neon', label: 'Neon Club', caption: 'AFTER THE LIGHTS', background: '#201a35', accent: '#f8b8ec', accent2: '#5ce1df', motif: 'neon' },
+  { id: 'terracotta', label: 'Sunset', caption: 'SLOW DAYS', background: '#f3dfce', accent: '#8e4b36', accent2: '#ca8b5b', motif: 'sun' },
+  { id: 'jade', label: 'Jade Garden', caption: 'STILL GROWING', background: '#e3eee5', accent: '#35674f', accent2: '#82b5a1', motif: 'clouds' },
+  { id: 'ribbon', label: 'Ribbon', caption: 'TIED TOGETHER', background: '#f9e8ef', accent: '#9e5479', accent2: '#dca0bd', motif: 'bows' },
+  { id: 'notebook', label: 'Notebook', caption: 'FIELD NOTES', background: '#f6f3e9', accent: '#535750', accent2: '#a8aea1', motif: 'notebook' },
+  { id: 'frost', label: 'Frost', caption: 'THE QUIET SEASON', background: '#e9f3fa', accent: '#436c94', accent2: '#9bbdd7', motif: 'snow' },
+  { id: 'porcelain', label: 'Porcelain', caption: 'BLUE & WHITE', background: '#f1f5f9', accent: '#284d83', accent2: '#7195ca', motif: 'porcelain' },
+  { id: 'daisy', label: 'Daisy Day', caption: 'HERE COMES THE SUN', background: '#fff3d4', accent: '#82613b', accent2: '#dfb75c', motif: 'daisies' },
 ] as const;
 export type BoothFrameId = typeof BOOTH_FRAMES_STYLES[number]['id'];
 export type BoothFrameStyle = typeof BOOTH_FRAMES_STYLES[number];
 
-interface FilmSettings { brightness: number; contrast: number; saturation: number; sepia: number; }
-export const BOOTH_FILMS = [
-  { id: 'natural', label: 'Tự nhiên', brightness: 1, contrast: 1, saturation: 1, sepia: 0, swatch: '#c7a38c' },
-  { id: 'golden', label: 'Golden', brightness: 1.05, contrast: 1.03, saturation: .92, sepia: .21, swatch: '#d9a067' },
-  { id: 'soft', label: 'Soft Portrait', brightness: 1.08, contrast: .91, saturation: .89, sepia: .08, swatch: '#ecd0bc' },
-  { id: 'instant', label: 'Instant', brightness: 1.04, contrast: .86, saturation: 1.16, sepia: .13, swatch: '#d9bc8d' },
-  { id: 'vintage', label: 'Vintage 90', brightness: 1.02, contrast: .90, saturation: .72, sepia: .36, swatch: '#bfa17b' },
-  { id: 'cinema', label: 'Cinema', brightness: .97, contrast: 1.22, saturation: .76, sepia: .17, swatch: '#a78362' },
-  { id: 'cool', label: 'Muted Film', brightness: 1.01, contrast: 1.08, saturation: .65, sepia: 0, swatch: '#8498b2' },
-  { id: 'vivid', label: 'Vivid', brightness: 1.02, contrast: 1.12, saturation: 1.34, sepia: 0, swatch: '#c95060' },
-  { id: 'mono', label: 'B&W', brightness: 1.02, contrast: 1.12, saturation: 0, sepia: 0, swatch: '#777777' },
-  { id: 'noir', label: 'Noir', brightness: .91, contrast: 1.3, saturation: 0, sepia: .03, swatch: '#333333' },
-  { id: 'sepia', label: 'Màu nâu cổ', brightness: 1.03, contrast: .93, saturation: .5, sepia: .7, swatch: '#a17d52' },
-] as const satisfies readonly (FilmSettings & {id: string;label:string;swatch:string})[];
-export type BoothFilmId = typeof BOOTH_FILMS[number]['id'];
-export type BoothFilm = typeof BOOTH_FILMS[number];
+import type { BoothFilmId } from './photoBoothFilm';
+export { BOOTH_FILMS, BOOTH_FILM_FAMILIES, getBoothFilm, boothFilmCss, applyBoothFilm } from './photoBoothFilm';
+export type { BoothFilm, BoothFilmId, BoothFilmFamily } from './photoBoothFilm';
 
 export interface BoothDesign { layout: BoothLayoutId; frame: BoothFrameId; film: BoothFilmId; }
 export const DEFAULT_BOOTH_DESIGN: BoothDesign = { layout: 'strip-3', frame: 'classic', film: 'natural' };
 export const getBoothLayout = (id: BoothLayoutId) => BOOTH_LAYOUTS.find(item => item.id === id) ?? BOOTH_LAYOUTS[0];
 export const getBoothFrame = (id: BoothFrameId): BoothFrameStyle => BOOTH_FRAMES_STYLES.find(item => item.id === id) ?? BOOTH_FRAMES_STYLES[0];
-export const getBoothFilm = (id: BoothFilmId): BoothFilm => BOOTH_FILMS.find(item => item.id === id) ?? BOOTH_FILMS[0];
-
-export const boothFilmCss = (film: BoothFilmId) => {
-  if (film === 'natural') return 'none';
-  const f = getBoothFilm(film);
-  return `brightness(${f.brightness}) contrast(${f.contrast}) saturate(${f.saturation}) sepia(${f.sepia})`;
-};
-const clamp = (v: number) => Math.max(0, Math.min(255, v));
-
-/** Match the standard CSS filter chain in browsers lacking 2D canvas filters
- * (or whenever a tile is already being read back). Alpha is never modified. */
-export function applyBoothFilm(pixels: Uint8ClampedArray, id: BoothFilmId): void {
-  if (id === 'natural') return;
-  const {brightness,contrast,saturation,sepia} = getBoothFilm(id);
-  const inverseSaturation = 1 - saturation, inverseSepia = 1 - sepia;
-  for(let i=0;i<pixels.length;i+=4) {
-    if (!pixels[i+3]) continue;
-    const r0=clamp((clamp(pixels[i]*brightness)-127.5)*contrast+127.5);
-    const g0=clamp((clamp(pixels[i+1]*brightness)-127.5)*contrast+127.5);
-    const b0=clamp((clamp(pixels[i+2]*brightness)-127.5)*contrast+127.5);
-    const gray=(.213*r0+.715*g0+.072*b0)*inverseSaturation;
-    const r=clamp(gray+r0*saturation),g=clamp(gray+g0*saturation),b=clamp(gray+b0*saturation);
-    pixels[i]=r*inverseSepia+(.393*r+.769*g+.189*b)*sepia;
-    pixels[i+1]=g*inverseSepia+(.349*r+.686*g+.168*b)*sepia;
-    pixels[i+2]=b*inverseSepia+(.272*r+.534*g+.131*b)*sepia;
-  }
-}
-
-/** Decorative vector frame behind tiles. Motifs do not obscure photographs,
- * do not depend on emoji fonts, and never load an external graphic. */
+/** Decorative vector frame behind tiles. Motifs are original paths, with
+ * restrained border detailing scaled to the actual safely rendered margin.
+ * The same renderer drives thumbnails, live composition and final JPEG. */
 export function drawBoothFrame(ctx: CanvasRenderingContext2D, style: BoothFrameStyle,
   width: number, height: number, margin: number, footer: number): void {
   ctx.fillStyle = style.background; ctx.fillRect(0,0,width,height);
-  if (style.motif === 'none') return;
+  if (style.motif === 'none') return; // Classic intentionally remains plain white.
   ctx.save();
   try {
-    const unit=Math.max(1,Math.min(margin*.62, width*.065, height*.065)), half=unit/2;
-    const at=[{x:margin*.5,y:margin*.5},{x:width-margin*.5,y:margin*.5},{x:margin*.5,y:height-margin*.5},{x:width-margin*.5,y:height-margin*.5}];
-    ctx.fillStyle=style.accent2; ctx.strokeStyle=style.accent; ctx.lineWidth=Math.max(1,unit*.07);
-    ctx.lineCap='round'; ctx.lineJoin='round';
-    const mark=(x:number,y:number) => {
-      ctx.save();ctx.translate(x,y);
-      ctx.beginPath();
-      if(style.motif==='hearts'){
-        ctx.moveTo(0,half);ctx.bezierCurveTo(-unit,-half,-half,-unit,0,-half*.4);
-        ctx.bezierCurveTo(half,-unit,unit,-half,0,half);ctx.fill();
-      }else if(style.motif==='stars'){
-        ctx.moveTo(0,-half);ctx.quadraticCurveTo(unit*.12,-unit*.10,half,0);ctx.quadraticCurveTo(unit*.12,unit*.10,0,half);ctx.quadraticCurveTo(-unit*.12,unit*.10,-half,0);ctx.quadraticCurveTo(-unit*.12,-unit*.10,0,-half);ctx.fill();
-      }else if(style.motif==='leaves'){
-        ctx.ellipse(0,0,half*.64,half,Math.PI/4,0,Math.PI*2);ctx.fill();
-        ctx.beginPath();ctx.moveTo(-half*.7,half*.7);ctx.lineTo(half*.8,-half*.8);ctx.stroke();
-      }else if(style.motif==='waves'){
-        for(let j=-1;j<=1;j++){ctx.beginPath();ctx.moveTo(-half,j*unit*.25);ctx.bezierCurveTo(-half*.33,j*unit*.25-unit*.22,half*.33,j*unit*.25+unit*.22,half,j*unit*.25);ctx.stroke();}
-      }else if(style.motif==='confetti'){
-        ctx.rotate(-.4);ctx.fillRect(-half*.75,-half*.2,unit*.6,unit*.22);ctx.rotate(1.2);ctx.fillStyle=style.accent;ctx.fillRect(-half*.5,-half*.1,unit*.48,unit*.18);ctx.fillStyle=style.accent2;
-      }else if(style.motif==='lines'){
-        ctx.moveTo(-half,0);ctx.lineTo(half,0);ctx.stroke();
-      }
-      ctx.restore();
+    const unit=Math.max(1,Math.min(margin*.69,width*.065,height*.065)), half=unit/2;
+    const a=style.accent,b=style.accent2,motif=style.motif;
+    ctx.lineCap='round';ctx.lineJoin='round';
+    const line=(x:number,y:number,x2:number,y2:number)=>{
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke();
     };
-    if(style.motif==='film'){
-      const spacing=unit*2.6;
-      for(let y=margin*.5;y<height-margin*.4;y+=Math.max(spacing,8)){
-        ctx.fillRect(margin*.26,y-unit*.21,margin*.48,unit*.42);
-        ctx.fillRect(width-margin*.74,y-unit*.21,margin*.48,unit*.42);
+    const dot=(x:number,y:number,r:number)=>{
+      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    };
+    const star=(x:number,y:number,r:number)=>{
+      ctx.beginPath();ctx.moveTo(x,y-r);
+      ctx.quadraticCurveTo(x+r*.2,y-r*.2,x+r,y);
+      ctx.quadraticCurveTo(x+r*.2,y+r*.2,x,y+r);
+      ctx.quadraticCurveTo(x-r*.2,y+r*.2,x-r,y);
+      ctx.quadraticCurveTo(x-r*.2,y-r*.2,x,y-r);ctx.fill();
+    };
+    const border=(offset:number,color:string,weight:number)=>{
+      const w=width-offset*2,h=height-offset*2;
+      if(w<=0||h<=0)return;
+      ctx.strokeStyle=color;ctx.lineWidth=Math.max(.6,weight);
+      ctx.strokeRect(offset,offset,w,h);
+    };
+    // Decorate the outer margin only, well away from photography. The double
+    // rules make even the small thumbnails read as a designed paper/print.
+    if(motif!=='film'&&motif!=='postage'&&motif!=='neon'){
+      border(margin*.14,b,unit*.045);
+      if(motif==='deco'||motif==='lines'||motif==='porcelain')border(margin*.30,a,unit*.035);
+    }
+    if(motif==='neon'){
+      border(margin*.18,a,unit*.085);border(margin*.36,b,unit*.055);
+    }
+    if(motif==='postage'){
+      border(margin*.18,a,unit*.045);
+      // Airmail stripes, never painted in the photograph region.
+      const step=Math.max(2,unit*.76);
+      for(let i=0,x=margin*.8;x<width-margin*.8&&i<128;i++,x+=step){
+        ctx.fillStyle=i%2===0?a:b;
+        ctx.beginPath();ctx.moveTo(x,margin*.09);ctx.lineTo(x+step*.48,margin*.09);ctx.lineTo(x+step*.1,margin*.34);ctx.lineTo(x-step*.38,margin*.34);ctx.closePath();ctx.fill();
+        ctx.beginPath();ctx.moveTo(x,height-margin*.09);ctx.lineTo(x+step*.48,height-margin*.09);ctx.lineTo(x+step*.1,height-margin*.34);ctx.lineTo(x-step*.38,height-margin*.34);ctx.closePath();ctx.fill();
       }
-    } else at.forEach(({x,y})=>mark(x,y));
+    }
+    const mark=(x:number,y:number,rotation=0)=>{
+      ctx.save();
+      try{
+        ctx.translate(x,y);ctx.rotate(rotation);
+        ctx.fillStyle=b;ctx.strokeStyle=a;ctx.lineWidth=Math.max(.75,unit*.07);
+        const leaf=()=>{
+          ctx.beginPath();ctx.ellipse(0,0,half*.63,half,Math.PI/4,0,Math.PI*2);ctx.fill();
+          line(-half*.72,half*.72,half*.8,-half*.8);
+        };
+        switch(motif){
+          case 'hearts':
+            ctx.beginPath();ctx.moveTo(0,half);ctx.bezierCurveTo(-unit,-half,-half,-unit,0,-half*.4);ctx.bezierCurveTo(half,-unit,unit,-half,0,half);ctx.fill();break;
+          case 'stars':
+            star(0,0,half);ctx.fillStyle=a;dot(half*.74,-half*.77,unit*.085);break;
+          case 'leaves':
+            leaf();ctx.save();ctx.translate(half*.49,half*.24);ctx.rotate(1.4);ctx.scale(.62,.62);leaf();ctx.restore();break;
+          case 'waves':
+            for(let j=-1;j<=1;j++){ctx.beginPath();ctx.moveTo(-half,j*unit*.22);ctx.bezierCurveTo(-half*.34,j*unit*.22-unit*.24,half*.34,j*unit*.22+unit*.24,half,j*unit*.22);ctx.stroke();}break;
+          case 'confetti':
+            ctx.rotate(-.4);ctx.fillRect(-half*.75,-half*.2,unit*.6,unit*.22);ctx.rotate(1.2);ctx.fillStyle=a;ctx.fillRect(-half*.5,-half*.1,unit*.48,unit*.18);ctx.fillStyle=b;dot(half*.73,-half*.61,unit*.1);break;
+          case 'lines':
+            line(-half,-unit*.11,half,-unit*.11);ctx.strokeStyle=b;line(-half*.55,unit*.13,half*.55,unit*.13);break;
+          case 'deco':
+            for(let i=-2;i<=2;i++){const angle=-Math.PI/2+i*.32;line(0,half*.68,Math.cos(angle)*half,half*.54+Math.sin(angle)*unit*.71);}
+            ctx.beginPath();ctx.arc(0,half*.50,unit*.49,Math.PI*1.16,Math.PI*1.84);ctx.stroke();ctx.fillStyle=a;dot(0,half*.65,unit*.08);break;
+          case 'petals':
+          case 'daisies': {
+            const petals=motif==='petals'?5:8;
+            for(let i=0;i<petals;i++){
+              ctx.save();ctx.rotate(i*2*Math.PI/petals);
+              ctx.beginPath();ctx.ellipse(0,-unit*.25,unit*.12,unit*.23,0,0,Math.PI*2);ctx.fill();ctx.restore();
+            }
+            ctx.fillStyle=a;dot(0,0,unit*.115);break;
+          }
+          case 'moon':
+            ctx.beginPath();ctx.arc(-unit*.08,0,unit*.4,Math.PI*.16,Math.PI*1.74,false);
+            ctx.quadraticCurveTo(-unit*.29,0,unit*.29,unit*.18);ctx.closePath();ctx.fill();ctx.fillStyle=a;star(unit*.34,-unit*.32,unit*.13);break;
+          case 'lace':
+            for(let i=0;i<6;i++){ctx.save();ctx.rotate(i*Math.PI/3);ctx.beginPath();ctx.arc(0,-unit*.23,unit*.17,0,2*Math.PI);ctx.stroke();ctx.restore();}
+            ctx.fillStyle=a;dot(0,0,unit*.09);break;
+          case 'diamonds':
+            ctx.beginPath();ctx.moveTo(0,-half);ctx.lineTo(half,0);ctx.lineTo(0,half);ctx.lineTo(-half,0);ctx.closePath();ctx.fill();
+            ctx.strokeStyle=a;ctx.beginPath();ctx.moveTo(0,-unit*.29);ctx.lineTo(unit*.29,0);ctx.lineTo(0,unit*.29);ctx.lineTo(-unit*.29,0);ctx.closePath();ctx.stroke();break;
+          case 'postage':
+            ctx.strokeRect(-half*.83,-half*.65,unit*.82,unit*.65);ctx.strokeStyle=b;line(-half*.55,-half*.12,half*.55,-half*.12);line(-half*.55,half*.21,half*.3,half*.21);break;
+          case 'neon':
+            ctx.strokeStyle=b;ctx.lineWidth=unit*.10;ctx.beginPath();ctx.moveTo(-half,half*.6);ctx.lineTo(0,-half);ctx.lineTo(half,half*.6);ctx.stroke();ctx.strokeStyle=a;line(-half*.7,half*.6,half*.7,half*.6);break;
+          case 'sun':
+            ctx.beginPath();ctx.arc(0,unit*.12,unit*.27,Math.PI,Math.PI*2);ctx.fill();
+            for(let i=-3;i<=3;i++){const angle=-Math.PI/2+i*Math.PI/7;line(Math.cos(angle)*unit*.33,unit*.12+Math.sin(angle)*unit*.33,Math.cos(angle)*unit*.48,unit*.12+Math.sin(angle)*unit*.48);}
+            line(-half,half*.26,half,half*.26);ctx.strokeStyle=b;line(-half*.64,half*.52,half*.64,half*.52);break;
+          case 'clouds':
+            ctx.beginPath();ctx.moveTo(-half,unit*.15);ctx.bezierCurveTo(-half,-unit*.11,-unit*.13,-unit*.09,-unit*.18,-unit*.27);ctx.bezierCurveTo(-unit*.12,-unit*.55,unit*.23,-unit*.48,unit*.24,-unit*.19);ctx.bezierCurveTo(half,-unit*.19,half,unit*.15,unit*.29,unit*.15);ctx.closePath();ctx.stroke();ctx.strokeStyle=b;line(-half*.64,unit*.36,half*.66,unit*.36);break;
+          case 'bows':
+            ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-unit*.68,-unit*.57,-unit*.62,unit*.34,0,0);ctx.bezierCurveTo(unit*.62,unit*.34,unit*.68,-unit*.57,0,0);ctx.fill();
+            ctx.strokeStyle=a;line(0,0,-unit*.24,half);line(0,0,unit*.24,half);ctx.fillStyle=a;dot(0,0,unit*.09);break;
+          case 'notebook':
+            ctx.strokeStyle=a;ctx.strokeRect(-half*.64,-half*.77,unit*.64,unit*.78);for(let i=-1;i<=1;i++)line(-unit*.20,i*unit*.16,unit*.20,i*unit*.16);break;
+          case 'snow':
+            for(let i=0;i<6;i++){const theta=i*Math.PI/3;ctx.save();ctx.rotate(theta);line(0,0,0,-half);line(0,-half*.62,-half*.27,-half*.83);line(0,-half*.62,half*.27,-half*.83);ctx.restore();}break;
+          case 'porcelain':
+            ctx.beginPath();ctx.moveTo(0,-half);ctx.bezierCurveTo(-half,-half,-half,half,0,half);ctx.bezierCurveTo(half,half,half,-half,0,-half);ctx.stroke();ctx.fillStyle=b;dot(0,0,unit*.15);line(-half*.45,-half*.58,half*.45,half*.58);break;
+        }
+      }finally{ctx.restore();}
+    };
+    if(motif==='film'){
+      const step=Math.max(unit*2.25,8);
+      for(let y=margin*.5;y<height-margin*.4;y+=step){
+        ctx.fillStyle=b;ctx.fillRect(margin*.25,y-unit*.21,margin*.50,unit*.42);ctx.fillRect(width-margin*.75,y-unit*.21,margin*.50,unit*.42);
+        ctx.fillStyle=a;ctx.fillRect(margin*.33,y-unit*.09,margin*.34,unit*.18);ctx.fillRect(width-margin*.67,y-unit*.09,margin*.34,unit*.18);
+      }
+    }else{
+      // Four rotated corner marks and small mid-edge repetitions give a
+      // balanced composition, even in very wide and tall photo strips.
+      mark(margin*.5,margin*.5);mark(width-margin*.5,margin*.5,Math.PI*.5);
+      mark(margin*.5,height-margin*.5,-Math.PI*.5);mark(width-margin*.5,height-margin*.5,Math.PI);
+      const edgeMarks=(length:number,draw:(position:number)=>void)=>{
+        const count=Math.min(9,Math.floor((length-margin*2)/Math.max(unit*3,10)));
+        for(let i=1;i<=count;i++)draw(margin+(length-margin*2)*i/(count+1));
+      };
+      if(motif!=='postage'){
+        const tiny=(x:number,y:number,angle:number)=>{
+          ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(.48,.48);mark(0,0);ctx.restore();
+        };
+        edgeMarks(width,x=>{tiny(x,margin*.5,0);tiny(x,height-margin*.5,Math.PI);});
+        edgeMarks(height,y=>{tiny(margin*.5,y,-Math.PI*.5);tiny(width-margin*.5,y,Math.PI*.5);});
+      }
+    }
     if(footer>0){
-      ctx.fillStyle=style.accent;
-      ctx.font=`600 ${Math.max(5, Math.min(footer*.36, width*.039))}px system-ui, sans-serif`;
-      ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.fillText(style.caption,width/2,height-margin-footer/2,width-margin*2);
-      ctx.fillStyle=style.accent2;
-      const rule=Math.min(width*.08,margin*.9);
-      ctx.fillRect(width/2-rule/2,height-margin-footer*.13,rule,Math.max(1,unit*.045));
+      const center=height-margin-footer*.5;
+      const titleSize=Math.max(5,Math.min(footer*.38,width*.033));
+      const isPrint=['deco','lines','postage','notebook','porcelain'].includes(motif);
+      const isColor=['neon','sun','diamonds','waves','clouds'].includes(motif);
+      ctx.textBaseline='middle';
+      if(isColor&&footer>=10){
+        // A restrained tinted footer ribbons the photographs together. This
+        // is a frame-only color band, never an effect on the source pixels.
+        ctx.globalAlpha=.13;ctx.fillStyle=b;
+        ctx.fillRect(margin*1.15,height-margin-footer*.89,width-margin*2.3,footer*.72);
+        ctx.globalAlpha=1;
+      }
+      ctx.fillStyle=a;
+      ctx.font=`600 ${titleSize}px ${isPrint?'Georgia, serif':'system-ui, sans-serif'}`;
+      ctx.textAlign='center';
+      const titleMax=Math.max(1,width-margin*3);
+      ctx.fillText(style.caption,width/2,center,titleMax);
+      ctx.strokeStyle=b;ctx.lineWidth=Math.max(.6,unit*.045);
+      const rule=Math.min(width*.11,margin*1.1), fy=height-margin-footer*.13;
+      line(width/2-rule/2,fy,width/2+rule/2,fy);
+      if(motif==='lines'||motif==='deco'||motif==='porcelain'){
+        ctx.strokeStyle=a;line(width/2-rule*.31,fy+unit*.09,width/2+rule*.31,fy+unit*.09);
+      }
+      const side=Math.min(width*.15,margin*1.8);
+      if(width>margin*8){
+        if(isColor||motif==='stars'||motif==='moon'){ctx.fillStyle=b;star(margin*1.7,center,Math.min(footer*.12,unit*.17));star(width-margin*1.7,center,Math.min(footer*.12,unit*.17));}
+        else {line(margin*1.3,center,margin*1.3+side*.5,center);line(width-margin*1.3-side*.5,center,width-margin*1.3,center);}
+      }
     }
   } finally { ctx.restore(); }
 }

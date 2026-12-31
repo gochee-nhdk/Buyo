@@ -35,7 +35,12 @@ async function checkStudio({size,touch,choice,count,frame,film,restyle,restyleCo
   await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
   await page.addInitScript(({front})=>{
     const old=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    window.qaCameraOpens=0;window.qaFrameTimes=[];window.qaBoothWorkerReplies=0;
+    window.qaCameraOpens=0;window.qaFrameTimes=[];window.qaBoothWorkerReplies=0;window.qaJpegEncodes=0;
+    const encode=HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob=function(cb,type,quality){
+      if(type==='image/jpeg'&&this.width>100&&this.height>100)window.qaJpegEncodes++;
+      return encode.call(this,cb,type,quality);
+    };
     const NativeWorker=window.Worker;
     if(NativeWorker)window.Worker=new Proxy(NativeWorker,{construct(target,args){
       const worker=Reflect.construct(target,args);
@@ -122,9 +127,11 @@ async function checkStudio({size,touch,choice,count,frame,film,restyle,restyleCo
     }
     const shot=camera.getByRole('img',{name:'Ảnh BuyoBooth'});
     await shot.waitFor({timeout:65000});
-    await shot.evaluate(img=>img.decode());
-    const initial=await shot.evaluate(img=>({src:img.src,width:img.naturalWidth,height:img.naturalHeight}));
-    assert(initial.width>0&&initial.height>0&&initial.width<=3839&&initial.height<=3839&&initial.width*initial.height<=10000000,JSON.stringify(initial));
+    await page.waitForFunction(()=>Boolean(document.querySelector('[data-booth-preview]')?.dataset.boothDesign));
+    const initial=await shot.evaluate(canvas=>({key:canvas.dataset.boothDesign,width:canvas.width,height:canvas.height}));
+    assert(initial.width>0&&initial.height>0&&initial.width<=1100&&initial.height<=1100&&initial.width*initial.height<=650000,JSON.stringify(initial));
+    assert.equal(await page.evaluate(()=>window.qaBoothWorkerReplies),0,'No full-resolution worker processing before Save');
+    const originalEncodes=await page.evaluate(()=>window.qaJpegEncodes);
     if(process.env.BUYO_BOOTH_QA_SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.BUYO_BOOTH_QA_SCREENSHOT_DIR,`booth-initial-${count}-${size.width}.png`)});
     if(size.height<480){
       const small=await shot.boundingBox();
@@ -132,13 +139,11 @@ async function checkStudio({size,touch,choice,count,frame,film,restyle,restyleCo
       await studio.waitFor({state:'detached'});
       const big=await shot.boundingBox();
       assert(big&&small&&(big.height>small.height+40||big.width>small.width+40),'Landscape image review can expand without recapture');
-      assert.equal(await shot.getAttribute('src'),initial.src);
+      assert.equal(await shot.evaluate(canvas=>canvas.dataset.boothDesign),initial.key);
       await camera.getByRole('button',{name:'Hiện tùy chỉnh BuyoBooth'}).click();
       await studio.waitFor({state:'visible'});
     }
     const times=await page.evaluate(()=>window.qaFrameTimes);
-    const workerReplies=await page.evaluate(()=>window.qaBoothWorkerReplies);
-    assert(workerReplies>=count,'BuyoBooth must process the captured tiles in the pixel worker: '+workerReplies);
     assert(times.length>=count,JSON.stringify(times));
     // Callback may fire repeatedly when a frame is stale; accepted exposures
     // must have at least count distinct presentation timestamps.
@@ -146,41 +151,75 @@ async function checkStudio({size,touch,choice,count,frame,film,restyle,restyleCo
     await studio.getByRole('tab',{name:'Bố cục',exact:true}).click();
     const wrongCount=button(count===6?'4 ảnh dọc':'6 ảnh 2×3');
     assert(await wrongCount.isDisabled(),'Cannot silently change the number of already captured frames');
-    await button(restyle).click();
+    const latencies=[];
+    const pick=async label=>{
+      const oldKey=await shot.evaluate(canvas=>canvas.dataset.boothDesign);
+      await page.evaluate(()=>{
+        window.qaClickTime=0;window.qaStyleTiming=null;
+        const canvas=document.querySelector('[data-booth-preview]');
+        document.addEventListener('click',()=>window.qaClickTime=performance.now(),{capture:true,once:true});
+        const observer=new MutationObserver(()=>{
+          if(!window.qaClickTime)return;
+          const rendered=performance.now()-window.qaClickTime;observer.disconnect();
+          requestAnimationFrame(()=>{window.qaStyleTiming={rendered,frame:performance.now()-window.qaClickTime};});
+        });
+        observer.observe(canvas,{attributes:true,attributeFilter:['data-booth-design']});
+      });
+      await button(label).click();
+      await page.waitForFunction(key=>document.querySelector('[data-booth-preview]')?.dataset.boothDesign!==key&&window.qaStyleTiming,oldKey,{timeout:2000});
+      const latency=await page.evaluate(()=>window.qaStyleTiming);
+      latencies.push({rendered:Math.round(latency.rendered),frame:Math.round(latency.frame)});
+      assert(await camera.getByRole('button',{name:'Chèn vào ghi chú'}).isEnabled(),'Save must stay available after selecting a style');
+    };
+    await pick(restyle);
     await studio.getByRole('tab',{name:'Khung',exact:true}).click();
-    await button('Khung '+restyleCount).click();
+    await pick('Khung '+restyleCount);
     await studio.getByRole('tab',{name:'Màu phim',exact:true}).click();
-    await button('Màu phim Noir').click();
-    await page.waitForFunction(previous=>{
-      const img=[...document.querySelectorAll('img')].find(v=>v.alt==='Ảnh BuyoBooth');
-      const save=[...document.querySelectorAll('button')].find(v=>v.getAttribute('aria-label')==='Chèn vào ghi chú');
-      return img?.src!==previous&&img?.complete&&img?.naturalWidth&&save&&!save.disabled;
-    },initial.src,{timeout:40000});
+    for(const look of ['Journal','Vivid 100','Portrait 400','Noir'])await pick('Màu phim '+look);
     assert.equal(await button('Màu phim Noir').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.evaluate(()=>window.qaBoothWorkerReplies),0,'Selection must not run the large image worker');
+    assert.equal(await page.evaluate(()=>window.qaJpegEncodes),originalEncodes,'Selection must not JPEG encode');
+    assert(latencies.every(v=>v.rendered<500&&v.frame<800),'Bounded preview unexpectedly blocked: '+JSON.stringify(latencies));
     const changed=await shot.evaluate((img,layoutLabel)=>{
       const canvas=document.createElement('canvas');canvas.width=20;canvas.height=20;
       const ctx=canvas.getContext('2d');
-      const cx=layoutLabel==='4 ảnh dọc'?img.naturalWidth/2:img.naturalWidth/6;
-      const cy=layoutLabel==='4 ảnh dọc'?img.naturalHeight/8:layoutLabel==='3 ảnh ngang'?img.naturalHeight/2:img.naturalHeight/4;
-      const span=Math.max(20,Math.min(img.naturalWidth,img.naturalHeight)*.035);
+      const cx=layoutLabel==='4 ảnh dọc'?img.width/2:img.width/6;
+      const cy=layoutLabel==='4 ảnh dọc'?img.height/8:layoutLabel==='3 ảnh ngang'?img.height/2:img.height/4;
+      const span=Math.max(12,Math.min(img.width,img.height)*.035);
       ctx.drawImage(img,cx-span/2,cy-span/2,span,span,0,0,20,20);
       const px=ctx.getImageData(0,0,20,20).data;
       let meanSpread=0;
       for(let i=0;i<px.length;i+=4)meanSpread+=Math.max(px[i],px[i+1],px[i+2])-Math.min(px[i],px[i+1],px[i+2]);
-      return {width:img.naturalWidth,height:img.naturalHeight,meanSpread:meanSpread/400};
+      return {width:img.width,height:img.height,meanSpread:meanSpread/400};
     },restyle);
-    assert(changed.meanSpread<12,'Noir filter must be present in the actual rendered photo, not just CSS preview: '+JSON.stringify(changed));
+    assert(changed.meanSpread<12,'Noir preview must actually be drawn: '+JSON.stringify(changed));
     if(process.env.BUYO_BOOTH_QA_SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.BUYO_BOOTH_QA_SCREENSHOT_DIR,`booth-${count}-${size.width}.png`)});
     assert.notDeepEqual({width:changed.width,height:changed.height},{width:initial.width,height:initial.height},'New layout must recompose without recapture');
     assert(await camera.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Camera viewport horizontal overflow');
     await camera.getByRole('button',{name:'Chèn vào ghi chú'}).click();
-    await camera.waitFor({state:'detached',timeout:25000});
+    await camera.waitFor({state:'detached',timeout:45000});
+    const workerReplies=await page.evaluate(()=>window.qaBoothWorkerReplies);
+    assert(workerReplies>=count,'Full-resolution worker runs only on explicit Save: '+workerReplies);
     const image=page.locator('[data-image-id]').first();await image.waitFor({timeout:20000});
+    const saved=await image.evaluate(async(el,layoutLabel)=>{
+      const img=el instanceof HTMLImageElement?el:el.querySelector('img');
+      if(!img)throw Error('Saved image not found');
+      await img.decode();const canvas=document.createElement('canvas');canvas.width=20;canvas.height=20;
+      const ctx=canvas.getContext('2d');const cx=layoutLabel==='4 ảnh dọc'?img.naturalWidth/2:img.naturalWidth/6;
+      const cy=layoutLabel==='4 ảnh dọc'?img.naturalHeight/8:layoutLabel==='3 ảnh ngang'?img.naturalHeight/2:img.naturalHeight/4;
+      const span=Math.max(12,Math.min(img.naturalWidth,img.naturalHeight)*.035);
+      ctx.drawImage(img,cx-span/2,cy-span/2,span,span,0,0,20,20);
+      const px=ctx.getImageData(0,0,20,20).data;let spread=0;
+      for(let i=0;i<px.length;i+=4)spread+=Math.max(px[i],px[i+1],px[i+2])-Math.min(px[i],px[i+1],px[i+2]);
+      return {width:img.naturalWidth,height:img.naturalHeight,spread:spread/400};
+    },restyle);
+    assert(saved.width>=changed.width&&saved.height>=changed.height&&saved.width*saved.height<=10000000,JSON.stringify(saved));
+    assert(saved.spread<12,'Saved photo must contain the selected Noir look: '+JSON.stringify(saved));
     await page.reload({waitUntil:'domcontentloaded'});
     await page.getByRole('button',{name:'Mở hoặc đóng Ghi chú'}).click({timeout:30000});
     await page.locator('[data-image-id]').first().waitFor({timeout:20000});
     assert.deepEqual(errors,[]);
-    console.log(`PASS ${size.width}×${size.height}: ${count} fresh frames, ${initial.width}×${initial.height} → ${changed.width}×${changed.height}, worker tiles, restyle, cancel/persistence, no JS error`);
+    console.log(`PASS ${size.width}×${size.height}: ${count} fresh frames, ${initial.width}×${initial.height} → ${changed.width}×${changed.height}, worker tiles only on Save, preview click-to-frame ${JSON.stringify(latencies)}ms, final ${saved.width}×${saved.height}, cancel/persistence, no JS error`);
   }finally{await context.close();}
 }
 async function checkCameraMode(){
@@ -228,8 +267,8 @@ try{
   await waitServer();
   browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],...(process.env.BUYO_CHROMIUM_EXECUTABLE?{executablePath:process.env.BUYO_CHROMIUM_EXECUTABLE}:{})});
   await checkCameraMode();
-  await checkStudio({size:{width:1280,height:800},touch:false,choice:'4 ảnh 2×2',count:4,frame:'Sweetheart',film:'Golden',restyle:'4 ảnh dọc',restyleCount:'Darkroom',cancel:false});
-  await checkStudio({size:{width:390,height:844},touch:true,choice:'6 ảnh 2×3',count:6,frame:'Stardust',film:'Soft Portrait',restyle:'6 ảnh 3×2',restyleCount:'Color Pop',cancel:true,recover:true});
-  await checkStudio({size:{width:844,height:390},touch:true,choice:'3 ảnh dọc',count:3,frame:'Botanical',film:'Instant',restyle:'3 ảnh ngang',restyleCount:'Film 35',cancel:false});
+  await checkStudio({size:{width:1280,height:800},touch:false,choice:'4 ảnh Gallery',count:4,frame:'Champagne',film:'Golden',restyle:'4 ảnh dọc',restyleCount:'Darkroom',cancel:false});
+  await checkStudio({size:{width:390,height:844},touch:true,choice:'6 ảnh Bento',count:6,frame:'Moonlight',film:'Soft Portrait',restyle:'6 ảnh 3×2',restyleCount:'Color Pop',cancel:true,recover:true});
+  await checkStudio({size:{width:844,height:390},touch:true,choice:'3 ảnh dọc',count:3,frame:'Botanical',film:'Instant',restyle:'3 ảnh Hero',restyleCount:'Sakura',cancel:false});
   console.log('3/3 BuyoBooth real-browser synthetic camera scenarios PASS');
 }finally{await browser?.close();server?.kill();}

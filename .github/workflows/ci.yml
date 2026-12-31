@@ -57,6 +57,18 @@ jobs:
       - name: Photo Booth synthetic camera regression (desktop and touch)
         run: node scripts/photo-booth-browser.mjs
 
+      - name: Notes heavy mode switch and draft regression
+        run: |
+          set -euo pipefail
+          npm --prefix client run dev -- --host 127.0.0.1 --port 4196 --strictPort > "$RUNNER_TEMP/buyo-note-mode.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for try in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4196/ > /dev/null; then break; fi
+            sleep 1
+          done
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/note-mode-switch-browser.mjs
+
       - name: Install Gitleaks (pinned and verified)
         run: |
           set -euo pipefail

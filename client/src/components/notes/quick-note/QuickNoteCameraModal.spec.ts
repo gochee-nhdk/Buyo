@@ -20,6 +20,10 @@ vi.mock('@/components/ui/AppleLiquidDialog',()=>({AppleLiquidDialog:()=>null}));
 vi.mock('@/components/ui/AppleIcon',()=>Object.fromEntries(['SFCameraFill','SFArrowClockwise','SFCheckmark','SFExclamationmarkTriangleFill','SFXmark','SFChevronUp','SFChevronDown','SFBoltFill','SFBoltSlash','SFSunMaxFill','SFSquareGrid3x3','SFPhotoOnRectangle','SFClock','SFCircleLefthalfFilled'].map(k=>[k,()=>null])));
 import { QuickNoteCameraModal } from './QuickNoteCameraModal';
 import { composePhotoBooth } from './photoBooth';
+import { prepareBoothPreviewFrames } from './photoBoothPreview';
+vi.mock('./photoBoothPreview',()=>({prepareBoothPreviewFrames:vi.fn(async(frames:any[])=>({tiles:[],sizes:frames.map(f=>({width:f.width,height:f.height})),dispose:vi.fn()}))}));
+vi.mock('./PhotoBoothReview',()=>({PhotoBoothReview:()=>null}));
+
 vi.mock('./photoBooth', async (original) => ({ ...(await original<typeof import('./photoBooth')>()), composePhotoBooth: vi.fn(async () => ({width: 100,height: 300,blob: new Blob(['strip'],{type:'image/jpeg'}),source:'video',sharpened:true})) }));
 
 let fakeFrameClock=0;
@@ -192,10 +196,12 @@ describe('BuyoBooth in the Note camera entry point', () => {
       await vi.advanceTimersByTimeAsync(3000); expect(draw).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(6000); await flush(); view=render();
       expect(draw).toHaveBeenCalledTimes(3);
-      expect(composePhotoBooth).toHaveBeenCalledTimes(1);
+      expect(prepareBoothPreviewFrames).toHaveBeenCalledTimes(1);
+      expect(composePhotoBooth).not.toHaveBeenCalled();
       expect(camera.track.stop).toHaveBeenCalledOnce();
-      expect(view.nodes.some(n=>n.type==='img'&&n.props.alt==='Ảnh BuyoBooth')).toBe(true);
+      expect(view.nodes.some(n=>n.props?.prepared&&n.props?.design)).toBe(true);
       onCapture.mockResolvedValueOnce(true); await view.button('Chèn vào ghi chú').props.onClick();
+      expect(composePhotoBooth).toHaveBeenCalledTimes(1);
       expect(onCapture).toHaveBeenCalledOnce();
       expect(onCapture.mock.calls[0][0].name).toMatch(/^BuyoBooth_/);
     } finally { vi.useRealTimers(); }
@@ -212,9 +218,20 @@ describe('BuyoBooth in the Note camera entry point', () => {
       view.button('Chụp BuyoBooth').props.onClick();
       await vi.advanceTimersByTimeAsync(18000);await flush();view=render();
       expect(draw).toHaveBeenCalledTimes(6);
+      expect(composePhotoBooth).not.toHaveBeenCalled();
+      expect(prepareBoothPreviewFrames).toHaveBeenCalledTimes(1);
+      expect(view.button('Chèn vào ghi chú')).toBeDefined();
+      // Rapid restyling changes the review immediately; no repeat preparation
+      // or high-res export. Confirm uses only the newest design.
+      const restyle=view.nodes.find(n=>n.props?.design&&typeof n.props.onChange==='function');
+      restyle.props.onChange({layout:'wide-6',frame:'cosmic',film:'journal'});view=render();
+      view.nodes.find(n=>n.props?.design&&typeof n.props.onChange==='function').props.onChange({layout:'grid-6',frame:'sweet',film:'golden'});view=render();
+      expect(view.nodes.find(n=>n.props?.prepared&&n.props?.design).props.design).toEqual({layout:'grid-6',frame:'sweet',film:'golden'});
+      expect(composePhotoBooth).not.toHaveBeenCalled();
+      expect(prepareBoothPreviewFrames).toHaveBeenCalledTimes(1);
+      onCapture.mockResolvedValueOnce(true);await view.button('Chèn vào ghi chú').props.onClick();
       expect(composePhotoBooth).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({blob:expect.any(Blob)})]),expect.any(AbortSignal),expect.any(Boolean),{layout:'grid-6',frame:'sweet',film:'golden'});
       expect(vi.mocked(composePhotoBooth).mock.calls[0][0]).toHaveLength(6);
-      expect(view.button('Chèn vào ghi chú')).toBeDefined();
     }finally{vi.useRealTimers();}
   });
 
@@ -223,7 +240,7 @@ describe('BuyoBooth in the Note camera entry point', () => {
     try{
       vi.stubGlobal('window',{setTimeout,addEventListener:vi.fn(),removeEventListener:vi.fn()});
       const camera=stream();getUserMedia.mockResolvedValueOnce(camera);
-      vi.mocked(composePhotoBooth).mockRejectedValueOnce(new Error('synthetic canvas failure'));
+      vi.mocked(prepareBoothPreviewFrames).mockRejectedValueOnce(new Error('synthetic canvas failure'));
       render();await flush();let view=render();view.element.props.onLoadedData();view=render();
       view.nodes.find(n=>n.props?.label==='Chế độ chụp').props.onChange('booth');render().button('Chụp BuyoBooth').props.onClick();
       await vi.advanceTimersByTimeAsync(9000);await flush();view=render();
@@ -232,11 +249,33 @@ describe('BuyoBooth in the Note camera entry point', () => {
       expect(view.button('Thử ghép lại')).toBeDefined();
       view.button('Thử ghép lại').props.onClick();
       await vi.advanceTimersByTimeAsync(100);await flush();view=render();
-      expect(composePhotoBooth).toHaveBeenCalledTimes(2);
-      expect(vi.mocked(composePhotoBooth).mock.calls[0][0]).toBe(vi.mocked(composePhotoBooth).mock.calls[1][0]);
+      expect(prepareBoothPreviewFrames).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(prepareBoothPreviewFrames).mock.calls[0][0]).toBe(vi.mocked(prepareBoothPreviewFrames).mock.calls[1][0]);
+      expect(composePhotoBooth).not.toHaveBeenCalled();
       expect(draw).toHaveBeenCalledTimes(3);
       expect(getUserMedia).toHaveBeenCalledTimes(1);
       expect(view.button('Chèn vào ghi chú')).toBeDefined();
+    }finally{vi.useRealTimers();}
+  });
+
+  it('keeps original frames on export failure and reuses a completed file for a storage retry',async()=>{
+    vi.useFakeTimers();
+    try{
+      const camera=stream();getUserMedia.mockResolvedValueOnce(camera);
+      render();await flush();let view=render();view.element.props.onLoadedData();view=render();
+      view.nodes.find(n=>n.props?.label==='Chế độ chụp').props.onChange('booth');render().button('Chụp BuyoBooth').props.onClick();
+      await vi.advanceTimersByTimeAsync(9000);await flush();view=render();
+      vi.mocked(composePhotoBooth).mockRejectedValueOnce(new Error('Export failed'));
+      await view.button('Chèn vào ghi chú').props.onClick();view=render();
+      expect(onCapture).not.toHaveBeenCalled();expect(view.nodes.some(n=>n.props?.prepared&&n.props?.design)).toBe(true);
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+      onCapture.mockResolvedValueOnce(false);
+      await view.button('Chèn vào ghi chú').props.onClick();view=render();
+      expect(composePhotoBooth).toHaveBeenCalledTimes(2);expect(onCapture).toHaveBeenCalledTimes(1);
+      onCapture.mockResolvedValueOnce(true);
+      await view.button('Chèn vào ghi chú').props.onClick();
+      expect(composePhotoBooth).toHaveBeenCalledTimes(2);expect(onCapture).toHaveBeenCalledTimes(2);
+      expect(onClose).toHaveBeenCalledOnce();
     }finally{vi.useRealTimers();}
   });
 
@@ -364,8 +403,8 @@ it('retains the first two successful exposures when shot 3 fails twice and resum
     expect(view.nodes.find(n=>n.props?.label==='Chế độ chụp').props.disabled).toBe(true);
     view.button('Chụp BuyoBooth').props.onClick();
     await vi.advanceTimersByTimeAsync(3000);await flush();view=render();
-    expect(composePhotoBooth).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(composePhotoBooth).mock.calls[0][0]).toHaveLength(3);
+    expect(composePhotoBooth).not.toHaveBeenCalled();
+    expect(vi.mocked(prepareBoothPreviewFrames).mock.calls[0][0]).toHaveLength(3);
     expect(encodeCalls).toBe(5);expect(getUserMedia).toHaveBeenCalledTimes(1);
     expect(view.button('Chèn vào ghi chú')).toBeDefined();
   }finally{vi.useRealTimers();}
