@@ -69,6 +69,7 @@
 - Điều hướng 100% bằng bàn phím: `↑ / ↓ / Home / End`, `Tab` đổi nhóm lọc, `Enter` mở ngay, `Esc` đóng nhanh.
 
 ### 5. Ghi chú nhanh (`Alt + N`) nâng cấp, Talk-to-Text & Việc cần làm
+- **Danh sách Notes & To-do:** Một nút mở/đóng danh sách theo ngữ cảnh, riêng biệt với điều hướng chính. Danh sách dài cuộn độc lập và thích ứng với chiều cao cửa sổ.
 - **Tách biệt rạch ròi Ảnh vs. Tệp đính kèm:**
   - Nút **Ảnh** riêng biệt với 2 tùy chọn: **Chọn ảnh từ thiết bị** và **Chụp hình** trực tiếp qua Camera (khung lớn thích ứng màn hình, giữ đúng tỷ lệ khung hình, xử lý và lưu 100% cục bộ trong IndexedDB; xem lại/chụp lại trước khi lưu).
   - Nút **Đính kèm tệp** riêng biệt cho PDF, Word, Excel, PowerPoint, ZIP... cùng hỗ trợ dán ảnh `Ctrl + V` và kéo-thả trực tiếp.
@@ -83,7 +84,7 @@
 > [!TIP]
 > Vừa chọn ảnh từ thiết bị, chụp hình từ Camera, dán `Ctrl + V` hay kéo-thả ảnh xong là Buyo tự động bắt đầu quét chữ trên thiết bị bằng OCR cục bộ ưu tiên tiếng Việt. Khi bạn bấm mở ảnh, toàn bộ văn bản đã sẵn sàng để bôi đen liên mạch, nhấp đúp sao chép hoặc chèn trực tiếp vào ghi chú khi quá trình nhận dạng hoàn tất. Độ chính xác và thời gian quét tùy ảnh và thiết bị.
 
-- **OCR tiếng Việt và tiếng Anh cục bộ (cache v19):** Ưu tiên `Tesseract.js` WASM với mô hình `vie+eng`, quét hai cực nếu ảnh có cả chữ sáng và tối, hiển thị kết quả từng lượt và ghép theo vị trí. `TextDetector` nếu có chỉ cung cấp kết quả xem trước, không thay thế việc quét đầy đủ. Cache dùng nội dung ảnh để tránh vùng chữ bị lệch sau chỉnh ảnh. Luồng Neural OCR `onnxruntime-web` (PP-OCRv5, `/ocr/ort/`) chỉ được bật khi bộ mô hình/từ điển đạt kiểm tra năng lực tiếng Việt; hiện ưu tiên engine đã xác minh.
+- **OCR tiếng Việt và tiếng Anh cục bộ (cache v20):** Ưu tiên `Tesseract.js` WASM với mô hình `vie+eng`, quét hai cực nếu ảnh có cả chữ sáng và tối, hiển thị kết quả từng lượt và ghép theo vị trí; khi mở ảnh đang quét nền, tiếp nhận lại kết quả xem trước ngay. Vùng chữ nhỏ trên nền tương phản yếu được quét bổ sung có giới hạn, không chạy lại toàn ảnh không cần thiết. `TextDetector` nếu có chỉ cung cấp kết quả xem trước, không thay thế việc quét đầy đủ. Cache dùng nội dung ảnh để tránh vùng chữ bị lệch sau chỉnh ảnh. Luồng Neural OCR `onnxruntime-web` (PP-OCRv5, `/ocr/ort/`) chỉ được bật khi bộ mô hình/từ điển đạt kiểm tra năng lực tiếng Việt; hiện ưu tiên engine đã xác minh.
 - **AI tùy chọn, không tự gửi ảnh hoặc văn bản:** Trong **Bảng văn bản & thực thể**, chọn **Gửi ảnh đến AI** để tìm vùng chữ còn thiếu (tọa độ ước lượng, không ghi đè cache tọa độ cục bộ) hoặc **Gửi chữ sửa dấu** qua `POST /api/ai/refine-ocr-lines` để gửi các dòng chưa chắc chắn, không gửi ảnh. Kết quả phải được đối chiếu trước dùng.
 - **Trải nghiệm Lightbox Apple 2027 tối giản (Icon-Only Studio Dock):** Thanh công cụ nổi dạng viên thuốc 100% biểu tượng gọn gàng (chỉnh sửa ảnh, bật/tắt **Hiện vùng chữ** Spotlight cutout ôm sát nét chữ, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại OCR**, mở **Bảng văn bản & thực thể** kèm huy hiệu đếm số dòng), chấm trạng thái kèm chú giải tốc độ quét (`ms`), nhấp đúp sao chép nhanh và thanh nổi chọn chữ tích hợp **Sao chép**, **Chèn ghi chú** cùng thao tác thông minh cho **URL, Email, SĐT, Mã PO**.
 

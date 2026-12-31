@@ -1,0 +1,108 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  QUICK_NOTE_LIST_PANEL_ID,
+  QuickNoteListOpenButton,
+  QuickNoteSidebar,
+  type QuickNoteSidebarProps,
+} from './QuickNoteSidebar';
+
+const noop = vi.fn();
+const baseSidebar: QuickNoteSidebarProps = {
+  isExiting: false,
+  isMobileScreen: false,
+  editorMode: 'text',
+  filteredNotes: [],
+  activeNoteId: undefined,
+  unlockedNoteIds: [],
+  searchTerm: '',
+  onSearchChange: noop,
+  onClose: noop,
+  onCreateNewNote: noop,
+  onSelectNote: noop,
+  onToggleLockNote: noop,
+  onTogglePinNote: noop,
+  onRequestDeleteNote: noop,
+};
+
+describe('Unambiguous Notes list disclosure', () => {
+  it('closed Notes list renders one list opener and no dangling aria-controls', () => {
+    const opener = renderToStaticMarkup(
+      <QuickNoteListOpenButton isOpen={false} isCompactWindow={false} panelRendered={false} editorMode="text" onOpen={noop} />
+    );
+    expect(opener.match(/<button\b/g)).toHaveLength(1);
+    expect(opener).toContain('title="Hiện danh sách ghi chú"');
+    expect(opener).toContain('aria-label="Hiện danh sách ghi chú"');
+    expect(opener).toContain('aria-expanded="false"');
+    expect(opener).not.toContain('aria-controls=');
+    expect(opener).toContain('focus-visible:ring-2');
+  });
+
+  it('open Notes list renders zero main-column toggles and exactly one close control inside its own region', () => {
+    for (const isMobileScreen of [false, true]) {
+      const opener = renderToStaticMarkup(
+        <QuickNoteListOpenButton isOpen isCompactWindow={false} panelRendered editorMode="text" onOpen={noop} />
+      );
+      const list = renderToStaticMarkup(<QuickNoteSidebar {...baseSidebar} isMobileScreen={isMobileScreen} />);
+      expect(opener).toBe('');
+      expect(list).toContain(`id="${QUICK_NOTE_LIST_PANEL_ID}"`);
+      expect(list).toContain('role="region" aria-label="Danh sách ghi chú"');
+      expect(list.match(/aria-label="Ẩn danh sách ghi chú"/g)).toHaveLength(1);
+      expect(list).toContain(`aria-controls="${QUICK_NOTE_LIST_PANEL_ID}"`);
+      expect(list).toContain('aria-expanded="true"');
+    }
+  });
+
+  it('compact note window does not gain an inaccessible list opener', () => {
+    const opener = renderToStaticMarkup(
+      <QuickNoteListOpenButton isOpen={false} isCompactWindow panelRendered={false} editorMode="text" onOpen={noop} />
+    );
+    expect(opener).toBe('');
+  });
+
+  it('checklist disclosure labels its content in both states, and exiting panel is inert', () => {
+    const opener = renderToStaticMarkup(
+      <QuickNoteListOpenButton isOpen={false} isCompactWindow={false} panelRendered editorMode="checklist" onOpen={noop} />
+    );
+    const exiting = renderToStaticMarkup(<QuickNoteSidebar {...baseSidebar} editorMode="checklist" isExiting />);
+    expect(opener).toContain('aria-label="Hiện danh sách việc cần làm"');
+    expect(opener).toContain(`aria-controls="${QUICK_NOTE_LIST_PANEL_ID}"`);
+    expect(exiting).toContain('aria-label="Danh sách việc cần làm"');
+    expect(exiting).toContain('aria-label="Ẩn danh sách việc cần làm"');
+    expect(exiting).toContain('aria-expanded="false"');
+    expect(exiting).toContain('aria-hidden="true" inert=""');
+  });
+});
+
+describe('Distinct app navigation and Note list integration', () => {
+  const source = (name: string) => fs.readFileSync(path.resolve(import.meta.dirname, '../../../', name), 'utf8');
+
+  it('keeps the app navigation toggle and its keyboard shortcut independent from Note list controls', () => {
+    const appShell = source('components/layout/AppShell.tsx');
+    const note = source('components/notes/QuickNoteWindow.tsx');
+    const list = source('components/notes/quick-note/QuickNoteSidebar.tsx');
+    expect(appShell).toContain('id="buyo-main-navigation"');
+    expect(appShell).toContain('onClick={toggleSidebar}');
+    expect(appShell).toContain('aria-expanded={!isSidebarCollapsed}');
+    expect(appShell).toContain('aria-label={isSidebarCollapsed ? \'Mở rộng thanh điều hướng chính\' : \'Thu gọn thanh điều hướng chính\'}');
+    expect(appShell).toContain('<SFSidebarLeft');
+    expect(note).not.toContain('<SFSidebarLeft');
+    expect(list).not.toContain('<SFSidebarLeft');
+    expect(list).toContain('<SFListBullet size={16}');
+    expect(list).toContain('<SFChevronLeft size={15}');
+  });
+
+  it('wires both visible buttons to shared disclosure state and restores focus on list-only close including Escape/mobile selection', () => {
+    const note = source('components/notes/QuickNoteWindow.tsx');
+    expect(note).toContain('ref={noteListOpenButtonRef}');
+    expect(note).toContain('closeButtonRef={noteListCloseButtonRef}');
+    expect(note).toContain('onOpen={openNoteList}');
+    expect(note).toContain('onClose={closeNoteList}');
+    expect(note).toContain('button.focus({ preventScroll: true })');
+    expect(note).toMatch(/if \(showSidebar && !isCompactWindow\) \{\s*closeNoteList\(\);\s*return;\s*\}\s*handleCloseNote\(\);/);
+    expect(note).toMatch(/if \(isMobileScreen && showSidebar\) \{\s*closeNoteList\(\);/);
+  });
+});

@@ -399,8 +399,13 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
       },
     }).catch((err: unknown) => {
       if (controller.signal.aborted || isAbortError(err)) return;
-      // If we already have a synchronous cached result, keep showing it instead of erroring
-      if (latestResult) return;
+      // Preserve available text, but make an incomplete/failed final pass
+      // visible instead of leaving the UI indefinitely in "Đang bổ sung".
+      if (latestResult) {
+        emitStatus({ ...statusFromLiveTextResult(latestResult), state: 'error',
+          error: 'Chưa hoàn tất lượt quét bổ sung; đang giữ văn bản đã nhận diện.' });
+        return;
+      }
       const message =
         err instanceof Error && err.message
           ? err.message
