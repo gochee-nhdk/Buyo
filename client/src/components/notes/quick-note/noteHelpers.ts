@@ -929,18 +929,53 @@ export const extractPlainText = (html: string): string => {
     .trim();
 };
 
-/** Locked note bodies never participate in discovery until explicitly unlocked. */
+type SearchableNote = Pick<QuickNoteItem, 'title' | 'content' | 'checklistContent' | 'noteType' | 'isLocked' | 'tags' | 'images'>;
+const normalizeNoteSearch = (value: string) => value
+  .toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/\s+/g, ' ').trim();
+
+// The note store replaces updated records. Cache only unprotected records by
+// identity, never cache the bodies of password-protected records.
+const noteSearchIndex = new WeakMap<SearchableNote, string>();
+
+/** Search across title, words, tags and attachment names, tolerating Vietnamese
+ * accents and spacing. Locked bodies and metadata are excluded until unlocked. */
 export const matchesNoteSearch = (
-  note: Pick<QuickNoteItem, 'title' | 'content' | 'checklistContent' | 'noteType' | 'isLocked'>,
+  note: SearchableNote,
   query: string,
   unlocked = false
 ): boolean => {
-  const q = query.trim().toLowerCase();
-  if (!q || (note.title || '').toLowerCase().includes(q)) return true;
+  const q = normalizeNoteSearch(query);
+  if (!q) return true;
+  const tokens = q.split(' ');
+  const title = normalizeNoteSearch(note.title || '');
+  if (tokens.every(token => title.includes(token))) return true;
   if (note.isLocked && !unlocked) return false;
-  const body = note.noteType === 'checklist' ? note.checklistContent || '' : extractPlainText(note.content || '');
-  return body.toLowerCase().includes(q);
+  let index = !note.isLocked ? noteSearchIndex.get(note) : undefined;
+  if (index === undefined) {
+    const body = note.noteType === 'checklist' ? note.checklistContent || '' : extractPlainText(note.content || '');
+    const tags = (note.tags || []).filter(tag => typeof tag === 'string').map(tag => tag.startsWith('#') ? tag : '#' + tag);
+    const imageNames = note.noteType === 'checklist' ? [] : (note.images || []).map(image => image.name || '');
+    index = normalizeNoteSearch([title, body, ...tags, ...imageNames].join(' '));
+    if (!note.isLocked) noteSearchIndex.set(note, index);
+  }
+  return tokens.every(token => index.includes(token));
 };
+
+export type NoteSmartFilter = 'all' | 'pinned' | 'locked' | 'attachments' | 'reminders';
+
+/** Smart views are derived locally and never reveal protected media/reminders. */
+export function matchesNoteSmartFilter(note: QuickNoteItem, filter: NoteSmartFilter, unlocked = false): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'pinned') return Boolean(note.pinned);
+  if (filter === 'locked') return Boolean(note.isLocked);
+  if (note.isLocked && !unlocked) return false;
+  if (filter === 'attachments') {
+    return note.noteType !== 'checklist' && Boolean(note.images?.length ||
+      /<img\b|data-media-type=["']file["']|class=["'][^"']*apple-file-attachment(?:\s|["'])/i.test(note.content || ''));
+  }
+  return Boolean((note.reminderAt && !note.reminderCompleted) || note.taskReminders?.some(reminder => !reminder.reminderCompleted));
+}
 
 export const isWritingDraftContextCurrent = (draft: { noteId: string; sourceHtml: string; originalText: string }, current: {
   noteId: string | null;

@@ -7,60 +7,72 @@ import { getEffectiveReducedMotion, subscribeEffectiveReducedMotion } from '@/li
 let isTransitioning = false;
 let activeViewTransition: { skipTransition?: () => void } | null = null;
 let activeCleanupFn: (() => void) | null = null;
+let activePulse: Animation | null = null;
+let latestRequest = 0;
+let requestedTheme: Theme | null = null;
+
+function applyThemeNow(target: Theme) {
+  document.documentElement.classList.toggle('dark', resolveTheme(target) === 'dark');
+  if (useUiStore.getState().theme !== target) useUiStore.getState().setTheme(target);
+}
+
+/** Snapshot layers must never swallow the next real input. End a running iris
+ * immediately when the user starts a different action, without consuming it. */
+function settleOnInteraction(settle: () => void) {
+  document.addEventListener('pointerdown', settle, true);
+  document.addEventListener('keydown', settle, true);
+  return () => {
+    document.removeEventListener('pointerdown', settle, true);
+    document.removeEventListener('keydown', settle, true);
+  };
+}
 
 /**
  * Executes a hardware-accelerated circular iris theme transition originating
- * directly from the clicked button coordinates, locked at 120 FPS.
+ * directly from the clicked button coordinates; actual frame rate depends on device/browser.
  *
  * - Sáng -> Tối: Vùng tối nở to từ nút bấm lan ra toàn màn hình (circle(0px) -> circle(maxRadius)).
  * - Tối -> Sáng: Bóng tối thu nhỏ dần về lại nút bấm để lộ giao diện sáng (circle(maxRadius) -> circle(0px)).
  *
  * Built on Native View Transitions API with synchronous React DOM flush (flushSync)
- * to guarantee that the old and new snapshots are 100% stable before the animation begins,
- * preventing any premature jumping to the target theme before the iris completes.
+ * to apply the requested theme before the browser captures its new snapshot.
  */
 export const toggleThemeWithIris = (
   targetTheme?: Theme,
   event?: React.MouseEvent | MouseEvent
 ) => {
-  // Always clean up any stale overlay if present
-  const stale = document.querySelectorAll('#theme-iris-overlay, #theme-iris-orb');
-  stale.forEach((el) => el.remove());
+  const { theme } = useUiStore.getState();
+  // A second click can arrive before the first native snapshot callback.
+  // Toggle relative to the last requested theme, not stale persisted state.
+  const previousTarget = requestedTheme ?? theme;
+  const currentResolved = resolveTheme(theme);
+  const nextTarget: Theme = targetTheme || (resolveTheme(previousTarget) === 'dark' ? 'light' : 'dark');
+  const nextResolved = resolveTheme(nextTarget);
+  const interrupted = isTransitioning;
+  const request = ++latestRequest;
 
-  // If user clicks rapidly while a transition is mid-flight, skip the old transition cleanly
-  // instead of dropping the click or causing a visual hitch.
-  if (isTransitioning) {
-    try {
-      activeViewTransition?.skipTransition?.();
-    } catch {
-      // ignore
-    }
+  if (interrupted) {
+    try { activeViewTransition?.skipTransition?.(); } catch { /* optional browser API */ }
+    activeViewTransition = null;
     activeCleanupFn?.();
   }
-
-  const { theme, setTheme } = useUiStore.getState();
-  const currentResolved = resolveTheme(theme);
-  const nextTarget: Theme = targetTheme || (currentResolved === 'dark' ? 'light' : 'dark');
-  const nextResolved = resolveTheme(nextTarget);
-
-  if (currentResolved === nextResolved) {
-    setTheme(nextTarget);
+  activePulse?.cancel();
+  activePulse = null;
+  requestedTheme = nextTarget;
+  // Do not start another snapshot animation over a partially captured frame.
+  // The final theme is committed immediately when interrupted or motion is reduced.
+  if (getEffectiveReducedMotion()) {
+    applyThemeNow(nextTarget);
+    requestedTheme = null;
+    return;
+  }
+  if (interrupted || currentResolved === nextResolved) {
+    applyThemeNow(nextTarget);
+    requestedTheme = null;
     return;
   }
 
   const isGoingDark = nextResolved === 'dark';
-
-  // Snap the theme when either manual or opted-in system motion reduction is effective.
-  if (getEffectiveReducedMotion()) {
-    const root = document.documentElement;
-    if (isGoingDark) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    setTheme(nextTarget);
-    return;
-  }
 
   // Determine button origin coordinates (x, y) and trigger tactile spring pulse on button
   let x = window.innerWidth - 60;
@@ -107,10 +119,15 @@ export const toggleThemeWithIris = (
         ],
         { duration: 360, easing: motionTokens.easing.spring }
       );
+      activePulse = pulse;
       const stopWatching = subscribeEffectiveReducedMotion(() => {
         if (getEffectiveReducedMotion()) pulse.cancel();
       });
-      void pulse.finished.then(stopWatching, stopWatching);
+      const finishPulse = () => {
+        stopWatching();
+        if (activePulse === pulse) activePulse = null;
+      };
+      void pulse.finished.then(finishPulse, finishPulse);
     } catch {
       // ignore if animations unsupported
     }
@@ -124,21 +141,22 @@ export const toggleThemeWithIris = (
     ) + 36;
 
   if (typeof document.startViewTransition === 'function') {
-    runViewTransition(x, y, endRadius, isGoingDark, nextTarget);
+    runViewTransition(x, y, endRadius, isGoingDark, nextTarget, request);
   } else {
-    runGpuOverlayFallback(x, y, endRadius, isGoingDark, nextTarget);
+    runGpuOverlayFallback(x, y, endRadius, isGoingDark, nextTarget, request);
   }
 };
 
 /**
- * 120 FPS Native View Transitions implementation with guaranteed completion
+ * Native View Transitions implementation with bounded cleanup
  */
 function runViewTransition(
   x: number,
   y: number,
   endRadius: number,
   isGoingDark: boolean,
-  nextTarget: Theme
+  nextTarget: Theme,
+  request: number
 ) {
   isTransitioning = true;
   const root = document.documentElement;
@@ -162,14 +180,17 @@ function runViewTransition(
 
   // Signal CSS whether this transition is to-dark or to-light for z-index layering and declarative CSS animation
   root.dataset.themeTransition = isGoingDark ? 'to-dark' : 'to-light';
+  root.dataset.themeCapturing = 'true';
 
   let hasCleanedUp = false;
   let safetyTimer: ReturnType<typeof setTimeout> | null = null;
   let stopWatching = () => {};
+  let stopInteraction = () => {};
   const cleanup = () => {
     if (hasCleanedUp) return;
     hasCleanedUp = true;
     stopWatching();
+    stopInteraction();
     if (safetyTimer !== null) {
       clearTimeout(safetyTimer);
       safetyTimer = null;
@@ -178,40 +199,41 @@ function runViewTransition(
       activeCleanupFn = null;
     }
     delete root.dataset.themeTransition;
+    delete root.dataset.themeCapturing;
     root.style.removeProperty('--iris-x');
     root.style.removeProperty('--iris-y');
     root.style.removeProperty('--iris-r');
     root.style.removeProperty('--iris-duration');
     root.style.removeProperty('--iris-easing');
     isTransitioning = false;
+    if (latestRequest === request) requestedTheme = null;
   };
   activeCleanupFn = cleanup;
 
   // Fail-safe guard: guaranteed cleanup within duration + buffer
-  safetyTimer = setTimeout(cleanup, durationMs + 600);
+  const settle = () => {
+    if (hasCleanedUp || latestRequest !== request) return;
+    try { activeViewTransition?.skipTransition?.(); } catch { /* optional browser API */ }
+    applyThemeNow(nextTarget);
+    cleanup();
+  };
+  safetyTimer = setTimeout(settle, durationMs + 600);
 
   try {
     const transition = document.startViewTransition(() => {
-      // Synchronous DOM flush: guarantees React finishes 100% of UI reconciliation
-      // BEFORE the browser captures the new snapshot. CSS @keyframes iris-reveal / iris-conceal
-      // then drives the GPU clip-path from Frame 0 with zero JS microtask race.
-      flushSync(() => {
-        if (isGoingDark) {
-          root.classList.add('dark');
-        } else {
-          root.classList.remove('dark');
-        }
-        useUiStore.getState().setTheme(nextTarget);
-      });
+      if (latestRequest !== request || hasCleanedUp) return;
+      // Flush the requested theme before the browser captures its new snapshot.
+      flushSync(() => applyThemeNow(nextTarget));
     });
     activeViewTransition = transition;
+    stopInteraction = settleOnInteraction(settle);
     stopWatching = subscribeEffectiveReducedMotion(() => {
-      if (!getEffectiveReducedMotion()) return;
-      // Native skipTransition still runs its update callback, so the requested
-      // theme is applied even though the iris is cut short.
-      transition.skipTransition?.();
-      cleanup();
+      if (getEffectiveReducedMotion()) settle();
     });
+    // Freeze nested transitions only during capture, not the entire iris.
+    void Promise.resolve(transition.ready).then(() => {
+      if (latestRequest === request && !hasCleanedUp) delete root.dataset.themeCapturing;
+    }, () => {});
 
     Promise.resolve(transition.finished)
       .catch(() => {})
@@ -219,28 +241,30 @@ function runViewTransition(
         if (activeViewTransition === transition) {
           activeViewTransition = null;
         }
+        if (!hasCleanedUp && latestRequest === request) applyThemeNow(nextTarget);
         cleanup();
       });
   } catch {
     activeViewTransition = null;
     cleanup();
-    runGpuOverlayFallback(x, y, endRadius, isGoingDark, nextTarget);
+    if (latestRequest !== request) return;
+    requestedTheme = nextTarget;
+    runGpuOverlayFallback(x, y, endRadius, isGoingDark, nextTarget, request);
   }
 }
 
 /**
- * Bulletproof GPU-accelerated Iris Overlay fallback for environments without View Transitions
+ * GPU-accelerated Iris Overlay fallback for environments without View Transitions
  */
 function runGpuOverlayFallback(
   x: number,
   y: number,
   endRadius: number,
   isGoingDark: boolean,
-  nextTarget: Theme
+  nextTarget: Theme,
+  request: number
 ) {
   isTransitioning = true;
-  const root = document.documentElement;
-
   const overlay = document.createElement('div');
   overlay.id = 'theme-iris-overlay';
   overlay.style.position = 'fixed';
@@ -260,14 +284,15 @@ function runGpuOverlayFallback(
   let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
   let removed = false;
   let stopWatching = () => {};
+  let stopInteraction = () => {};
   const applyTheme = () => {
-    root.classList.toggle('dark', isGoingDark);
-    useUiStore.getState().setTheme(nextTarget);
+    if (!removed && latestRequest === request) applyThemeNow(nextTarget);
   };
   const removeOverlay = () => {
     if (removed) return;
     removed = true;
     stopWatching();
+    stopInteraction();
     if (fallbackTimer !== null) clearTimeout(fallbackTimer);
     if (frameId !== null) cancelAnimationFrame(frameId);
     animation?.cancel();
@@ -276,17 +301,18 @@ function runGpuOverlayFallback(
     if (activeCleanupFn === removeOverlay) {
       activeCleanupFn = null;
       isTransitioning = false;
+      if (latestRequest === request) requestedTheme = null;
     }
   };
   activeCleanupFn = removeOverlay;
-  fallbackTimer = setTimeout(() => {
+  const settle = () => {
     applyTheme();
     removeOverlay();
-  }, 1100);
+  };
+  fallbackTimer = setTimeout(settle, 1100);
+  stopInteraction = settleOnInteraction(settle);
   stopWatching = subscribeEffectiveReducedMotion(() => {
-    if (!getEffectiveReducedMotion()) return;
-    applyTheme();
-    removeOverlay();
+    if (getEffectiveReducedMotion()) settle();
   });
 
   const play = (frames: string[], duration: number, easing: string, onFinish: () => void) => {

@@ -13,7 +13,6 @@ import {
   SFArrowDownDocument,
   SFMoonFill,
   SFSunMaxFill,
-  SFSidebarLeft,
   AppleNotesBadge,
 } from '@/components/ui/AppleIcon';
 import { SFLock, SFExclamationmarkTriangleFill } from 'sf-symbols-lib';
@@ -50,6 +49,7 @@ import { usePOStore } from '@/stores/po-store';
 import { SETTINGS_RESTORED_EVENT } from '@/lib/backupConstants';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
+import { SidebarToggleButton } from '@/components/ui/SidebarToggleButton';
 import { motionTokens, useReducedMotion } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
@@ -820,17 +820,13 @@ export const AppShell: React.FC = () => {
           </button>
 
           {/* Apple Sidebar Toggle Toolbar Button */}
-          <button
-            type="button"
+          <SidebarToggleButton
             onClick={toggleSidebar}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-[#555558] dark:text-[#a1a1a6] hover:text-[#0088FF] dark:hover:text-[#0091FF] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 shrink-0"
             title={isSidebarCollapsed ? 'Mở rộng thanh điều hướng chính (Ctrl+\\)' : 'Thu gọn thanh điều hướng chính (Ctrl+\\)'}
             aria-label={isSidebarCollapsed ? 'Mở rộng thanh điều hướng chính' : 'Thu gọn thanh điều hướng chính'}
             aria-expanded={!isSidebarCollapsed}
             aria-controls="buyo-main-navigation"
-          >
-            <SFSidebarLeft size={16} className={`transition-transform duration-popover ease-spring ${isSidebarCollapsed ? 'rotate-180' : ''}`} />
-          </button>
+          />
         </div>
 
         {/* Navigation Items - Native macOS Sidebar Styling with fluid sliding active indicator */}

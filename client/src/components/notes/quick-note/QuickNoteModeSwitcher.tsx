@@ -22,6 +22,18 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
       orientation: 'horizontal',
     });
 
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+      let target: 'note' | 'checklist';
+      if (event.key === 'Home') target = 'note';
+      else if (event.key === 'End') target = 'checklist';
+      else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+        target = isChecklistActive ? 'note' : 'checklist';
+      } else return;
+      event.preventDefault();
+      trackRef.current?.querySelector<HTMLButtonElement>(`[data-tab-id="${target}"]`)?.focus({ preventScroll: true });
+      onSwitchMode(target);
+    };
+
     return (
       <div
         className={cn(
@@ -33,6 +45,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
           ref={trackRef}
           role="tablist"
           aria-label="Chế độ ghi chú"
+          onKeyDown={handleKeyDown}
           className="relative grid grid-cols-2 w-full h-[26px] items-center rounded-full"
         >
           <div
@@ -45,6 +58,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
             type="button"
             role="tab"
             aria-selected={!isChecklistActive}
+            tabIndex={!isChecklistActive ? 0 : -1}
             data-tab-id="note"
             onClick={() => onSwitchMode('note')}
             className={cn(
@@ -71,6 +85,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
             type="button"
             role="tab"
             aria-selected={isChecklistActive}
+            tabIndex={isChecklistActive ? 0 : -1}
             data-tab-id="checklist"
             onClick={() => onSwitchMode('checklist')}
             className={cn(

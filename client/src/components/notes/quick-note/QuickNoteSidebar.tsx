@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   SFSquareAndPencil,
-  SFListBullet,
-  SFChevronLeft,
   SFMagnifyingglass,
   SFXmark,
   SFLock,
@@ -12,15 +10,23 @@ import {
   SFClock,
 } from 'sf-symbols-lib';
 import { cn } from '@/lib/utils';
+import { SidebarToggleButton } from '@/components/ui/SidebarToggleButton';
 import type { QuickNoteItem } from '@/types/workspace';
-import { formatNotePreview } from './noteHelpers';
+import { formatNotePreview, matchesNoteSmartFilter, type NoteSmartFilter } from './noteHelpers';
 
 export const QUICK_NOTE_LIST_PANEL_ID = 'quick-note-list-panel';
 
 type NoteListMode = 'text' | 'checklist';
+const SMART_FILTERS: ReadonlyArray<{ id: NoteSmartFilter; label: string }> = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'pinned', label: 'Đã ghim' },
+  { id: 'locked', label: 'Đã khóa' },
+  { id: 'attachments', label: 'Có tệp' },
+  { id: 'reminders', label: 'Nhắc việc' },
+];
 const listLabel = (mode: NoteListMode) => mode === 'checklist' ? 'danh sách việc cần làm' : 'danh sách ghi chú';
 
-/** The closed-state opener is a list affordance, never a second close control.
+/** The closed-state opener uses the shared sidebar affordance, never a second close control.
  * When the panel is open its own header supplies the only close control. */
 export const QuickNoteListOpenButton = React.forwardRef<HTMLButtonElement, {
   isOpen: boolean;
@@ -32,18 +38,15 @@ export const QuickNoteListOpenButton = React.forwardRef<HTMLButtonElement, {
   if (isOpen || isCompactWindow) return null;
   const label = `Hiện ${listLabel(editorMode)}`;
   return (
-    <button
+    <SidebarToggleButton
       ref={ref}
-      type="button"
+      compact
       onClick={onOpen}
       aria-label={label}
       title={label}
       aria-expanded={false}
       aria-controls={panelRendered ? QUICK_NOTE_LIST_PANEL_ID : undefined}
-      className="w-9 h-9 sm:w-7 sm:h-7 shrink-0 rounded-lg flex items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 hover:scale-105 active:scale-90 transition-[transform,background-color,color] duration-hover ease-spring touch-manipulation cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
-    >
-      <SFListBullet size={16} aria-hidden="true" />
-    </button>
+    />
   );
 });
 QuickNoteListOpenButton.displayName = 'QuickNoteListOpenButton';
@@ -84,6 +87,13 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
     onTogglePinNote,
     onRequestDeleteNote,
   }) => {
+    const [smartFilters, setSmartFilters] = React.useState<Record<NoteListMode, NoteSmartFilter>>({ text: 'all', checklist: 'all' });
+    const smartFilter = smartFilters[editorMode];
+    const setSmartFilter = (id: NoteSmartFilter) => setSmartFilters(prev => ({ ...prev, [editorMode]: id }));
+    const visibleNotes = React.useMemo(() => smartFilter === 'all' ? filteredNotes :
+      filteredNotes.filter(note => matchesNoteSmartFilter(note, smartFilter, unlockedNoteIds.includes(note.id))),
+      [filteredNotes, smartFilter, unlockedNoteIds]);
+    const hasSearchFilter = Boolean(searchTerm.trim() || smartFilter !== 'all');
     return (
       <>
         {isMobileScreen && <div
@@ -114,7 +124,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                   {editorMode === 'checklist' ? 'Việc cần làm' : 'Ghi chú'}
                 </h4>
                 <span className="px-1.5 py-0.5 rounded-md text-[11px] font-medium text-[#86868b] dark:text-[#98989f] tabular-nums shrink-0">
-                  {filteredNotes.length}
+                  {visibleNotes.length}{smartFilter !== 'all' && `/${filteredNotes.length}`}
                 </span>
               </div>
 
@@ -129,18 +139,15 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                   <SFSquareAndPencil size={15} />
                 </button>
 
-                <button
+                <SidebarToggleButton
                   ref={closeButtonRef}
-                  type="button"
+                  compact
                   onClick={onClose}
-                  className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-92 transition-[transform,background-color,color] duration-hover ease-spring touch-manipulation cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
                   title={`Ẩn ${listLabel(editorMode)}`}
                   aria-label={`Ẩn ${listLabel(editorMode)}`}
                   aria-controls={QUICK_NOTE_LIST_PANEL_ID}
                   aria-expanded={!isExiting}
-                >
-                  <SFChevronLeft size={15} aria-hidden="true" />
-                </button>
+                />
               </div>
             </div>
 
@@ -151,10 +158,11 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
               />
               <input
                 type="text"
-                placeholder={editorMode === 'checklist' ? 'Tìm danh sách việc' : 'Tìm ghi chú'}
+                placeholder={editorMode === 'checklist' ? 'Tìm danh sách việc' : 'Tìm ghi chú, #tag, tệp…'}
+                aria-label={editorMode === 'checklist' ? 'Tìm danh sách việc' : 'Tìm ghi chú, thẻ và tệp'}
                 value={searchTerm}
                 onChange={(e) => onSearchChange(e.target.value)}
-                className="w-full h-9 sm:h-8 pl-8 pr-7 rounded-[9px] text-[16px] sm:text-[12.5px] bg-black/[0.045] dark:bg-white/[0.08] border-0 focus:bg-white dark:focus:bg-[#26262c] apple-input-focus text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b]"
+                className="w-full h-9 sm:h-8 pl-8 pr-7 rounded-[9px] text-[16px] sm:text-[12.5px] bg-black/[0.045] dark:bg-white/[0.08] border-0 focus:bg-white dark:focus:bg-[#26262c] apple-input-focus text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-fm-textSecondary apple-input-recessed"
               />
               {searchTerm && (
                 <button
@@ -167,25 +175,43 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                 </button>
               )}
             </div>
+            <div role="group" aria-label="Lọc nhanh ghi chú" className="flex flex-wrap gap-1.5">
+              {SMART_FILTERS.filter(filter => editorMode !== 'checklist' || filter.id !== 'attachments').map(filter => (
+                <button
+                  key={filter.id}
+                  type="button"
+                  aria-pressed={smartFilter === filter.id}
+                  onClick={() => setSmartFilter(filter.id)}
+                  className={cn(
+                    'min-h-7 [@media(pointer:coarse)]:min-h-11 px-2.5 rounded-pill text-[11.5px] font-semibold transition-[background-color,color,transform] duration-hover ease-spring active:scale-95 touch-manipulation cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50',
+                    smartFilter === filter.id
+                      ? 'apple-chip-active bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64b5ff]'
+                      : 'apple-chip-raised text-fm-textPrimary'
+                  )}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div
             className="flex-1 overflow-y-auto overscroll-y-contain touch-pan-y px-2 py-2 space-y-0.5 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20"
             style={{ contain: 'layout' }}
           >
-            {filteredNotes.length === 0 ? (
+            {visibleNotes.length === 0 ? (
               <div className="py-10 px-4 text-center">
                 <p className="text-[13px] font-medium text-[#555558] dark:text-[#a1a1a6]">
-                  {searchTerm.trim()
+                  {hasSearchFilter
                     ? 'Không tìm thấy kết quả phù hợp'
                     : editorMode === 'checklist'
                       ? 'Chưa có danh sách việc nào'
                       : 'Chưa có ghi chú nào'}
                 </p>
-                {searchTerm.trim() && (
+                {hasSearchFilter && (
                   <button
                     type="button"
-                    onClick={() => onSearchChange('')}
+                    onClick={() => { onSearchChange(''); setSmartFilter('all'); }}
                     className="mt-2 px-3 py-1 rounded-full text-[12px] font-medium text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/10 hover:bg-[#0071e3]/18 transition-colors cursor-pointer"
                   >
                     Xóa bộ lọc
@@ -193,19 +219,19 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                 )}
               </div>
             ) : (
-              filteredNotes.map((note) => {
+              visibleNotes.map((note) => {
                 const isSelected = note.id === activeNoteId;
                 const isChecklistNote = note.noteType === 'checklist';
                 const isUnlocked = unlockedNoteIds.includes(note.id);
                 const isLockedAndHidden = note.isLocked && !isUnlocked;
-                const hasNoteReminder = Boolean(note.reminderAt && !note.reminderCompleted);
-                const hasTaskReminder = Boolean((note.taskReminders || []).some((tr) => !tr.reminderCompleted));
+                const hasNoteReminder = !isLockedAndHidden && Boolean(note.reminderAt && !note.reminderCompleted);
+                const hasTaskReminder = !isLockedAndHidden && Boolean((note.taskReminders || []).some((tr) => !tr.reminderCompleted));
 
                 let checklistSnippet = '';
                 let checklistTotalCount = 0;
                 let checklistDoneCount = 0;
                 let checklistPercentVal = 0;
-                if (isChecklistNote) {
+                if (isChecklistNote && !isLockedAndHidden) {
                   const plain = (note.checklistContent || note.content || '').replace(/<[^>]+>/g, '\n');
                   const lines = plain.split('\n');
                   const checklistTasks = lines

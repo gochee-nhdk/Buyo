@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, startTransition, useDeferredValue } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useDeferredValue } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { createPortal } from 'react-dom';
 import { buildSafeZaloUrl, cn } from '@/lib/utils';
@@ -276,7 +276,6 @@ export const QuickNoteWindow: React.FC = () => {
       changeNoteAppearanceNote: s.changeNoteAppearanceNote,
     }))
   );
-  const persistedSaveStatus = useNoteStore((state) => activeNoteId ? state.noteSaveStatuses[activeNoteId] ?? 'saved' : 'saved');
   const reducedMotion = useReducedMotion();
   const windowPresence = useAnimatedPresence(isOpen, motionTokens.duration.exit);
 
@@ -853,12 +852,11 @@ export const QuickNoteWindow: React.FC = () => {
   const localContentRef = useRef('');
   const localChecklistRef = useRef(''); // Ref riêng cho checklist
   const activeNoteIdRef = useRef<string | null>(null);
+  const pendingModeCreateRef = useRef(new Set<'note' | 'checklist'>());
   const lastEditorRangeRef = useRef<Range | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveStatus = persistedSaveStatus === 'saved' && (titleDebounceTimerRef.current || debounceTimerRef.current)
-    ? 'dirty'
-    : persistedSaveStatus;
+
   const charCountSpanRef = useRef<HTMLSpanElement | null>(null);
   const [hiddenZaloPhones] = useState<Set<string>>(() => {
     try {
@@ -1209,6 +1207,10 @@ export const QuickNoteWindow: React.FC = () => {
       return textNotes[0] || null;
     }
   }, [notes, activeTextNoteId, activeChecklistId, activeNoteId, editorMode]);
+  const persistedSaveStatus = useNoteStore((state) => activeNote ? state.noteSaveStatuses[activeNote.id] ?? 'saved' : 'saved');
+  const saveStatus = persistedSaveStatus === 'saved' && (titleDebounceTimerRef.current || debounceTimerRef.current)
+    ? 'dirty'
+    : persistedSaveStatus;
   const isNoteLocked = Boolean(activeNote?.isLocked && !unlockedNoteIds.includes(activeNote?.id || ''));
 
   // Exactly one real vertical scrollbar, even if the keyboard or voice HUD
@@ -1978,51 +1980,28 @@ export const QuickNoteWindow: React.FC = () => {
     handleDiscardAiDraft();
     savePendingDraft(activeNoteIdRef.current);
 
-    // Drop the previous editor's live DOM immediately; the next mode is hydrated
-    // only from its own store fields by the active-note synchronization effect.
-    if (editorRef.current) editorRef.current.replaceChildren();
+    // Keep the mode, selected record and draft in the same urgent commit.
+    // The shared spring is visual only; neither input nor draft ownership waits for it.
     lastHydratedKeyRef.current = '';
-    localContentRef.current = '';
-
-    if (isTargetChecklist) {
-      const checklistNotes = notes.filter((n) => n.noteType === 'checklist');
-      startTransition(() => {
-        setLocalContent('');
-        setEditorMode('checklist');
-        setTypeFilter('checklist');
-        setLocalChecklist('- [ ] ');
-        localChecklistRef.current = '- [ ] ';
-        if (checklistNotes.length > 0) {
-          const targetId = (activeChecklistId && checklistNotes.some((n) => n.id === activeChecklistId))
-            ? activeChecklistId
-            : checklistNotes[0].id;
-          activeNoteIdRef.current = null; // Bắt buộc re-sync toàn bộ state ngăn to-do
-          selectNote(targetId);
-        }
-      });
-      if (checklistNotes.length === 0) {
-        activeNoteIdRef.current = null;
-        await createNote('checklist');
-      }
+    const candidates = notes.filter((n) => isTargetChecklist ? n.noteType === 'checklist' : n.noteType !== 'checklist');
+    const preferredId = isTargetChecklist ? activeChecklistId : activeTextNoteId;
+    const targetId = candidates.find((n) => n.id === preferredId)?.id ?? candidates[0]?.id;
+    setEditorMode(isTargetChecklist ? 'checklist' : 'text');
+    setTypeFilter(isTargetChecklist ? 'checklist' : 'note');
+    if (targetId) {
+      selectNote(targetId);
     } else {
-      const textNotes = notes.filter((n) => n.noteType !== 'checklist');
-      startTransition(() => {
-        setLocalContent('');
-        setEditorMode('text');
-        setTypeFilter('note');
-        setLocalChecklist('- [ ] ');
-        localChecklistRef.current = '- [ ] ';
-        if (textNotes.length > 0) {
-          const targetId = (activeTextNoteId && textNotes.some((n) => n.id === activeTextNoteId))
-            ? activeTextNoteId
-            : textNotes[0].id;
-          activeNoteIdRef.current = null; // Bắt buộc re-sync toàn bộ state ngăn ghi chú
-          selectNote(targetId);
-        }
-      });
-      if (textNotes.length === 0) {
-        activeNoteIdRef.current = null;
-        await createNote('note');
+      // Creating a missing mode is asynchronous; keep it independent of the
+      // old record and let the normal selection effect hydrate the new ID.
+      activeNoteIdRef.current = null;
+      if (pendingModeCreateRef.current.has(targetMode)) return;
+      pendingModeCreateRef.current.add(targetMode);
+      try {
+        await createNote(targetMode);
+      } catch {
+        toast.error('Chưa tạo được ghi chú. Bạn có thể thử lại.');
+      } finally {
+        pendingModeCreateRef.current.delete(targetMode);
       }
     }
   };
@@ -3397,8 +3376,9 @@ export const QuickNoteWindow: React.FC = () => {
     handleCloseNote,
   ]);
 
-  // Sync local draft when active note switches or editorMode switches
-  useEffect(() => {
+  // Sync the selected record and its local draft before the next paint; a new
+  // title, checklist or HTML must never appear with the previous record.
+  useLayoutEffect(() => {
     if (activeNote) {
       const modeMismatch = (activeNote.noteType === 'checklist' && editorMode !== 'checklist') ||
                            (activeNote.noteType !== 'checklist' && editorMode === 'checklist');
@@ -3518,7 +3498,8 @@ export const QuickNoteWindow: React.FC = () => {
   useLayoutEffect(() => {
     if (isOpen && editorMode === 'text' && !isNoteLocked && editorRef.current) {
       if (document.activeElement === editorRef.current) return;
-      const source = localContentRef.current || activeNote?.content || '';
+      const source = activeNote && activeNoteIdRef.current === activeNote.id
+        ? localContentRef.current : activeNote?.content || '';
       const html = ensureHtml(source, activeNote?.images);
       const hydrationKey = `${activeNote?.id || ''}:${html}`;
       if (lastHydratedKeyRef.current !== hydrationKey || editorRef.current.childNodes.length === 0) {

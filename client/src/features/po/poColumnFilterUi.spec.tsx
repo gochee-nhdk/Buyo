@@ -1,11 +1,19 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
-import { PONoteOnlyFilter } from './POColumnFilterPopover';
+import { POColumnFilterPopover, PONoteOnlyFilter, type POColumnFilterPopoverProps } from './POColumnFilterPopover';
 import { POListSection, POSupplierSection } from './POViewSections';
 import { pickPODateRange } from './poColumnFilterUiUtils';
 import { buildPoSeriesBuckets, createPoNumberMatcher, EMPTY_PO_NUMBER_FILTER, matchesPoNumberFilter } from './poNumberFilterUtils';
+
+vi.mock('@/hooks/useAnchoredPopover', () => ({
+  useAnchoredPopover: () => ({ top: 60, left: 20, width: 304, maxHeight: 600, placement: 'bottom', originX: '20px', originY: 'top' }),
+}));
+vi.mock('react-dom', async (importOriginal) => ({
+  ...await importOriginal<typeof import('react-dom')>(),
+  createPortal: (children: React.ReactNode) => children,
+}));
 
 const noop = () => {};
 const shared = {
@@ -18,7 +26,63 @@ const shared = {
   onToggleCheck: noop, onDragStartPO: noop, onQuickMarkReceived: noop, onToggleUnreceivedChecked: noop,
 };
 
+const popoverProps: POColumnFilterPopoverProps = {
+  openPopover: 'poNumber', anchorEl: null, popoverRef: { current: null },
+  sortKey: null, sortDir: 'asc', onSetSort: noop,
+  counts: {
+    total: 433, needsReview: 0, withNotes: 433, uncheckedPending: 0, checkedUnreceived: 0,
+    date: { all: 433, today: 0, next_7_days: 0, this_month: 0, overdue: 0 },
+    amount: { all: 433, under_5m: 0, '5m_20m': 0, '20m_50m': 0, over_50m: 0 },
+    status: { overdue: 0, due_today: 0, scheduled: 0, partially_received: 0, received: 0, cancelled: 0 },
+    byDate: {},
+  },
+  uniqueBranches: [], branchFilter: 'all', setBranchFilter: noop,
+  filteredVendors: [], vendorFilter: 'all', setVendorFilter: noop, vendorSearch: '', setVendorSearch: noop,
+  datePreset: 'all', setDatePreset: noop, dateFrom: '', setDateFrom: noop, dateTo: '', setDateTo: noop,
+  amountTier: 'all', setAmountTier: noop, statusFilters: [], onToggleStatus: noop, onClearStatus: noop,
+  checkFilter: 'all', setCheckFilter: noop, poNumberFilter: EMPTY_PO_NUMBER_FILTER, setPoNumberFilter: noop,
+  poSeriesBuckets: [{ prefix: '122xxx', count: 5 }, { prefix: '128xxx', count: 1 }],
+  poNumericBounds: { min: '122879', max: '128116' }, onClose: noop,
+};
+function renderPopover(overrides: Partial<POColumnFilterPopoverProps> = {}) {
+  // Placement and portal mounting are the only browser-specific boundaries here.
+  vi.stubGlobal('document', { body: {} });
+  try {
+    return renderToStaticMarkup(<POColumnFilterPopover {...popoverProps} {...overrides} />);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}
+function labelClass(html: string, label: string) {
+  return html.match(new RegExp('<(?:div|span) class="([^"]+)"[^>]*>' + label + '<'))?.[1];
+}
+
 describe('PO filter design and interaction', () => {
+  it('renders all number range and series labels in the same readable primary type as app form labels', () => {
+    const html = renderPopover();
+    for (const label of ['Khoảng số PO', 'Từ số', 'Đến số', 'Đầu số']) {
+      const classes = labelClass(html, label);
+      expect(classes, label).toContain('text-fm-textPrimary');
+      expect(classes, label).toContain('font-semibold');
+      expect(classes, label).toContain('text-[12px]');
+      expect(classes, label).not.toContain('text-[#6e6e73]');
+    }
+    expect(html.match(/placeholder:text-fm-textPrimary\/70/g)).toHaveLength(3);
+    expect(html).toContain('placeholder="122879"');
+    expect(html).toContain('placeholder="128116"');
+  });
+  it('keeps inactive date endpoint labels primary and zero-count filters fully legible and actionable', () => {
+    const calendar = renderPopover({ openPopover: 'deliveryDate', datePreset: 'custom' });
+    expect(labelClass(calendar, 'Từ ngày')).toContain('text-[#0066cc]');
+    expect(labelClass(calendar, 'Đến ngày')).toContain('text-fm-textPrimary');
+    for (const [openPopover, label] of [['deliveryDate', 'Giao hôm nay'], ['grandTotal', 'Dưới 5 triệu'], ['status', 'Quá hạn']] as const) {
+      const html = renderPopover({ openPopover });
+      const row = Array.from(html.matchAll(/<button[^>]*>[\s\S]*?<\/button>/g), m => m[0]).find(btn => btn.includes('>' + label + '<'));
+      expect(row, label).toContain('text-fm-textPrimary');
+      expect(row, label).toContain('aria-pressed="false"');
+      expect(row, label).not.toContain('disabled=""');
+    }
+  });
   it('renders the shared green switch, count, checked state and subtle surface', () => {
     const html = renderToStaticMarkup(<PONoteOnlyFilter checked count={430} onChange={noop} />);
     expect(html).toContain('role="switch"');

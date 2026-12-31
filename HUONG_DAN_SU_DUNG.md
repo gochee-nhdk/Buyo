@@ -110,7 +110,8 @@ Lưu trữ an toàn toàn bộ tài khoản tác nghiệp nội bộ (ERP, SAP, 
 Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để mở **Ghi chú nhanh**:
 
 ### Danh sách Notes và To-do
-- Khi danh sách ghi chú đang đóng, bấm biểu tượng danh sách trong thanh tiêu đề Notes để mở. Khi danh sách mở, chỉ có một nút thu gọn ở đầu danh sách; nút điều hướng chính của app vẫn hoạt động độc lập.
+- Khi danh sách ghi chú đang đóng, bấm biểu tượng panel sidebar trong thanh tiêu đề Notes để mở. Nút mở/thu gọn dùng cùng biểu tượng với thanh điều hướng chính, không xoay biểu tượng. Khi danh sách mở, chỉ có một nút thu gọn ở đầu danh sách; nút điều hướng chính của app vẫn hoạt động độc lập. Dùng phím mũi tên hoặc Home/End để đổi Notes/To-do. Khi chuyển nhanh, tiêu đề và nội dung luôn đi cùng ghi chú được chọn.
+- Tìm nhanh trong sidebar bằng từ khóa có dấu hoặc không dấu, nhiều từ, #tag hoặc tên tệp/ảnh; dùng các chip **Đã ghim**, **Đã khóa**, **Có tệp**, **Nhắc việc** để thu hẹp. Kết hợp bộ lọc với tìm kiếm và bấm **Xóa bộ lọc** nếu không có kết quả. Nội dung/tệp/nhắc việc của ghi chú đang khóa không được tìm hoặc lọc cho tới khi mở khóa.
 - Với To-do dài, cuộn chuột hoặc vuốt ngay trong vùng danh sách để xem các việc bên dưới. Trên cửa sổ thấp hoặc khi bàn phím di động mở, vùng ghi chú chuyển sang một khung cuộn đầy đủ. Dùng Page Up/Page Down hoặc Home/End khi vùng danh sách đang được focus.
 
 ### Tách biệt Ảnh (Thiết bị / Camera) và Đính kèm tệp
@@ -225,4 +226,4 @@ Hạn mức trong Cài đặt chỉ là ước tính. Một giao dịch có th�
 
 **Chuyển động:** Chọn liên tiếp các tab trong Bàn làm việc, Cài đặt, PO, Notes hoặc trình sửa ảnh sẽ tiếp nối chuyển động của chỉ báo đang chạy. Trên màn hình hẹp, tab bị che sẽ tự cuộn ngang trong thanh chọn, không tự cuộn trang dọc. Tùy chọn giảm chuyển động và Chế độ máy yếu bỏ thời gian chờ đóng bảng thu gọn.
 
-**Bộ lọc cột PO:** Nhấn tên cột để sắp xếp, tìm/dán số PO, nhập khoảng số hoặc chọn đầu số. Cần gạt **Chỉ đơn có ghi chú** bật màu xanh lá và vẫn có thể tắt khi không có kết quả. Nếu không tìm thấy đơn, bảng vẫn giữ bộ lọc để tiếp tục nhập/chỉnh sửa. Với khoảng ngày giao tuỳ chỉnh, chọn ngày đầu rồi ngày cuối; có thể chọn ngược thứ tự. Dùng **Đặt lại bộ lọc cột này** để trả về mặc định, không xóa đơn hàng.
+**Bộ lọc cột PO:** Nhấn tên cột để sắp xếp, tìm/dán số PO, nhập khoảng số hoặc chọn đầu số. Các tiêu đề nhóm và nhãn khoảng số/ngày có màu chữ chính đồng nhất với form; số gợi ý và số đếm có màu phụ. Cần gạt **Chỉ đơn có ghi chú** bật màu xanh lá và vẫn có thể tắt khi không có kết quả. Nếu không tìm thấy đơn, bảng vẫn giữ bộ lọc để tiếp tục nhập/chỉnh sửa. Với khoảng ngày giao tuỳ chỉnh, chọn ngày đầu rồi ngày cuối; có thể chọn ngược thứ tự. Dùng **Đặt lại bộ lọc cột này** để trả về mặc định, không xóa đơn hàng.
