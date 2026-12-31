@@ -96,8 +96,8 @@ function parseSafeAudioDataUrl(dataUrl) {
 function getGeminiGenerateContentEndpoints(apiKey) {
   if (isVertexExpressKey(apiKey)) {
     return [
-      (m) => `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`,
       (m) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+      (m) => `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`,
     ];
   }
   return [
@@ -705,34 +705,20 @@ async function handleAiRoute(req, res, pathname) {
       }
 
       // Step 2: Real 1-token inference probe to verify live quota (catches 429 even when ListModels returns 200)
-      const endpointsToTry = isVertexKey
-        ? [
-            (m) => ({
-              url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`,
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-            }),
-            (m) => ({
-              url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-            }),
-          ]
-        : [
-            (m) => ({
-              url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-            }),
-          ];
+      const endpointsToTry = getGeminiGenerateContentEndpoints(cleanKey).map((buildUrl) => (m) => ({
+        url: buildUrl(m),
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+      }));
 
       let sawQuota = false;
-      let sawInvalid = false;
+      let rejectedEndpoints = 0;
       let sawNetworkError = false;
       let lastErrMsg = '';
 
       for (let endpointIdx = 0; endpointIdx < endpointsToTry.length; endpointIdx++) {
         const buildTarget = endpointsToTry[endpointIdx];
-        const isAuthoritativeEndpoint = !isVertexKey || endpointIdx === 0;
 
-        // Never fall through to generativelanguage.googleapis.com for AQ. keys if aiplatform already hit 429/5xx
+        // Never switch services after quota or uncertain network outcome on the first endpoint.
         if (isVertexKey && endpointIdx > 0 && (sawQuota || sawNetworkError)) {
           break;
         }
@@ -794,9 +780,7 @@ async function handleAiRoute(req, res, pathname) {
               errStatus === 'PERMISSION_DENIED' ||
               /API_KEY_INVALID|key not valid|PERMISSION_DENIED/i.test(errMsg)
             ) {
-              if (isAuthoritativeEndpoint) {
-                sawInvalid = true;
-              }
+              rejectedEndpoints++;
               break;
             }
 
@@ -820,14 +804,14 @@ async function handleAiRoute(req, res, pathname) {
           message: redactSecrets(lastErrMsg),
         });
       }
-      if (sawInvalid) {
+      if (rejectedEndpoints === endpointsToTry.length && !sawNetworkError) {
         return res.status(400).json({
           success: false,
           status: 'invalid',
           provider: 'gemini',
           latencyMs,
           message: isVertexKey
-            ? 'Khóa Vertex AI Express (AQ.) không hợp lệ hoặc đã bị thu hồi.'
+            ? 'Khóa Google (AQ.) bị cả hai dịch vụ từ chối xác thực hoặc cấp quyền.'
             : 'Khóa API không hợp lệ hoặc đã bị vô hiệu hóa trên Google AI Studio.',
         });
       }
@@ -948,7 +932,8 @@ async function handleAiRoute(req, res, pathname) {
               lastErr = msg;
               lastErrorCode = classifyAiError(fetchRes.status, msg);
               if (!isConfirmedAiRejection(fetchRes.status)) return sendUncertainAiFailure(res);
-              if ([401, 402, 403, 429].includes(fetchRes.status)) continue credentialLoop;
+              if ([402, 429].includes(fetchRes.status)) continue credentialLoop;
+              if ([401, 403].includes(fetchRes.status)) break;
               if (lastErrorCode === 'INVALID_KEY') break; // Try next endpoint (for AQ. fallback) or next key
               continue;
             }
@@ -1065,7 +1050,8 @@ async function handleAiRoute(req, res, pathname) {
               lastErr = msg;
               lastErrorCode = classifyAiError(fetchRes.status, msg);
               if (!isConfirmedAiRejection(fetchRes.status)) return sendUncertainAiFailure(res);
-              if ([401, 402, 403, 429].includes(fetchRes.status)) continue credentialLoop;
+              if ([402, 429].includes(fetchRes.status)) continue credentialLoop;
+              if ([401, 403].includes(fetchRes.status)) break;
               if (lastErrorCode === 'INVALID_KEY') break;
               continue;
             }
@@ -1196,7 +1182,8 @@ async function handleAiRoute(req, res, pathname) {
               lastErr = msg;
               lastErrorCode = classifyAiError(gRes.status, msg);
               if (!isConfirmedAiRejection(gRes.status)) return sendUncertainAiFailure(res);
-              if ([401, 402, 403, 429].includes(gRes.status)) continue credentialLoop;
+              if ([402, 429].includes(gRes.status)) continue credentialLoop;
+              if ([401, 403].includes(gRes.status)) break;
               if (lastErrorCode === 'INVALID_KEY') break;
             }
           } catch (err) {
@@ -1342,7 +1329,8 @@ async function handleAiRoute(req, res, pathname) {
               lastErr = msg;
               lastErrorCode = classifyAiError(gRes.status, msg);
               if (!isConfirmedAiRejection(gRes.status)) return sendUncertainAiFailure(res);
-              if ([401, 402, 403, 429].includes(gRes.status)) continue credentialLoop;
+              if ([402, 429].includes(gRes.status)) continue credentialLoop;
+              if ([401, 403].includes(gRes.status)) break;
               if (lastErrorCode === 'INVALID_KEY') break;
             }
           } catch (err) {
@@ -1535,7 +1523,8 @@ async function handleAiRoute(req, res, pathname) {
               lastErr = msg;
               lastErrorCode = classifyAiError(chatRes.status, msg);
               if (!isConfirmedAiRejection(chatRes.status)) return sendUncertainAiFailure(res);
-              if ([401, 402, 403, 429].includes(chatRes.status)) continue credentialLoop;
+              if ([402, 429].includes(chatRes.status)) continue credentialLoop;
+              if ([401, 403].includes(chatRes.status)) continue;
               if (lastErrorCode !== 'INVALID_KEY') break;
             }
           }

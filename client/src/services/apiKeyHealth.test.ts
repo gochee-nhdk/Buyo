@@ -151,6 +151,13 @@ try {
   assert.strictEqual(capClaude.voiceDictation?.ready, false, 'Anthropic Claude does not support Audio transcription');
   console.log('[PASS] 5. Feature capabilities accurately map text, Vision OCR, and Audio AI across providers');
 
+  const capDenied = getFeatureCapabilities([
+    { id: 'bad', name: 'QA', key: ['AQ.', 'fake-auth-key'].join(''), provider: 'gemini', isActive: true, status: 'invalid' },
+  ]);
+  assert.strictEqual(capDenied.imageOcr.label.includes('quota'), false);
+  assert.strictEqual(capDenied.voiceDictation?.label.includes('quota'), false);
+  console.log('[PASS] 5b. Auth denial is not misreported as Vision or Audio quota');
+
   // 6. Vertex AI Express (AQ.) key: preferredModel probed FIRST in 1 request instead of 4
   const aqCalls: string[] = [];
   globalThis.fetch = (async (url: any) => {

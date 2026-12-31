@@ -62,4 +62,42 @@ describe('AI request outcome and scheduler safety', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
     expect(mocks.post).not.toHaveBeenCalled();
   });
+  it('routes each of the nine writing actions through the Gemini Developer API with an AQ authorization key', async () => {
+    mocks.pool = [key('aq-writing', 'group-aq-writing', { provider: 'gemini', key: ['AQ.', 'synthetic-auth-fixture'].join(''), model: 'gemini-3.5-flash-lite' })];
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'Kết quả kiểm thử' }] } }], usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 3, totalTokenCount: 8 },
+    }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    for (const action of ['summarize', 'keypoints', 'professional', 'concise', 'proofread', 'expand', 'action_items', 'translate_en', 'translate_vi'] as const) {
+      const result = await runWritingTool('Đặt 15 thùng SKU-QA01.', action);
+      expect(result.usedGemini).toBe(true);
+      expect(result.result).toBe('Kết quả kiểm thử');
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(9);
+    expect(fetchMock.mock.calls.every(([url]) => new URL(url).hostname === 'generativelanguage.googleapis.com')).toBe(true);
+  });
+  it('tries Vertex only after a confirmed Developer API authorization rejection', async () => {
+    mocks.pool = [key('aq-vertex', 'group-aq-vertex', { provider: 'gemini', key: ['AQ.', 'synthetic-vertex-fixture'].join(''), model: 'gemini-3.5-flash-lite' })];
+    const hosts: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const host = new URL(url).hostname; hosts.push(host);
+      return host === 'generativelanguage.googleapis.com'
+        ? new Response(JSON.stringify({ error: { status: 'PERMISSION_DENIED' } }), { status: 403 })
+        : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }), { status: 200 });
+    });
+    expect((await runWritingTool('Synthetic note.', 'proofread')).usedGemini).toBe(true);
+    expect(hosts).toEqual(['generativelanguage.googleapis.com', 'aiplatform.googleapis.com']);
+    expect(mocks.pool[0].status).toBe('active');
+  });
+  it('does not cross Google endpoints after quota or an uncertain outcome', async () => {
+    for (const status of [429, 503]) {
+      mocks.pool = [key('aq-stop-' + status, 'group-aq-stop-' + status, { provider: 'gemini', key: ['AQ.', 'test-stop-', status].join(''), model: 'gemini-3.5-flash-lite' })];
+      const mock = vi.fn(async () => new Response('{}', { status }));
+      vi.stubGlobal('fetch', mock);
+      if (status === 503) await expect(runWritingTool('Synthetic note.', 'proofread')).rejects.toThrow('không tự động gửi lại');
+      else expect((await runWritingTool('Synthetic note.', 'proofread')).usedGemini).toBe(false);
+      expect(mock).toHaveBeenCalledTimes(1);
+    }
+  });
+
 });

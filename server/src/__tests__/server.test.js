@@ -779,14 +779,14 @@ async function runTests() {
     assert.strictEqual(isVertexExpressKey('AQ.TestVertexKey123456'), true);
     assert.strictEqual(isVertexExpressKey('AIzaSyValidKey123456'), false);
     const aqEndpoints = getGeminiGenerateContentEndpoints('AQ.TestVertexKey123456').map((fn) => fn('gemini-4-hydrogen'));
-    assert.strictEqual(aqEndpoints.length, 2, 'AQ. keys must have Vertex AI Express primary + Gemini fallback');
+    assert.strictEqual(aqEndpoints.length, 2, 'AQ. keys must have Gemini API primary + Vertex fallback');
     assert.strictEqual(
       aqEndpoints[0],
-      'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-4-hydrogen:generateContent'
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent'
     );
     assert.strictEqual(
       aqEndpoints[1],
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent'
+      'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-4-hydrogen:generateContent'
     );
     const stdEndpoints = getGeminiGenerateContentEndpoints('AIzaSyValidKey123456').map((fn) => fn('gemini-4-hydrogen'));
     assert.strictEqual(stdEndpoints.length, 1);
@@ -1251,6 +1251,31 @@ async function runTests() {
 
     const origGlobalFetch = globalThis.fetch;
     try {
+      // A new Google authorization key may work on the Developer API, not Vertex.
+      const aqHosts = [];
+      const aqTestKey = ['AQ.', 'synthetic-google-auth-fixture'].join('');
+      globalThis.fetch = async (url) => {
+        const host = new URL(String(url)).hostname; aqHosts.push(host);
+        return new Response('{}', { status: host === 'generativelanguage.googleapis.com' ? 200 : 403 });
+      };
+      const aqDeveloper = await discoverApiKeyOnServer({ apiKey: aqTestKey });
+      assert.strictEqual(aqDeveloper.status, 'active');
+      assert.deepStrictEqual(aqHosts, ['generativelanguage.googleapis.com']);
+      aqHosts.length = 0;
+      globalThis.fetch = async (url) => {
+        const host = new URL(String(url)).hostname; aqHosts.push(host);
+        return new Response('{}', { status: host === 'generativelanguage.googleapis.com' ? 403 : 200 });
+      };
+      assert.strictEqual((await discoverApiKeyOnServer({ apiKey: aqTestKey })).status, 'active');
+      assert.deepStrictEqual(aqHosts, ['generativelanguage.googleapis.com', 'aiplatform.googleapis.com']);
+      aqHosts.length = 0;
+      globalThis.fetch = async (url) => {
+        aqHosts.push(new URL(String(url)).hostname);
+        return new Response('{}', { status: 503 });
+      };
+      assert.strictEqual((await discoverApiKeyOnServer({ apiKey: aqTestKey })).status, 'network_error');
+      assert.deepStrictEqual(aqHosts, ['generativelanguage.googleapis.com']);
+
       // 23a. OpenRouter /auth/key rejects fake key even if /models is public 200
       globalThis.fetch = async (url) => {
         if (String(url).includes('/auth/key')) {

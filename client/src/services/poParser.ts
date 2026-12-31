@@ -715,12 +715,7 @@ export async function extractPOWithGemini(
   const scheduled = selectEligibleCredentials(fullPool, { requireVision: true }).filter(
     (c) => !c.item.provider || c.item.provider === 'gemini'
   );
-  const pool =
-    scheduled.length > 0
-      ? scheduled.map((c) => c.item)
-      : fullPool.filter(
-          (k) => k.isActive && k.key && k.key.trim() && (!k.provider || k.provider === 'gemini')
-        );
+  const pool = scheduled.map((c) => c.item);
   if (pool.length === 0) {
     throw new Error(
       'Chưa có Google Gemini API Key khả dụng. Vui lòng thêm khóa tại Cài đặt > API Key để quét ảnh hoặc PDF scan tự động.'
@@ -731,10 +726,13 @@ export async function extractPOWithGemini(
   const base64Data = arrayBufferToBase64(optimized.buffer);
   const models = FALLBACK_STABLE_FLASH_MODELS;
   let lastError = 'Không thể quét tài liệu bằng Gemini.';
+  const blockedProjects = new Set<string>();
 
-  for (let kIdx = 0; kIdx < Math.min(pool.length, 4); kIdx++) {
+  credentialLoop: for (let kIdx = 0; kIdx < Math.min(pool.length, 4); kIdx++) {
     const keyItem = pool[kIdx];
     const projectGroupId = scheduled[kIdx]?.projectGroupId || keyItem.projectGroupId || `unassigned:${keyItem.id}`;
+    if (blockedProjects.has(projectGroupId)) continue;
+    const deniedEndpoints = new Set<string>();
     const apiKey = keyItem.key.trim();
     const endpoints = getGeminiGenerateContentEndpoints(apiKey);
     const cachedWorking = getCachedWorkingModel(keyItem.id);
@@ -784,6 +782,8 @@ export async function extractPOWithGemini(
       });
 
       for (const buildUrl of endpoints) {
+        const endpointHost = new URL(buildUrl(model)).hostname;
+        if (deniedEndpoints.has(endpointHost)) continue;
         const sendPORequest = async (tier: 'full' | 'no-media-res' | 'minimal') => {
           const controller = new AbortController();
           const timeoutId = setTimeout(() => controller.abort(), 25000);
@@ -809,10 +809,6 @@ export async function extractPOWithGemini(
           }
           if (res.status === 400) {
             res = await sendPORequest('minimal');
-          }
-          if (res.status === 429) {
-            await new Promise((r) => setTimeout(r, 700));
-            res = await sendPORequest('no-media-res');
           }
 
           if (!res.ok) {
@@ -840,7 +836,11 @@ export async function extractPOWithGemini(
                 lastCheckedAt: new Date().toISOString(),
               });
             }
-            if (res.status === 429 || res.status === 401 || res.status === 403) break;
+            if (res.status === 429 || res.status === 402) { blockedProjects.add(projectGroupId); continue credentialLoop; }
+            if (res.status === 401 || res.status === 403) deniedEndpoints.add(endpointHost);
+            if (![400, 401, 403, 404, 422].includes(res.status)) {
+              throw new Error('Chưa xác nhận được kết quả AI. Không tự động gửi lại.');
+            }
             continue;
           }
 
@@ -929,8 +929,9 @@ export async function extractPOWithGemini(
             pageCount: 1,
             elapsedMs: Math.max(1, Date.now() - startedAt),
           };
-        } catch (err: any) {
-          lastError = err?.name === 'AbortError' ? 'Quá thời gian phản hồi Gemini' : err?.message || lastError;
+        } catch {
+          // The request may have been billed, even if its response was lost or malformed.
+          throw new Error('Chưa xác nhận được kết quả AI. Không tự động gửi lại.');
         }
       }
     }

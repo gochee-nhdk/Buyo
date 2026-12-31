@@ -38,6 +38,7 @@ import {
 } from './aiProviderRegistry';
 import { selectEligibleCredentials } from './aiResource/apiKeyScheduler';
 import { recordQuotaFailure, recordQuotaSuccess } from './aiResource/quotaScopeManager';
+import { recordAiUsage, estimateTokensRough } from './aiResource/aiUsageService';
 import { logRecoveredError } from '@/lib/logger';
 
 export {
@@ -673,7 +674,7 @@ export const discoverBestFlashModels = async (
     (keyId ? getCachedWorkingModel(keyId) || undefined : undefined) ||
     workingModelByKeyFp.get(keyFp);
 
-  // Vertex AI Express keys (AQ.) do not use Google AI Studio ListModels endpoint
+  // AQ authorization keys may use either Google service; keep a verified model without requiring ListModels.
   if (cleanKey.startsWith('AQ.')) {
     return remembered
       ? [remembered, ...FALLBACK_STABLE_FLASH_MODELS.filter((m) => m !== remembered)]
@@ -765,7 +766,8 @@ const callGeminiApi = async (
   systemInstruction?: string,
   signal?: AbortSignal,
   preferredModel?: string,
-  keyId?: string
+  keyId?: string,
+  onUsage?: (usage: { actualInputTokens?: number; actualOutputTokens?: number }) => void
 ): Promise<string> => {
   if (signal?.aborted) {
     throw new DOMException('Aborted', 'AbortError');
@@ -836,15 +838,20 @@ const callGeminiApi = async (
           if (epIdx === 0 && (response.status === 429 || response.status >= 500)) {
             primaryEndpointSawQuotaOrNetwork = true;
           }
-          // Don't let generativelanguage 401/403 overwrite an authoritative Vertex AI Express error
-          if (isVertexKey && epIdx > 0 && (response.status === 401 || response.status === 403)) {
-            break;
-          }
           if (!AI_RETRY_SAFE_STATUSES.has(response.status)) throw aiUncertainError();
           throw new AiExplicitRejection(response.status, msg);
         }
 
         const data = await response.json();
+        const usage = data?.usageMetadata;
+        const inputCount = Number(usage?.promptTokenCount);
+        const totalCount = Number(usage?.totalTokenCount);
+        const outputCount = Number(usage?.candidatesTokenCount);
+        onUsage?.({
+          actualInputTokens: Number.isFinite(inputCount) && inputCount >= 0 ? inputCount : undefined,
+          actualOutputTokens: Number.isFinite(totalCount) && Number.isFinite(inputCount) && totalCount >= inputCount
+            ? totalCount - inputCount : Number.isFinite(outputCount) && outputCount >= 0 ? outputCount : undefined,
+        });
         const text = extractGeminiCandidateText(data);
         if (!text) throw new Error('Không nhận được nội dung từ Gemini');
         if (keyId) {
@@ -858,6 +865,10 @@ const callGeminiApi = async (
         if (status === undefined) throw aiUncertainError();
         // Trying another model with the same key is only meaningful after an
         // explicit request/model incompatibility. Quota/auth rejection stops this key.
+        if ((status === 401 || status === 403) && epIdx + 1 < endpoints.length) {
+          lastError = err;
+          break;
+        }
         if (status !== 400 && status !== 404 && status !== 422) throw err;
         lastError = err;
       }
@@ -1494,7 +1505,8 @@ function buildWritingToolPrompts(trimmed: string, action: WritingToolAction): { 
     '1. Đầu ra PHẢI LÀ MỘT VĂN BẢN HOÀN CHỈNH, MẠCH LẠC, ĐẦY ĐỦ, ĐỌC LIỀN TỪ ĐẦU ĐẾN CUỐI ĐỂ NGƯỜI DÙNG CÓ THỂ THAY THẾ VÀO GHI CHÚ VÀ SỬ DỤNG ĐƯỢC NGAY LẬP TỨC.\n' +
     '2. TUYỆT ĐỐI KHÔNG trả về danh sách đối chiếu thay đổi (KHÔNG viết dạng `* \'cũ\' -> mới`), KHÔNG liệt kê từng từ thay thế, KHÔNG kèm lời bình luận hay chú thích.\n' +
     '3. Tuyệt đối KHÔNG kèm giải thích, KHÔNG tiêu đề, KHÔNG lời chào/kết ngoài nội dung văn bản.\n' +
-    '4. Tuyệt đối KHÔNG phân tích cấu trúc prompt, KHÔNG in các nhãn "* Input:", "* Goal:", "* Constraint", "Analysis:" hoặc các bước suy luận.';
+    '4. Tuyệt đối KHÔNG phân tích cấu trúc prompt, KHÔNG in các nhãn "* Input:", "* Goal:", "* Constraint", "Analysis:" hoặc các bước suy luận.\n' +
+    '5. KHÔNG tự bổ sung người gửi, người nhận, chức danh, chữ ký, tên phòng ban, mức độ khẩn cấp, thỏa thuận, cam kết hoặc sự kiện mà văn bản gốc không có. Giữ nguyên số, mã, đơn vị, thời hạn và nghĩa vụ; chỉ diễn đạt lại dữ kiện được cung cấp.';
 
   let prompt = '';
   if (action === 'summarize') {
@@ -1502,13 +1514,13 @@ function buildWritingToolPrompts(trimmed: string, action: WritingToolAction): { 
   } else if (action === 'keypoints') {
     prompt = `Hãy rút ra các ý chính mấu chốt quan trọng nhất từ văn bản sau bằng tiếng Việt, đánh số thứ tự 1, 2, 3... rõ ràng, ngắn gọn và đi thẳng vào trọng tâm:\n\n${trimmed}`;
   } else if (action === 'professional') {
-    prompt = `Hãy viết lại toàn bộ văn bản sau thành một bức thư/email/văn bản hoàn chỉnh theo chuẩn văn phong công vụ, thương mại trang trọng, lịch sự và chuẩn mực tiếng Việt. BẢO TOÀN cấu trúc phân đoạn và thông tin cốt lõi (PO, số lượng, giá, thời hạn...), nhưng trau chuốt câu từ trang trọng. Trả về DUY NHẤT toàn văn bản đã viết lại hoàn chỉnh để người dùng có thể gửi ngay:\n\n${trimmed}`;
+    prompt = `Hãy viết lại toàn bộ văn bản sau thành một văn bản hoàn chỉnh theo chuẩn văn phong công vụ, thương mại trang trọng, lịch sự và chuẩn mực tiếng Việt, giữ nguyên loại văn bản gốc (không tự biến ghi chú thành email hoặc tự đặt lời chào/chữ ký). BẢO TOÀN cấu trúc phân đoạn và thông tin cốt lõi (PO, số lượng, giá, thời hạn...), nhưng trau chuốt câu từ trang trọng. Trả về DUY NHẤT toàn văn bản đã viết lại hoàn chỉnh để người dùng có thể gửi ngay:\n\n${trimmed}`;
   } else if (action === 'concise') {
     prompt = `Hãy viết lại toàn bộ văn bản sau thành một văn bản hoàn chỉnh thật ngắn gọn, súc tích bằng tiếng Việt, giản lược tối đa các từ đệm, trạng từ thừa, cụm từ lặp lại, giữ nguyên 100% cốt lõi thông tin. Trả về DUY NHẤT toàn văn bản hoàn chỉnh đã rút gọn để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
   } else if (action === 'proofread') {
     prompt = `Hãy sửa đúng chính tả tiếng Việt, chuẩn hóa dấu thanh, dấu câu, ngắt câu, viết hoa đầu câu trong văn bản sau mà KHÔNG làm thay đổi cấu trúc hay ý nghĩa câu. Trả về DUY NHẤT toàn bộ văn bản hoàn chỉnh sau khi sửa để người dùng có thể thay thế sử dụng ngay (TUYỆT ĐỐI KHÔNG liệt kê danh sách từ thay thế dạng A -> B):\n\n${trimmed}`;
   } else if (action === 'expand') {
-    prompt = `Hãy phát triển câu từ tự nhiên, mạch lạc, bám sát ngữ cảnh thực tế của câu gốc bằng tiếng Việt (không dùng mẫu câu máy móc hay văn mẫu rập khuôn). Trả về DUY NHẤT toàn văn bản hoàn chỉnh đã mở rộng để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
+    prompt = `Hãy phát triển câu từ tự nhiên, mạch lạc bằng tiếng Việt, chỉ làm rõ nội dung đã có trong câu gốc, không tạo dữ kiện hoặc chỉ thị mới, không tự tăng mức khẩn cấp (không dùng câu máy móc hay văn mẫu rập khuôn). Trả về DUY NHẤT toàn văn bản hoàn chỉnh đã mở rộng để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
   } else if (action === 'action_items') {
     prompt = `Hãy trích xuất chính xác các hành động hoặc đầu việc cần thực hiện từ văn bản sau thành định dạng danh sách việc cần làm '- [ ] [Hành động cụ thể]':\n\n${trimmed}`;
   } else if (action === 'translate_en') {
@@ -1559,14 +1571,14 @@ export const runWritingTool = async (
   if (activeKeys.length > 0) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
-    const callProviderApi = async (keyItem: GeminiKeyItem, pr: string, sig?: AbortSignal): Promise<string> => {
+    const callProviderApi = async (keyItem: GeminiKeyItem, pr: string, sig?: AbortSignal, onUsage?: (usage: { actualInputTokens?: number; actualOutputTokens?: number }) => void): Promise<string> => {
       const cleanKey = keyItem.key.trim();
       const provider = keyItem.provider || detectProvider(cleanKey);
       if (keyItem.baseUrl && isLocalhostBaseUrl(keyItem.baseUrl)) {
         return callLocalhostChatApi(keyItem, systemInstruction, pr, sig);
       }
       if (provider === 'gemini' && !keyItem.baseUrl) {
-        return callGeminiApi(pr, cleanKey, systemInstruction, sig, keyItem.customModel || keyItem.model, keyItem.id);
+        return callGeminiApi(pr, cleanKey, systemInstruction, sig, keyItem.customModel || keyItem.model, keyItem.id, onUsage);
       }
       const singleCred = buildCredentialPayload([keyItem]);
       const proxyRes = await callBackendWritingTool(trimmed, action, undefined, sig, singleCred);
@@ -1583,8 +1595,9 @@ export const runWritingTool = async (
       const projectGroupId = next.projectGroupId;
       attempted.add(keyObj.id);
       const callStartedAt = Date.now();
+      let usage: { actualInputTokens?: number; actualOutputTokens?: number } = {};
       try {
-        const result = await callProviderApi(keyObj, prompt, signal);
+        const result = await callProviderApi(keyObj, prompt, signal, (value) => { usage = value; });
         const latencyMs = Math.max(1, Date.now() - callStartedAt);
         const nowIso = new Date().toISOString();
         const cleanResult = sanitizeAiWritingOutput(result);
@@ -1597,6 +1610,9 @@ export const runWritingTool = async (
           projectGroupId,
           model: resolvedModel,
         });
+        recordAiUsage({ credentialId: keyObj.id, projectGroupId, provider: keyObj.provider || detectProvider(keyObj.key),
+          model: resolvedModel || 'unknown', latencyMs, isFailover: i > 0, ...usage,
+          estimatedInputTokens: estimateTokensRough(systemInstruction + prompt), estimatedOutputTokens: estimateTokensRough(cleanResult) });
         updateGeminiKey(keyObj.id, {
           status: 'active',
           model: resolvedModel,
@@ -1615,6 +1631,8 @@ export const runWritingTool = async (
         };
       } catch (err: any) {
         if (signal?.aborted) throw err;
+        recordAiUsage({ credentialId: keyObj.id, projectGroupId, provider: keyObj.provider || detectProvider(keyObj.key),
+          model: keyObj.customModel || keyObj.model || 'unknown', latencyMs: Math.max(1, Date.now() - callStartedAt), isError: true, isFailover: i > 0, ...usage });
         const status = explicitAiRejectionStatus(err);
         if (status === undefined) throw aiUncertainError();
         if (recordBlockedAiProject(keyObj, projectGroupId, status)) {
@@ -1787,9 +1805,6 @@ export const extractTextFromImageDirect = async (
           if (epIdx === 0 && (res.status === 429 || res.status >= 500)) {
             primaryEndpointSawQuotaOrNetwork = true;
           }
-          if (isVertexKey && epIdx > 0 && (res.status === 401 || res.status === 403)) {
-            break;
-          }
           lastErr = err.error?.message || `HTTP ${res.status}`;
           if (!AI_RETRY_SAFE_STATUSES.has(res.status)) throw aiUncertainError();
           throw new AiExplicitRejection(res.status, lastErr);
@@ -1803,6 +1818,10 @@ export const extractTextFromImageDirect = async (
         if (signal?.aborted) throw err;
         const status = explicitAiRejectionStatus(err);
         if (status === undefined) throw aiUncertainError();
+        if ((status === 401 || status === 403) && epIdx + 1 < endpoints.length) {
+          lastErr = err.message;
+          break;
+        }
         if (status !== 400 && status !== 404 && status !== 422) throw err;
         lastErr = err.message || 'Mô hình Gemini Vision không tương thích';
       }
@@ -2103,14 +2122,11 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
   for (const keyObj of visionKeys.slice(0, 4)) {
     if (signal?.aborted) return null;
     const cleanKey = keyObj.key.trim();
-    const isVertexKey = isVertexExpressKey(cleanKey);
-    let skipCurrentKey = false;
+    let rejectedEndpoints = 0;
     try {
       const models = (await discoverBestFlashModels(cleanKey, keyObj.model)).slice(0, 4);
       const endpoints = getGeminiGenerateContentEndpoints(cleanKey);
       for (let epIdx = 0; epIdx < endpoints.length; epIdx++) {
-        if (skipCurrentKey) break;
-        const isAuthoritativeEndpoint = !isVertexKey || epIdx === 0;
         const buildUrl = endpoints[epIdx];
         for (const model of models) {
           if (signal?.aborted) return null;
@@ -2177,24 +2193,13 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
             }
             if (!res.ok) {
               if (res.status === 401 || res.status === 403) {
-                if (isAuthoritativeEndpoint) {
-                  const errBody = await res.json().catch(() => ({}));
-                  const errStatus = String(errBody?.error?.status || '');
-                  const errMsg = String(errBody?.error?.message || '');
-                  const isDefiniteKeyAuthFailure =
-                    res.status === 401 ||
-                    errStatus === 'UNAUTHENTICATED' ||
-                    /API_KEY_INVALID|key not valid|API key expired|API key not found/i.test(errMsg);
-                  if (isDefiniteKeyAuthFailure) {
-                    updateGeminiKey(keyObj.id, {
-                      status: 'invalid',
-                      statusMessage: `Lỗi xác thực (${res.status})`,
-                      lastCheckedAt: new Date().toISOString(),
-                    });
-                    skipCurrentKey = true;
-                    break;
-                  }
-                  continue;
+                rejectedEndpoints++;
+                if (rejectedEndpoints === endpoints.length) {
+                  updateGeminiKey(keyObj.id, {
+                    status: 'invalid',
+                    statusMessage: 'Dịch vụ Google từ chối xác thực hoặc cấp quyền.',
+                    lastCheckedAt: new Date().toISOString(),
+                  });
                 }
                 break;
               }

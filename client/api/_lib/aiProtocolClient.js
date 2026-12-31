@@ -791,63 +791,51 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
     const single = candidates[0];
     const cfg = getProviderConfig(single);
     if (single === 'gemini' && cleanKey.startsWith('AQ.')) {
-      const probeStart = Date.now();
-      for (const m of cfg.fallbackModels.slice(0, 3)) {
-        const timeout = createTimeoutSignal(DISCOVER_TIMEOUT_MS);
-        try {
-          const r = await fetch(
-            `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`,
-            {
+      // AQ is Google's authorization-key format for both Gemini API and Vertex.
+      const endpoints = [
+        (m) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+        (m) => `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`,
+      ];
+      let rejectedEndpoints = 0;
+      const unavailable = (status, message) => ({
+        matched: false, status, provider: 'gemini', providerLabel: cfg.label,
+        availableModels: [], capabilities: cfg.capabilities, latencyMs: Date.now() - startedAt, message,
+      });
+      for (const buildUrl of endpoints) {
+        for (const m of cfg.fallbackModels.slice(0, 3)) {
+          const probeStart = Date.now();
+          const timeout = createTimeoutSignal(DISCOVER_TIMEOUT_MS);
+          try {
+            const r = await fetch(buildUrl(m), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
               body: JSON.stringify({ contents: [{ parts: [{ text: 'OK' }] }], generationConfig: { maxOutputTokens: 1 } }),
               signal: timeout.signal,
               redirect: 'error',
-            },
-          );
-          if (r.ok) {
+            });
             const latencyMs = Math.max(1, Date.now() - probeStart);
-            return {
-              matched: true,
-              status: 'active',
-              provider: 'gemini',
-              providerLabel: cfg.label,
-              model: m,
-              availableModels: cfg.fallbackModels,
-              capabilities: cfg.capabilities,
-              latencyMs,
-              message: `Đã nhận diện: ${cfg.label} • ${m} • ${latencyMs}ms`,
-            };
+            if (r.ok || r.status === 402 || r.status === 429) {
+              return {
+                matched: true, status: r.ok ? 'active' : 'quota_exceeded', provider: 'gemini',
+                providerLabel: cfg.label, model: m, availableModels: cfg.fallbackModels,
+                capabilities: cfg.capabilities, latencyMs,
+                message: r.ok ? `Đã nhận diện: ${cfg.label} • ${m} • ${latencyMs}ms` : QUOTA_OR_BALANCE_MESSAGE,
+              };
+            }
+            if (r.status === 401 || r.status === 403) { rejectedEndpoints++; break; }
+            if (![400, 404, 422].includes(r.status)) {
+              return unavailable('network_error', 'Không xác nhận được phản hồi từ Google; không tự động gửi lại.');
+            }
+          } catch (_) {
+            return unavailable('network_error', 'Không xác nhận được phản hồi từ Google; không tự động gửi lại.');
+          } finally {
+            timeout.cleanup();
           }
-          if (r.status === 402 || r.status === 429) {
-            return {
-              matched: true,
-              status: 'quota_exceeded',
-              provider: 'gemini',
-              providerLabel: cfg.label,
-              model: m,
-              availableModels: cfg.fallbackModels,
-              capabilities: cfg.capabilities,
-              latencyMs: Math.max(1, Date.now() - probeStart),
-              message: QUOTA_OR_BALANCE_MESSAGE,
-            };
-          }
-        } catch (_) {
-          // Try next fallback model
-        } finally {
-          timeout.cleanup();
         }
       }
-      return {
-        matched: false,
-        status: 'invalid',
-        provider: 'gemini',
-        providerLabel: cfg.label,
-        availableModels: [],
-        capabilities: cfg.capabilities,
-        latencyMs: Date.now() - startedAt,
-        message: 'Khóa Vertex AI Express (AQ.) không hợp lệ hoặc không phản hồi.',
-      };
+      return rejectedEndpoints === endpoints.length
+        ? unavailable('invalid', 'Khóa Google (AQ.) bị cả hai dịch vụ từ chối xác thực hoặc cấp quyền.')
+        : unavailable('network_error', 'Chưa xác nhận được mô hình Google tương thích.');
     }
 
     if (!cfg.supportsModelsEndpoint) {
