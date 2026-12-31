@@ -27,7 +27,9 @@ const onCapture=vi.fn();
 const onUseNativeCamera=vi.fn();
 const draw=vi.fn();
 const toBlob=vi.fn((callback: (blob: Blob) => void)=>callback(new Blob(['jpeg'],{type:'image/jpeg'})));
-const canvas={width:0,height:0,getContext:()=>({setTransform:vi.fn(),drawImage:draw}),toBlob};
+const getImageData=vi.fn((_x:number,_y:number,w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}));
+const putImageData=vi.fn();
+const canvas={width:0,height:0,getContext:()=>({setTransform:vi.fn(),drawImage:draw,getImageData,putImageData}),toBlob};
 const stage={clientWidth:1000,clientHeight:800};
 const children = (node:any): any[] => !node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(children):[node,...children(node.props?.children)];
 function render(open=true) {
@@ -72,14 +74,16 @@ describe('camera lifecycle and responsive viewfinder',()=>{
     const stale=stream();first(stale);await flush();
     expect(stale.track.stop).toHaveBeenCalledOnce();expect(newer.track.stop).not.toHaveBeenCalled();expect(video.srcObject).toBe(newer);
   });
-  it('uses large bounded panel, full-frame contain and gates shutter until loaded video',async()=>{
+  it('uses full viewport, full-frame contain, automatically enhances and gates shutter until ready',async()=>{
     const s=stream();getUserMedia.mockResolvedValueOnce(s);render();await flush();
-    let view=render();expect(view.tree.props.contentClassName).toContain('max-w-[1120px]');
+    let view=render();expect(view.tree.props.fullscreen).toBe(true);expect(view.tree.props.contentClassName).toContain('max-w-none');
+    expect(view.tree.props.closeOnBackdropClick).toBe(false);
     expect(view.element.props.className).toContain('object-contain');expect(view.button('Chụp ảnh').props.disabled).toBe(true);
     view.element.props.onLoadedData();view=render();expect(view.button('Chụp ảnh').props.disabled).toBe(false);
     view.button('Chụp ảnh').props.onClick();await flush();render();
     expect(draw).toHaveBeenCalledWith(video,0,0,1920,1080,0,0,1920,1080);
     expect(toBlob).toHaveBeenCalledWith(expect.any(Function),'image/jpeg',0.97);
+    expect(getImageData).toHaveBeenCalledWith(0,0,1920,1080);
     expect(s.track.stop).toHaveBeenCalledOnce();
   });
   it('does not close or lose preview when saving fails, ignores duplicate confirmation',async()=>{
@@ -116,10 +120,15 @@ describe('camera lifecycle and responsive viewfinder',()=>{
     const light=view.button('Đèn màn hình (không phải flash)');expect(light.props['aria-pressed']).toBe(false);
     light.props.onClick();view=render();
     expect(view.button('Đèn màn hình (không phải flash)').props['aria-pressed']).toBe(true);
-    expect(view.nodes.some(n=>String(n.props?.className).includes('bg-[#fff7e8]'))).toBe(true);
+    expect(view.tree.props.contentClassName).toContain('bg-white text-[#1d1d1f]');
+    expect(view.nodes.find(n=>n.props?.['data-camera-surround']===true).props.className).toContain('bg-white');
+    const stage=view.nodes.find(n=>n.props?.['data-camera-preview']===true);
+    expect(stage.props.className).toContain('scale-[0.62] sm:scale-50 bg-white');
+    expect(view.nodes.find(n=>n.props?.['data-camera-grid']===true).props.style).toEqual({left:0,top:118.75,width:1000,height:562.5});
     expect(s.track.applyConstraints).not.toHaveBeenCalled();
     view.button('Chụp ảnh').props.onClick();await flush();view=render();
-    expect(view.nodes.some(n=>String(n.props?.className).includes('bg-[#fff7e8]'))).toBe(false);
+    expect(view.tree.props.contentClassName).not.toContain('bg-white text-[#1d1d1f]');
+    expect(view.nodes.find(n=>n.props?.['data-camera-preview']===true).props.className).toContain('scale-100 bg-black');
     expect(draw).toHaveBeenCalledWith(video,0,0,1920,1080,0,0,1920,1080);
   });
   it('ignores late encoding after closing and does not publish a preview or file',async()=>{
@@ -130,10 +139,38 @@ describe('camera lifecycle and responsive viewfinder',()=>{
     finish(new Blob(['late'],{type:'image/jpeg'}));await flush();
     expect(URL.createObjectURL).not.toHaveBeenCalled();expect(onCapture).not.toHaveBeenCalled();expect(s.track.stop).toHaveBeenCalledOnce();
   });
-  it('native camera fallback closes and releases the current live camera first',async()=>{
-    const s=stream();getUserMedia.mockResolvedValueOnce(s);render();await flush();
-    render().button('Camera thiết bị').props.onClick();
-    expect(onClose).toHaveBeenCalledOnce();expect(onUseNativeCamera).toHaveBeenCalledOnce();expect(s.track.stop).toHaveBeenCalledOnce();
+  it('exposes native camera only on getUserMedia failure and keeps one icon-only shutter in live mode',async()=>{
+    const denied=new Error('denied');denied.name='NotAllowedError';
+    getUserMedia.mockRejectedValueOnce(denied);render();await flush();
+    const view=render();
+    expect(view.button('Chụp ảnh').props.disabled).toBe(true);
+    view.button('Dùng camera của thiết bị').props.onClick();
+    expect(onClose).toHaveBeenCalledOnce();expect(onUseNativeCamera).toHaveBeenCalledOnce();
   });
-
+  it('keeps screen fill independent from real torch, uses only icon controls and animates the inner disc',async()=>{
+    let finish!: (blob:Blob)=>void;
+    toBlob.mockImplementationOnce(callback=>{finish=callback;});
+    const s=stream(true);getUserMedia.mockResolvedValueOnce(s);render();await flush();let view=render();
+    view.element.props.onLoadedData();view=render();
+    const buttons=view.nodes.filter(n=>n.type==='button');
+    expect(buttons).toHaveLength(6);
+    expect(buttons.every(b=>typeof b.props['aria-label']==='string')).toBe(true);
+    expect(buttons.every(b=>typeof b.props.children!=='string'&& !children(b.props.children).some(n=>typeof n.props?.children==='string'))).toBe(true);
+    expect(view.button('Tăng nét nhẹ')).toBeUndefined();
+    expect(view.button('Camera thiết bị')).toBeUndefined();
+    view.button('Đèn màn hình (không phải flash)').props.onClick();view=render();
+    expect(view.button('Đèn camera').props['aria-pressed']).toBe(false);
+    expect(view.button('Đèn màn hình (không phải flash)').props['aria-pressed']).toBe(true);
+    view.button('Đèn màn hình (không phải flash)').props.onClick();view=render();
+    const outer=view.button('Chụp ảnh');
+    expect(outer.props.className).not.toMatch(/scale-|transition-\[transform/);
+    expect(outer.props.children.props.className).toContain('group-active:scale-90');
+    outer.props.onClick();view=render();
+    expect(view.button('Chụp ảnh').props['aria-busy']).toBe(true);
+    expect(view.button('Chụp ảnh').props.children.props.className).toContain('camera-shutter-bounce');
+    expect(view.button('Chụp ảnh').props.className).not.toContain('camera-shutter-bounce');
+    finish(new Blob(['ok'],{type:'image/jpeg'}));await flush();
+    view=render();expect(view.button('Chèn vào ghi chú')).toBeDefined();
+    expect(view.button('Chụp ảnh')).toBeUndefined();
+  });
 });

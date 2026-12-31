@@ -3737,6 +3737,16 @@ summary:focus-visible,
 }
 
 /* Continuous 360-degree spinner that runs smoothly on the GPU until unmounted */
+/* Camera shutter: animate only the inner disc; the ring remains fixed. */
+@keyframes cameraShutterBounce {
+  0% { transform: scale(0.90); }
+  58% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+.camera-shutter-bounce {
+  animation: cameraShutterBounce var(--motion-duration-spatial) var(--motion-ease-spring) both;
+}
+
 @keyframes appleContinuousSpin {
   from {
     transform: translateZ(0) rotate(0deg);

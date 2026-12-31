@@ -92,7 +92,7 @@ Buyo/
 
 - Đo OCR trên bộ dữ liệu có vùng chữ gốc, ghi CER/WER, tỷ lệ vùng có văn bản, độ chính xác tọa độ và thời gian lượt đầu/cuối; kiểm thử chuỗi số giống điện thoại nhưng không có ngữ cảnh. Không cache kết quả quét bổ sung chưa hoàn tất như kết quả cuối.
 
-- Kiểm thử lưới Camera đúng vùng object-contain, torch/flash theo khả năng và trạng thái thực của thiết bị, đèn màn hình tùy chọn, thu hồi camera/đèn khi đóng, khung native/fallback đúng ghi chú, giải mã giới hạn và tăng nét không đổi kích thước hoặc tạo chi tiết giả.
+- Kiểm thử lưới Camera đúng vùng object-contain, torch/flash theo khả năng và trạng thái thực của thiết bị, đèn màn hình trắng toàn vùng app với preview thu nhỏ đồng bộ lưới, vòng chụp ngoài cố định và chỉ lõi nảy, một nút chụp, điều khiển icon có nhãn truy cập, thu hồi camera/đèn khi đóng, khung native/fallback đúng ghi chú, giải mã giới hạn và tự tăng nét nhẹ cục bộ, giữ ảnh độ phân giải cao nguyên gốc khi có thể, không đổi kích thước hoặc tạo chi tiết giả.
 
 - Với OCR dấu tiếng Việt, kiểm thử từ ngắn đứng riêng và các cặp Họp/Hộp/Hợp, mã/số, dấu câu, tọa độ hai biến thể; báo độ chính xác trước/sau và số vùng vốn đúng bị thay đổi. Không đánh giá độ chính xác dựa trên số vùng nhận diện đơn thuần.
 

@@ -1186,7 +1186,7 @@ async function runTests() {
       !poFolderBarSrc.includes('border-dashed') &&
       quickNoteSrc.includes('(showCameraModal || hasOpenedCameraModal)') &&
       cameraModalSrc.includes('requestEpochRef') && cameraModalSrc.includes('stopStream()') && cameraModalSrc.includes('object-contain') &&
-      cameraModalSrc.includes('border-0 shadow-fm-modal'),
+      cameraModalSrc.includes('fullscreen') && cameraModalSrc.includes('rounded-none border-0') && cameraModalSrc.includes('data-camera-shutter-core'),
     '17.11 (Buyo 5-Point UI/Motion Polish): Canonical AppleSwitch in POFolderModal, borderless POFolderBar pills without urgent red dot, shortened Tạo PO CTA, and responsive QuickNoteCameraModal viewport and stale-stream cleanup locked'
   );
 

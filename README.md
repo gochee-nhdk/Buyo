@@ -71,7 +71,7 @@
 ### 5. Ghi chú nhanh (`Alt + N`) nâng cấp, Talk-to-Text & Việc cần làm
 - **Danh sách Notes & To-do:** Một nút mở/đóng danh sách theo ngữ cảnh, riêng biệt với điều hướng chính. Danh sách dài cuộn độc lập và thích ứng với chiều cao cửa sổ.
 - **Tách biệt rạch ròi Ảnh vs. Tệp đính kèm:**
-  - Nút **Ảnh** riêng biệt với 2 tùy chọn: **Chọn ảnh từ thiết bị** và **Chụp hình** trực tiếp qua Camera (khung lớn giữ tỷ lệ khung hình, lưới 3×3, đèn/flash đúng khả năng thiết bị hoặc đèn màn hình tự chọn; ưu tiên độ phân giải camera thực tới 10 MP và 3839 px mỗi cạnh, tùy chọn tăng nét nhẹ cục bộ; xem lại/chụp lại trước khi lưu, ảnh không tải lên máy chủ).
+  - Nút **Ảnh** riêng biệt với 2 tùy chọn: **Chọn ảnh từ thiết bị** và **Chụp hình** trực tiếp qua Camera (toàn màn hình app với điều khiển icon, lưới 3×3, đèn/flash đúng khả năng thiết bị; đèn màn hình nền trắng và thu nhỏ preview; ưu tiên độ phân giải camera thực tới 10 MP và 3839 px mỗi cạnh, tự tăng nét nhẹ cục bộ cho khung phù hợp tới 4,2 MP; xem lại/chụp lại trước khi lưu, ảnh không tải lên máy chủ).
   - Nút **Đính kèm tệp** riêng biệt cho PDF, Word, Excel, PowerPoint, ZIP... cùng hỗ trợ dán ảnh `Ctrl + V` và kéo-thả trực tiếp.
 - **Chuyển giọng nói thành văn bản (Talk-to-Text):** Hỗ trợ đọc chính tả tiếng Việt (`maxAlternatives = 1`, chống lặp sự kiện theo chỉ số kết quả, giữ các từ được nói lặp lại có chủ ý) và đa ngôn ngữ với **cơ chế 2 động cơ**:
   - **Nhận diện trực tiếp (Web Speech API):** Hiển thị chữ theo thời gian thực; xử lý âm thanh có thể phụ thuộc dịch vụ của trình duyệt/hệ điều hành, tự gợi ý chuyển sang chế độ AI nếu Web Speech gặp lỗi.
