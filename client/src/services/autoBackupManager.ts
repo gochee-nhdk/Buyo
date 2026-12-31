@@ -169,17 +169,57 @@ function toSnapshotMeta(rec: AutoSnapshotRecord): AutoSnapshotMeta {
 }
 
 /**
- * Lists snapshot metadata ONLY (newest-first) with ZERO AES decryption! (PERF-05 / BKP-08)
+ * Stream records one at a time and immediately discard their encrypted payload.
+ * Unlike getAll(), this never materializes every historical backup simultaneously.
+ * Keep the cursor inside the same transaction for atomic retention decisions.
+ */
+export function scanSnapshotMetadata(
+  store: IDBObjectStore,
+  onComplete: (records: AutoSnapshotMeta[]) => void,
+  onError: (error: unknown) => void,
+  includeEmptyPayload = false,
+): void {
+  const metadata: AutoSnapshotMeta[] = [];
+  const request = store.openCursor();
+  request.onerror = () => onError(request.error);
+  request.onsuccess = () => {
+    try {
+      const cursor = request.result;
+      if (!cursor) {
+        onComplete(metadata);
+        return;
+      }
+      const record = cursor.value as AutoSnapshotRecord;
+      if (record?.id && (includeEmptyPayload || record.payload)) metadata.push(toSnapshotMeta(record));
+      cursor.continue();
+    } catch (error) {
+      onError(error);
+    }
+  };
+}
+
+/**
+ * Lists snapshot metadata only (newest first, no AES decryption).
+ * The cursor bounds the large encrypted payload working set to one record.
  */
 export async function listAutoSnapshotMeta(): Promise<AutoSnapshotMeta[]> {
+  const db = await openSnapshotDb().catch(() => null);
+  if (!db) return [];
   try {
-    const all = await snapshotTx<AutoSnapshotRecord[]>('readonly', (s) => s.getAll());
-    return (all || [])
-      .filter((rec) => Boolean(rec && rec.id && rec.payload))
-      .map(toSnapshotMeta)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return await new Promise<AutoSnapshotMeta[]>((resolve, reject) => {
+      const tx = db.transaction(SNAPSHOT_STORE, 'readonly');
+      let metadata: AutoSnapshotMeta[] = [];
+      scanSnapshotMetadata(tx.objectStore(SNAPSHOT_STORE), (records) => {
+        metadata = records.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      }, reject);
+      tx.oncomplete = () => resolve(metadata);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
   } catch {
     return [];
+  } finally {
+    db.close();
   }
 }
 
@@ -241,11 +281,10 @@ export async function trimAutoSnapshots(keepCount = 1): Promise<number> {
     return await new Promise<number>((resolve, reject) => {
       const tx = db.transaction(SNAPSHOT_STORE, 'readwrite');
       const store = tx.objectStore(SNAPSHOT_STORE);
-      const getAllReq = store.getAll();
+      let scanError: unknown;
       let deletedCount = 0;
 
-      getAllReq.onsuccess = () => {
-        const all = (getAllReq.result as AutoSnapshotRecord[]) || [];
+      scanSnapshotMetadata(store, (all) => {
         if (all.length <= safeKeep) return;
         const sorted = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         const toDelete = sorted.slice(safeKeep);
@@ -253,10 +292,13 @@ export async function trimAutoSnapshots(keepCount = 1): Promise<number> {
           store.delete(stale.id);
           deletedCount += 1;
         }
-      };
+      }, (error) => {
+        scanError = error;
+        try { tx.abort(); } catch { reject(error); }
+      }, true);
 
       tx.oncomplete = () => resolve(deletedCount);
-      tx.onerror = () => reject(tx.error || getAllReq.error);
+      tx.onerror = () => reject(scanError || tx.error);
       tx.onabort = () => reject(tx.error || new Error('Trim snapshots transaction aborted'));
     });
   } catch {
@@ -281,13 +323,11 @@ async function saveSnapshotAtomic(record: AutoSnapshotRecord): Promise<boolean> 
     await new Promise<void>((resolve, reject) => {
       const tx = connection.transaction(SNAPSHOT_STORE, 'readwrite');
       const store = tx.objectStore(SNAPSHOT_STORE);
-      const getAllReq = store.getAll();
       let putReq: IDBRequest<IDBValidKey> | undefined;
       let requestError: unknown;
 
-      getAllReq.onsuccess = () => {
+      scanSnapshotMetadata(store, (all) => {
         try {
-          const all = (getAllReq.result as AutoSnapshotRecord[]) || [];
           // Queue the planned retention deletes before writing the new record, in the
           // same atomic transaction. If the put/commit fails, all old snapshots survive.
           const existing = all.filter((r) => r.id !== sealedRecord.id);
@@ -309,10 +349,13 @@ async function saveSnapshotAtomic(record: AutoSnapshotRecord): Promise<boolean> 
           requestError = err;
           try { tx.abort(); } catch { reject(err); }
         }
-      };
+      }, (error) => {
+        requestError = error;
+        try { tx.abort(); } catch { reject(error); }
+      }, true);
 
       tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(requestError || tx.error || getAllReq.error || new Error('Save snapshot transaction failed'));
+      tx.onerror = () => reject(requestError || tx.error || new Error('Save snapshot transaction failed'));
       tx.onabort = () => reject(requestError || tx.error || new Error('Save snapshot transaction aborted'));
     });
     reportCommittedWrite(SNAPSHOT_STORE);
@@ -554,16 +597,7 @@ class AutoBackupManager {
     let snapshotOk = true;
     try {
       return await withExclusiveStorageLock('buyo_autobackup_sync', async () => {
-        const summary = workspaceSummaryProvider ? await workspaceSummaryProvider() : null;
         const now = new Date();
-        const counts = {
-          links: summary?.totalLinks ?? 0,
-          accounts: summary?.totalAccounts ?? 0,
-          stores: summary?.totalStores ?? 0,
-          notes: summary?.totalNotes ?? 0,
-          todos: summary?.totalTodos ?? 0,
-          poOrders: summary?.totalPOs ?? 0,
-        };
 
         // Real snapshot (throttled across reloads using persisted latest snapshot timestamp; manual always attempts)
         const latest = await getLatestAutoSnapshotMeta();
@@ -584,6 +618,16 @@ class AutoBackupManager {
           // Keep pending mutations dirty so the periodic check retries after the throttle.
           return false;
         }
+        const summary = workspaceSummaryProvider ? await workspaceSummaryProvider() : null;
+        const counts = {
+          links: summary?.totalLinks ?? 0,
+          accounts: summary?.totalAccounts ?? 0,
+          stores: summary?.totalStores ?? 0,
+          notes: summary?.totalNotes ?? 0,
+          todos: summary?.totalTodos ?? 0,
+          poOrders: summary?.totalPOs ?? 0,
+        };
+
         const provider = await resolveSnapshotPayloadProvider();
         if (!provider) return false;
         this.lastSnapshotAttemptAt = now.getTime();

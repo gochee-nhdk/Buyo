@@ -115,7 +115,7 @@ const MAX_JSON_DEPTH = 20;
 export const BACKUP_FILE_EXT = '.buyobackup';
 export const LEGACY_BACKUP_FILE_EXT = '.fmbackup';
 const BACKUP_MIME = 'application/json';
-import { SETTINGS_RESTORED_EVENT } from '@/lib/backupConstants';
+import { SETTINGS_RESTORED_EVENT, LOCKED_NOTE_BACKUP_PLACEHOLDER } from '@/lib/backupConstants';
 import { logRecoveredError } from '@/lib/logger';
 export { SETTINGS_RESTORED_EVENT };
 
@@ -689,6 +689,11 @@ async function buildBackupPayloadInternal(options: {
   const rawAccounts = (snapshot[STORES.ACCOUNTS] as AccountItem[]) || [];
   const stores = (snapshot[STORES.STORES] as StoreItem[]) || [];
   const rawNotes = (snapshot[STORES.NOTES] as QuickNoteItem[]) || [];
+  // A manual full backup includes note content and attachments, even with account
+  // credentials excluded. Never write locked note material to plaintext JSON.
+  if (!options.allowUnencryptedSecrets && !options.passphrase?.trim() && rawNotes.some((note) => note.isLocked)) {
+    throw new Error('Bắt buộc nhập mật khẩu mã hóa AES-GCM-256 khi có ghi chú khóa PIN để bảo vệ nội dung và tệp đính kèm.');
+  }
   const rawActivities = options.includeActivities
     ? ((snapshot[STORES.ACTIVITIES] as ActivityLogItem[]) || [])
     : [];
@@ -702,7 +707,7 @@ async function buildBackupPayloadInternal(options: {
     : [];
 
   // Unseal note passwords for portable backup when encrypted (or internal vault-sealed snapshot)
-  const shouldKeepNotePasswords = options.includeAccountPasswords || Boolean(options.allowUnencryptedSecrets);
+  const shouldKeepNotePasswords = Boolean(options.passphrase?.trim()) || Boolean(options.allowUnencryptedSecrets);
   const allNotes: QuickNoteItem[] = await Promise.all(
     rawNotes.map(async (note) => {
       if (!shouldKeepNotePasswords) {
@@ -711,8 +716,12 @@ async function buildBackupPayloadInternal(options: {
       if (!note.password) return note;
       try {
         const plain = await unsealSecret(note.password);
+        if (note.isLocked && !plain) throw new Error('Locked note PIN unavailable');
         return { ...note, password: plain };
       } catch {
+        // Do not claim a complete encrypted backup if an existing locked note PIN
+        // could not actually be unsealed; the previous durable backup survives.
+        if (note.isLocked) throw new Error('Không thể đọc PIN ghi chú đã khóa. Hãy mở kho bảo mật rồi thử sao lưu lại.');
         return { ...note, password: '' };
       }
     })
@@ -1719,8 +1728,44 @@ async function importFullBackup(
 
       // 4e. Notes & To-dos (sanitized HTML + remapped data-file-id references)
       progress('Đang chuẩn bị Ghi chú & Danh sách việc cần làm...');
+      let preservedRedactedNotes = 0;
+      let missingRedactedNotes = 0;
       for (const note of Array.isArray(payload.notes) ? payload.notes : []) {
         if (!note || typeof note !== 'object') continue;
+        // A folder mirror is intentionally redacted, not a complete locked note.
+        // Never replace real local contents/PIN with its placeholder or create a
+        // newly locked but unrecoverable empty note on a different device.
+        const redacted = !backupFile.header.encrypted &&
+          note.isLocked === true &&
+          !note.password &&
+          note.content?.trim() === `<p>${LOCKED_NOTE_BACKUP_PLACEHOLDER}</p>`;
+        if (redacted) {
+          const existing = existingNotes.find((item) => item.id === note.id);
+          if (existing) {
+            if (isReplaceMode) stagedNotes.set(existing.id, existing);
+            const attachmentIds = new Set((existing.images ?? []).map((image) => image.id));
+            for (const match of (existing.content ?? '').matchAll(/\bdata-file-id=(["'])([^"']+)\1/gi)) {
+              if (match[2]) attachmentIds.add(match[2]);
+            }
+            // Protect the real binary on every conflict policy, including
+            // an overwrite import containing a forged collision with its ID.
+            for (const attachment of existingAttachments) {
+              if (!attachmentIds.has(attachment.id)) continue;
+              const incoming = stagedAttachments.get(attachment.id);
+              if (incoming && incoming.blob !== attachment.blob &&
+                  (!incoming.hash || !attachment.hash || incoming.hash !== attachment.hash ||
+                    incoming.size !== attachment.size || incoming.type !== attachment.type)) {
+                throw new Error('Tệp đính kèm xung đột với ghi chú đã khóa cần giữ nguyên. Đã hủy nhập để bảo vệ dữ liệu.');
+              }
+              stagedAttachments.set(attachment.id, attachment);
+            }
+            preservedRedactedNotes++;
+          } else {
+            missingRedactedNotes++;
+          }
+          result.skipped++;
+          continue;
+        }
         const isChecklist = note.noteType === 'checklist';
         const sanitizedHtml =
           sanitizeNoteHTML(note.content || (isChecklist ? '<p><br></p>' : '')) ||
@@ -1796,6 +1841,13 @@ async function importFullBackup(
         });
         if (isChecklist) result.todos++;
         else result.notes++;
+      }
+
+      if (preservedRedactedNotes > 0) {
+        result.warnings?.push(`Đã giữ nguyên ${preservedRedactedNotes} ghi chú cục bộ: bản sao lưu này chỉ có nội dung đã che của ghi chú khóa.`);
+      }
+      if (missingRedactedNotes > 0) {
+        result.warnings?.push(`Không thể khôi phục ${missingRedactedNotes} ghi chú đã khóa vì bản sao lưu không chứa nội dung và PIN. Hãy dùng bản sao lưu đầy đủ được mã hóa.`);
       }
 
       // 4f. Activities

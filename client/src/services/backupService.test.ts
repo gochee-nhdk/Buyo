@@ -50,8 +50,11 @@ import {
   readAutoSnapshotById,
   autoBackupManager,
   registerSnapshotPayloadProvider,
+  registerWorkspaceSummaryProvider,
   MAX_AUTO_SNAPSHOTS,
+  trimAutoSnapshots,
 } from './autoBackupManager.js';
+import { dataService } from './dataService.js';
 import {
   loadCustomNoteTemplates,
   saveCustomNoteTemplate,
@@ -244,6 +247,25 @@ function installInMemoryIndexedDB() {
               return makeReq((req) => {
                 req.result = Array.from(map.values()).map(cloneValue);
               });
+            },
+            openCursor() {
+              const keys = Array.from(map.keys()).sort();
+              let offset = 0;
+              const req: any = { result: undefined, error: null, onsuccess: null, onerror: null };
+              const next = () => {
+                pendingOps.push(() => {
+                  const key = keys[offset++];
+                  req.result = key === undefined ? null : {
+                    key,
+                    value: cloneValue(map.get(key)),
+                    continue: next,
+                  };
+                  req.onsuccess?.({ target: req });
+                });
+                scheduleFinish();
+              };
+              next();
+              return req;
             },
             count() {
               return makeReq((req) => {
@@ -725,7 +747,7 @@ async function runTests() {
   const rawAutoPayload = JSON.stringify({
     accounts: [{ id: 'a1', software: 'SAP', username: 'k', password: 'plain-acc-password' }],
     notes: [
-      { id: 'n1', title: 'Locked Note', content: '<p><b>Top Secret</b></p>', isLocked: true, password: 'plain-note-password' },
+      { id: 'n1', title: 'Locked Note', content: '<p><b>Top Secret</b></p>', checklistContent: '- [ ] Secret checklist', taskReminders: [{ id: 'secret', taskText: 'Secret reminder', reminderAt: '2026-12-30' }], isLocked: true, password: 'plain-note-password', tags: ['Secret tag'], reminderAt: '2026-12-31', reminderEmail: 'private-note@example.invalid', reminderNotifyEmail: true },
       { id: 'n2', title: 'Public Note', content: '<p><b>Public Rich</b></p>', isLocked: false, password: '' },
     ],
     settings: { theme: 'light', preferredEmail: 'user@corp.vn' },
@@ -735,6 +757,13 @@ async function runTests() {
   const scrubbedAuto = JSON.parse(scrubSensitivePasswordsFromPayload(rawAutoPayload));
   assert(scrubbedAuto.accounts[0].password === '', '15.1: Local folder scrubs account passwords');
   assert(scrubbedAuto.notes[0].password === '' && scrubbedAuto.notes[0].content.includes('[Ghi chú đã khóa bằng mã PIN]') && !scrubbedAuto.notes[0].content.includes('Top Secret'), '15.2: Local folder scrubs locked note password AND masks locked note body (SEC-07)');
+  assert(scrubbedAuto.notes[0].checklistContent === '' && scrubbedAuto.notes[0].taskReminders.length === 0 &&
+    !JSON.stringify(scrubbedAuto).includes('Secret checklist') && !JSON.stringify(scrubbedAuto).includes('Secret reminder'),
+    '15.2b: Redacted legacy mixed notes do not leak private checklist/reminder text');
+  assert(scrubbedAuto.notes[0].tags.length === 0 && scrubbedAuto.notes[0].reminderAt === null &&
+    scrubbedAuto.notes[0].reminderEmail === null && !scrubbedAuto.notes[0].reminderNotifyEmail &&
+    !JSON.stringify(scrubbedAuto).includes('Secret tag') && !JSON.stringify(scrubbedAuto).includes('private-note@example.invalid'),
+    '15.2c: Plaintext mirror cannot expose locked note tags or reminder metadata');
   assert(scrubbedAuto.notes[1].content === '<p><b>Public Rich</b></p>', '15.3: Local folder preserves unlocked rich HTML note formatting');
   assert(!('secrets' in scrubbedAuto) && !('preferredEmail' in scrubbedAuto.settings) && scrubbedAuto.manifest.accounts.withPasswords === 0, '15.4: Local folder strips secrets, reminder email, and zeroes manifest.accounts.withPasswords');
 
@@ -916,6 +945,29 @@ async function runTests() {
     await setCachedLocalSecret('fm_gemini_api_keys_pool', JSON.stringify([{ id: 'gk1', name: 'Key1', key: 'AIzaSyRealKey999', isActive: true, status: 'active' }]));
     await setCachedLocalSecret('fm_user_smtp_vault', JSON.stringify({ host: 'smtp.gmail.com', port: 465, user: 'smtp@buyo.vn', pass: '16charapppass123', configured: true }));
     await flushPendingVaultWrites();
+
+    let cleartextLockedRejected = false;
+    try {
+      await backupService.buildVerifiedBackupEnvelope({ includeAccountPasswords: false, includeSecrets: false });
+    } catch (error) {
+      cleartextLockedRejected = error instanceof Error && error.message.includes('ghi chú khóa PIN');
+    }
+    assert(cleartextLockedRejected, '17.3: Full manual backup cannot leak locked note content/attachments in plaintext even with credentials excluded');
+    const encryptedWithoutAccounts = await backupService.buildVerifiedBackupEnvelope({
+      includeAccountPasswords: false,
+      includeSecrets: false,
+      includeAttachments: true,
+      passphrase: 'Synthetic-QA-Backup-Passphrase',
+    });
+    const encryptedHeader = encryptedWithoutAccounts.backupFile.header;
+    const encryptedPlain = JSON.parse(await cryptoService.decrypt(
+      JSON.parse(encryptedWithoutAccounts.backupFile.payload),
+      'Synthetic-QA-Backup-Passphrase',
+      `buyo-backup|${encryptedHeader.version}|${encryptedHeader.appName}|${encryptedHeader.exportedAt}`
+    ));
+    assert(encryptedHeader.encrypted && encryptedPlain.accounts[0].password === '' &&
+      encryptedPlain.notes.find((note: QuickNoteItem) => note.id === 'note_rich_1')?.password === 'NotePin#456',
+      '17.4: Encrypted backup excludes account password when requested but retains recoverable locked note PIN');
 
     // 18. Full v1.3 Encrypted Export -> Clean Wipe (Simulate Fresh Device) -> Full Restore Verification!
     const { backupFile: exportedV13, serialized: exportedJson } = await backupService.buildVerifiedBackupEnvelope({
@@ -1483,6 +1535,11 @@ async function runTests() {
     autoBackupManager.cancelPendingSync();
     let revision = 0;
     let providerCalls = 0;
+    let summaryCalls = 0;
+    registerWorkspaceSummaryProvider(async () => {
+      summaryCalls += 1;
+      return { totalLinks: 0, totalAccounts: 0, totalStores: 0 };
+    });
     registerSnapshotPayloadProvider(async () => {
       providerCalls += 1;
       return {
@@ -1538,11 +1595,13 @@ async function runTests() {
       revision += 1;
       autoBackupManager.scheduleSync(60_000);
       const callsBeforeThrottle = providerCalls;
+      const summaryBeforeThrottle = summaryCalls;
       mock.timers.tick(1000);
       assert(!(await autoBackupManager.triggerSync('auto')) &&
         providerCalls === callsBeforeThrottle &&
         autoBackupManager.getLastBackupTime()?.getTime() === durableTime,
         '26.10: throttled update does not claim a fresh backup');
+      assert(summaryCalls === summaryBeforeThrottle, '26.10b: throttled update avoids all summary count and full-note reads');
       mock.timers.tick(5 * 60 * 1000 + 1);
       assert(await autoBackupManager.triggerSync('snapshot') &&
         (await getLatestAutoSnapshotMeta())?.checksum === `snapshot-regression-${revision}`,
@@ -1562,13 +1621,156 @@ async function runTests() {
       assert(await autoBackupManager.triggerSync('snapshot') &&
         (await getLatestAutoSnapshotMeta())?.checksum === `snapshot-regression-${revision}`,
         '26.14: pending data retries automatically when failure cooldown expires');
+      const beforeTrim = await listAutoSnapshotMeta();
+      const newest = await readAutoSnapshotById(beforeTrim[0].id);
+      assert(await trimAutoSnapshots(1) === beforeTrim.length - 1 &&
+        JSON.stringify(await listAutoSnapshotMeta()) === JSON.stringify(beforeTrim.slice(0, 1)) &&
+        JSON.stringify(await readAutoSnapshotById(beforeTrim[0].id)) === JSON.stringify(newest),
+        '26.15: streamed metadata trim retains the newest recovery point and identical payload');
+
     } finally {
       mockIdb.setQuotaFault(null);
       mockIdb.setSnapshotCapacity(null);
       autoBackupManager.cancelPendingSync();
       registerSnapshotPayloadProvider(backupService.generateBackupPayload);
+      registerWorkspaceSummaryProvider(() => dataService.getWorkspaceCountsFast());
       mock.timers.reset();
     }
+
+    // 27. A real concurrent data mutation in the preflight window must not be
+    // overwritten by an earlier backup baseline; unchanged other stores survive.
+    const beforeConflict = await idbSnapshotAllStores();
+    const originalConflictNote = await idbGetById<QuickNoteItem>(STORES.NOTES, 'note_rich_1');
+    assert(Boolean(originalConflictNote), '27.0: Controlled conflict fixture exists');
+    const concurrentNote = { ...originalConflictNote!, content: '<p>Concurrent edit survives restore</p>' };
+    const navBeforeConflict = (globalThis as any).navigator;
+    let injectedConcurrentWrite = false;
+    try {
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { storage: { estimate: async () => {
+          if (!injectedConcurrentWrite) {
+            injectedConcurrentWrite = true;
+            // Deliberately leave updatedAt unchanged: the guard checks fields, not only timestamps.
+            await idbPut(STORES.NOTES, concurrentNote);
+          }
+          return { quota: 1024 ** 3, usage: 0 };
+        } } },
+      });
+      const conflictResult = await backupService.importFullBackup(
+        makeMockFile(exportedJson, undefined, 'concurrent.buyobackup'),
+        { conflictStrategy: 'replace', passphrase: 'UltraSecureBuyo#2026!', skipPreRestoreSnapshot: true }
+      );
+      const expectedConflictState = { ...beforeConflict,
+        [STORES.NOTES]: beforeConflict[STORES.NOTES].map((record) =>
+          (record as QuickNoteItem).id === concurrentNote.id ? concurrentNote : record),
+      };
+      assert(injectedConcurrentWrite && !conflictResult.success &&
+        conflictResult.recoveryStatus === 'unchanged' &&
+        conflictResult.errors.some((error) => error.includes('Dữ liệu đã thay đổi')) &&
+        await snapshotDigest(await idbSnapshotAllStores()) === await snapshotDigest(expectedConflictState),
+        '27.1: Concurrent note edit aborts guarded restore before any other store changes');
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: navBeforeConflict });
+      await idbReplaceAllStoresAtomic(beforeConflict);
+      noteService.saveLocalStorageNotesDirect(beforeConflict[STORES.NOTES] as QuickNoteItem[]);
+    }
+
+    // Also guard a rollback-style write against an intervening edit following
+    // the initial commit, rather than claiming successful recovery by clobbering it.
+    const rollbackBase = await idbSnapshotAllStores();
+    const stagedRollbackState = { ...rollbackBase,
+      [STORES.NOTES]: rollbackBase[STORES.NOTES].map((record) =>
+        (record as QuickNoteItem).id === concurrentNote.id ? { ...concurrentNote, content: '<p>Restored baseline</p>' } : record),
+    };
+    await idbReplaceAllStoresAtomic(stagedRollbackState, rollbackBase);
+    await idbPut(STORES.NOTES, concurrentNote);
+    let staleRollbackRejected = false;
+    try {
+      await idbReplaceAllStoresAtomic(rollbackBase, stagedRollbackState);
+    } catch (error) {
+      staleRollbackRejected = error instanceof Error && error.message.includes('Dữ liệu đã thay đổi');
+    }
+    assert(staleRollbackRejected &&
+      (await idbGetById<QuickNoteItem>(STORES.NOTES, concurrentNote.id))?.content === concurrentNote.content,
+      '27.2: Guarded rollback refuses to erase a newer concurrent edit');
+    await idbReplaceAllStoresAtomic(rollbackBase);
+    noteService.saveLocalStorageNotesDirect(rollbackBase[STORES.NOTES] as QuickNoteItem[]);
+
+    // 28. Restore a deliberately redacted local-folder mirror against the real
+    // locked note fixture, and against a locked note that no longer exists locally.
+    const originalLockedNote = (await idbGetById<QuickNoteItem>(STORES.NOTES, 'note_rich_1'))!;
+    const keptAttachmentId = originalLockedNote.content.match(/data-file-id=["']([^"']+)["']/)?.[1];
+    const originalLockedAttachment = keptAttachmentId
+      ? await idbGetById<any>(STORES.ATTACHMENTS, keptAttachmentId) : null;
+    assert(originalLockedNote.isLocked === true && Boolean(originalLockedAttachment?.blob),
+      '28.0: Controlled locked note and its binary attachment exist');
+    const absentLockedId = 'qa_no_local_locked_note';
+    await idbPut(STORES.NOTES, { ...originalLockedNote, id: absentLockedId, content: '<p>Missing private data</p>' });
+    const generatedMirror = await backupService.generateBackupPayload({ includeAttachments: false, includePOFiles: false });
+    const redactedMirrorPayload = scrubSensitivePasswordsFromPayload(generatedMirror.payloadStr);
+    await idbMutateStoresAtomic({ [STORES.NOTES]: { deletes: [absentLockedId] } });
+    const mirrorBaseline = await idbSnapshotAllStores();
+    const mirrorFile: FMBackupFile = {
+      header: {
+        version: FM_BACKUP_VERSION,
+        appName: BUYO_BACKUP_APP_NAME,
+        exportedAt: new Date().toISOString(),
+        checksum: await cryptoService.sha256(redactedMirrorPayload),
+        encrypted: false,
+        totalItems: generatedMirror.itemCounts,
+      },
+      payload: redactedMirrorPayload,
+    };
+    for (const strategy of ['overwrite', 'replace', 'merge', 'skip'] as const) {
+      const result = await backupService.importFullBackup(mirrorFile, {
+        conflictStrategy: strategy,
+        skipPreRestoreSnapshot: true,
+      });
+      const preservedNote = await idbGetById<QuickNoteItem>(STORES.NOTES, originalLockedNote.id);
+      const preservedAttachment = await idbGetById<any>(STORES.ATTACHMENTS, keptAttachmentId!);
+      assert(result.success && (result.warnings?.length ?? 0) >= 2 &&
+        preservedNote?.content === originalLockedNote.content &&
+        preservedNote?.password === originalLockedNote.password &&
+        preservedNote?.isLocked === true &&
+        !await idbGetById(STORES.NOTES, absentLockedId) &&
+        Boolean(preservedAttachment?.blob) &&
+        await sha256HexBytes(new Uint8Array(await preservedAttachment.blob.arrayBuffer())) ===
+          await sha256HexBytes(new Uint8Array(await originalLockedAttachment.blob.arrayBuffer())),
+        `28.1 (${strategy}): Redacted mirror preserves original locked note, PIN and exact attachment bytes; absent private note explicitly skipped`);
+      await idbReplaceAllStoresAtomic(mirrorBaseline);
+      noteService.saveLocalStorageNotesDirect(mirrorBaseline[STORES.NOTES] as QuickNoteItem[]);
+    }
+    // A validly checksummed redacted payload must not overwrite a retained
+    // locked note's binary via an attachment ID collision in a different group.
+    const collisionData = new TextEncoder().encode('QA intentionally different file');
+    const collisionPayload = JSON.parse(redactedMirrorPayload);
+    collisionPayload.attachments = [{
+      id: keptAttachmentId, name: 'QA-collision.txt', type: 'text/plain',
+      size: collisionData.length, dataBase64: Buffer.from(collisionData).toString('base64'),
+      hash: await sha256HexBytes(collisionData), createdAt: new Date().toISOString(),
+    }];
+    collisionPayload.manifest.attachments = { total: 1, totalBytes: collisionData.length };
+    const collisionStr = JSON.stringify(collisionPayload);
+    const collisionFile: FMBackupFile = {
+      ...mirrorFile,
+      header: { ...mirrorFile.header, totalItems: { ...mirrorFile.header.totalItems, attachments: 1 },
+        checksum: await cryptoService.sha256(collisionStr) },
+      payload: collisionStr,
+    };
+    for (const strategy of ['overwrite', 'replace'] as const) {
+      const blockedCollision = await backupService.importFullBackup(collisionFile, {
+        conflictStrategy: strategy, skipPreRestoreSnapshot: true,
+      });
+      const retained = await idbGetById<any>(STORES.ATTACHMENTS, keptAttachmentId!);
+      const retainedNote = await idbGetById<QuickNoteItem>(STORES.NOTES, originalLockedNote.id);
+      assert(!blockedCollision.success && blockedCollision.errors.some(message => message.includes('xung đột')) &&
+        retainedNote?.password === originalLockedNote.password && retainedNote?.content === originalLockedNote.content &&
+        await sha256HexBytes(new Uint8Array(await retained.blob.arrayBuffer())) ===
+          await sha256HexBytes(new Uint8Array(await originalLockedAttachment.blob.arrayBuffer())),
+        `28.2 (${strategy}): forged collision cannot overwrite a retained locked note attachment`);
+    }
+    autoBackupManager.cancelPendingSync();
 
     clearCustomNoteTemplates({ triggerSync: false });
   } finally {

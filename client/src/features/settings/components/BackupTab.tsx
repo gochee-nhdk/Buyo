@@ -372,13 +372,14 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
       }
     };
 
-    const requiresBackupPassphrase = includeAccountPasswords || includeSecretsInBackup;
+    const hasLockedNotes = useNoteStore((state) => state.notes.some((note) => note.isLocked));
+    const requiresBackupPassphrase = includeAccountPasswords || includeSecretsInBackup || hasLockedNotes;
 
     const handleExportFMBackup = async () => {
       const trimmedPass = exportPassword.trim();
       if (requiresBackupPassphrase && !trimmedPass) {
         toast.error(
-          'Bắt buộc nhập mật khẩu mã hóa (Passphrase) khi xuất kèm mật khẩu tài khoản hoặc API Key / SMTP.',
+          'Bắt buộc nhập mật khẩu mã hóa khi có ghi chú khóa PIN hoặc khi xuất kèm mật khẩu tài khoản / API Key / SMTP.',
           { duration: 6000 }
         );
         return;
@@ -478,10 +479,14 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             if (result.companyProfileRestored) extraParts.push('Hồ sơ DN');
             if (result.secretsRestored) extraParts.push('API Key & SMTP');
             const extraSuffix = extraParts.length > 0 ? `, ${extraParts.join(', ')}` : '';
-            toast.success(
-              `✅ Nhập thành công ${total} mục! (${result.links} Links, ${result.accounts} TK, ${result.stores} CH, ${result.notes} Ghi chú, ${result.todos || 0} To-do, ${result.attachments} Tệp${extraSuffix})`,
-              { duration: 7000 }
-            );
+            if (result.warnings?.length) {
+              toast(`Đã nhập ${total} mục · Có dữ liệu được giữ nguyên hoặc không thể khôi phục. Xem lưu ý bên dưới.`, { duration: 8000 });
+            } else {
+              toast.success(
+                `✅ Nhập thành công ${total} mục! (${result.links} Links, ${result.accounts} TK, ${result.stores} CH, ${result.notes} Ghi chú, ${result.todos || 0} To-do, ${result.attachments} Tệp${extraSuffix})`,
+                { duration: 7000 }
+              );
+            }
             await onRefreshStats();
             await onRefreshSyncStatus();
             await useNoteStore.getState().loadNotes().catch((err) => {
@@ -952,7 +957,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 </span>
               ) : (
                 <span className="text-[11px] text-[#86868b] dark:text-[#a1a1a6] font-medium">
-                  Xuất không mã hóa (đã loại mật khẩu, API Key &amp; SMTP)
+                  Xuất không mã hóa nếu không có ghi chú khóa PIN (đã loại mật khẩu tài khoản, API Key &amp; SMTP)
                 </span>
               )}
             </div>
@@ -1007,7 +1012,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                   <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
                     Mật khẩu tài khoản, API Key và SMTP chỉ được đóng gói vào file{' '}
                     <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">.buyobackup</code>{' '}
-                    khi đã mã hóa. Bỏ chọn các mục nhạy cảm nếu muốn xuất không mật khẩu.
+                    khi đã mã hóa. Ghi chú khóa PIN luôn yêu cầu mã hóa toàn bộ bản sao lưu, kể cả khi bỏ chọn mật khẩu tài khoản.
                   </p>
                 </div>
               </div>
@@ -1155,11 +1160,11 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             const totalImported = metricTiles.reduce((sum, item) => sum + item.count, 0);
             const statusSubtitle = importResult.success
               ? totalImported > 0 && importResult.skipped > 0
-                ? `Đã nhập ${totalImported} mục mới · Giữ nguyên ${importResult.skipped} mục trùng lặp (${strategyLabel})`
+                ? `Đã nhập ${totalImported} mục mới · Bỏ qua hoặc giữ nguyên ${importResult.skipped} mục (${strategyLabel})`
                 : totalImported > 0
                   ? `Đã nhập ${totalImported} mục mới vào không gian làm việc`
                   : importResult.skipped > 0
-                    ? `Dữ liệu đã đồng bộ sẵn · Giữ nguyên ${importResult.skipped} mục trùng lặp (${strategyLabel})`
+                    ? `Hoàn tất kiểm tra · Bỏ qua hoặc giữ nguyên ${importResult.skipped} mục (${strategyLabel})`
                     : 'Hoàn tất kiểm tra tệp sao lưu'
               : importResult.recoveryStatus === 'failed'
                 ? 'Không thể xác nhận hoàn tác đầy đủ · Cần kiểm tra dữ liệu trước khi thử lại'
@@ -1201,7 +1206,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                     </div>
                     <div className="min-w-0">
                       <p className="text-[14px] font-semibold tracking-[-0.012em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
-                        {importResult.success ? 'Nhập dữ liệu thành công' : 'Nhập dữ liệu có lỗi'}
+                        {importResult.success ? (importResult.warnings?.length ? 'Nhập dữ liệu có lưu ý' : 'Nhập dữ liệu thành công') : 'Nhập dữ liệu có lỗi'}
                       </p>
                       <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-relaxed">
                         {statusSubtitle}
@@ -1271,6 +1276,16 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                         Đã khôi phục API Key &amp; SMTP
                       </span>
                     )}
+                  </div>
+                )}
+
+                {!!importResult.warnings?.length && (
+                  <div role="status" className="rounded-[12px] px-3 py-2.5 bg-amber-500/[0.08] dark:bg-amber-500/[0.12] space-y-1">
+                    {importResult.warnings.map((warning, index) => (
+                      <p key={index} className="text-[11.5px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                        {warning}
+                      </p>
+                    ))}
                   </div>
                 )}
 

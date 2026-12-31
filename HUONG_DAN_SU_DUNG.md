@@ -198,9 +198,9 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 Vào **Cài đặt → Sao lưu**:
 - **Phạm vi sao lưu 100%:** Bao gồm Links, Tài khoản, Cửa hàng, **Đơn PO & Thư mục Dự án PO (`po_folders`)**, Hồ sơ doanh nghiệp, toàn bộ Ghi chú (kèm ảnh chụp Camera, ảnh tải lên và tệp đính kèm) và Cài đặt hệ thống.
-- **Mã hóa AES-GCM-256 & toàn vẹn SHA-256:** Bật mật khẩu mã hóa khi cần sao lưu kèm mật khẩu tài khoản, nhóm khóa API AI đa nhà cung cấp hoặc cấu hình SMTP. Tương thích ngược khi khôi phục tệp `.fmbackup` cũ.
-- **Sao lưu 3-2-1 tự động:** Chọn **Thư mục sao lưu tự động** (nên chọn thư mục đồng bộ Google Drive / OneDrive trên máy tính) để Buyo tự động lưu `Buyo_AutoBackup_Latest.buyobackup` cùng 5 bản Auto-Snapshots cục bộ.
-- **Tùy chọn khi nhập dữ liệu:** *Bỏ qua trùng*, *Ghi đè trùng*, *Gộp tất cả* hoặc *Khôi phục sạch* (chỉ dành cho trường hợp muốn thay thế workspace). Mặc định không khôi phục API Key AI/SMTP và cài đặt giao diện/nhắc giao PO. Khi dung lượng không đủ, hãy giữ file gốc, kiểm tra kết quả xác minh và không tự cho rằng dữ liệu đã được phục hồi nếu app báo lỗi.
+- **Mã hóa AES-GCM-256 & toàn vẹn SHA-256:** Bắt buộc đặt mật khẩu mã hóa nếu có ghi chú khóa PIN, kể cả khi bỏ chọn mật khẩu tài khoản; cũng bắt buộc khi sao lưu kèm mật khẩu tài khoản, khóa API AI hoặc cấu hình SMTP. Tương thích ngược khi khôi phục tệp `.fmbackup` cũ.
+- **Sao lưu 3-2-1 tự động:** Chọn **Thư mục sao lưu tự động** (nên chọn thư mục đồng bộ Google Drive / OneDrive trên máy tính) để Buyo tự động lưu `Buyo_AutoBackup_Latest.buyobackup` cùng 5 bản Auto-Snapshots cục bộ. Bản gương thư mục tự động đã che dữ liệu ghi chú khóa: không có nội dung, PIN, ảnh, thẻ hay thông tin nhắc việc. Khi nhập, app giữ ghi chú cục bộ cùng ID và tệp liên quan; nếu không có bản cục bộ, bỏ qua và cảnh báo cần dùng bản đầy đủ đã mã hóa.
+- **Tùy chọn khi nhập dữ liệu:** *Bỏ qua trùng*, *Ghi đè trùng*, *Gộp tất cả* hoặc *Khôi phục sạch* (chỉ dành cho trường hợp muốn thay thế workspace). Mặc định không khôi phục API Key AI/SMTP và cài đặt giao diện/nhắc giao PO. Nếu một bản ghi bị sửa đồng thời ở cửa sổ khác, giao dịch nhập/hoàn tác bị hủy để tránh ghi đè. Khi dung lượng không đủ, hãy giữ file gốc, kiểm tra kết quả xác minh và không tự cho rằng dữ liệu đã được phục hồi nếu app báo lỗi.
 
 ---
 
