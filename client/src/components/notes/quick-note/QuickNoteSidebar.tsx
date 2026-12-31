@@ -1,7 +1,8 @@
 import React from 'react';
 import {
   SFSquareAndPencil,
-  SFSidebarLeft,
+  SFListBullet,
+  SFChevronLeft,
   SFMagnifyingglass,
   SFXmark,
   SFLock,
@@ -14,16 +15,50 @@ import { cn } from '@/lib/utils';
 import type { QuickNoteItem } from '@/types/workspace';
 import { formatNotePreview } from './noteHelpers';
 
+export const QUICK_NOTE_LIST_PANEL_ID = 'quick-note-list-panel';
+
+type NoteListMode = 'text' | 'checklist';
+const listLabel = (mode: NoteListMode) => mode === 'checklist' ? 'danh sách việc cần làm' : 'danh sách ghi chú';
+
+/** The closed-state opener is a list affordance, never a second close control.
+ * When the panel is open its own header supplies the only close control. */
+export const QuickNoteListOpenButton = React.forwardRef<HTMLButtonElement, {
+  isOpen: boolean;
+  isCompactWindow: boolean;
+  panelRendered: boolean;
+  editorMode: NoteListMode;
+  onOpen: () => void;
+}>(({ isOpen, isCompactWindow, panelRendered, editorMode, onOpen }, ref) => {
+  if (isOpen || isCompactWindow) return null;
+  const label = `Hiện ${listLabel(editorMode)}`;
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onOpen}
+      aria-label={label}
+      title={label}
+      aria-expanded={false}
+      aria-controls={panelRendered ? QUICK_NOTE_LIST_PANEL_ID : undefined}
+      className="w-9 h-9 sm:w-7 sm:h-7 shrink-0 rounded-lg flex items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 hover:scale-105 active:scale-90 transition-[transform,background-color,color] duration-hover ease-spring touch-manipulation cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
+    >
+      <SFListBullet size={16} aria-hidden="true" />
+    </button>
+  );
+});
+QuickNoteListOpenButton.displayName = 'QuickNoteListOpenButton';
+
 export interface QuickNoteSidebarProps {
   isExiting: boolean;
   isMobileScreen: boolean;
-  editorMode: 'text' | 'checklist';
+  editorMode: NoteListMode;
   filteredNotes: QuickNoteItem[];
   activeNoteId: string | undefined;
   unlockedNoteIds: string[];
   searchTerm: string;
   onSearchChange: (val: string) => void;
   onClose: () => void;
+  closeButtonRef?: React.Ref<HTMLButtonElement>;
   onCreateNewNote: (mode: 'note' | 'checklist') => void;
   onSelectNote: (noteId: string) => void;
   onToggleLockNote: (noteId: string, isCurrentlyUnlocked: boolean) => void;
@@ -42,6 +77,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
     searchTerm,
     onSearchChange,
     onClose,
+    closeButtonRef,
     onCreateNewNote,
     onSelectNote,
     onToggleLockNote,
@@ -59,7 +95,11 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
           )}
         />}
         <div
+          id={QUICK_NOTE_LIST_PANEL_ID}
+          role="region"
+          aria-label={editorMode === 'checklist' ? 'Danh sách việc cần làm' : 'Danh sách ghi chú'}
           aria-hidden={isExiting}
+          inert={isExiting}
           className={cn(
             'absolute top-0 left-0 bottom-0 w-full max-w-[288px] z-30 flex flex-col overflow-hidden bg-[#fbfbfd] dark:bg-[#1c1c1e] shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] shadow-[8px_0_28px_rgba(0,0,0,0.08)] dark:shadow-[10px_0_32px_rgba(0,0,0,0.45)] will-change-[transform] [transform:translateZ(0)]',
             isMobileScreen &&
@@ -90,13 +130,16 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                 </button>
 
                 <button
+                  ref={closeButtonRef}
                   type="button"
                   onClick={onClose}
-                  className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-92 transition-[transform,background-color,color] duration-hover ease-spring touch-manipulation cursor-pointer"
-                  title="Đóng danh sách"
-                  aria-label="Đóng danh sách"
+                  className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-92 transition-[transform,background-color,color] duration-hover ease-spring touch-manipulation cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
+                  title={`Ẩn ${listLabel(editorMode)}`}
+                  aria-label={`Ẩn ${listLabel(editorMode)}`}
+                  aria-controls={QUICK_NOTE_LIST_PANEL_ID}
+                  aria-expanded={!isExiting}
                 >
-                  <SFSidebarLeft size={15} />
+                  <SFChevronLeft size={15} aria-hidden="true" />
                 </button>
               </div>
             </div>

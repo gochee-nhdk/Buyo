@@ -780,6 +780,7 @@ export const AppShell: React.FC = () => {
 
       {/* ─────────────────── visionOS Desktop Sidebar (Image 2) ─────────────────── */}
       <aside
+        id="buyo-main-navigation"
         ref={sidebarRef}
         className={`hidden md:flex flex-col ${
           isSidebarCollapsed ? 'w-[72px]' : 'w-[228px]'
@@ -823,8 +824,10 @@ export const AppShell: React.FC = () => {
             type="button"
             onClick={toggleSidebar}
             className="w-9 h-9 rounded-xl flex items-center justify-center text-[#555558] dark:text-[#a1a1a6] hover:text-[#0088FF] dark:hover:text-[#0091FF] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 shrink-0"
-            title={isSidebarCollapsed ? 'Mở rộng thanh bên (Ctrl+\\)' : 'Thu gọn thanh bên (Ctrl+\\)'}
-            aria-label={isSidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            title={isSidebarCollapsed ? 'Mở rộng thanh điều hướng chính (Ctrl+\\)' : 'Thu gọn thanh điều hướng chính (Ctrl+\\)'}
+            aria-label={isSidebarCollapsed ? 'Mở rộng thanh điều hướng chính' : 'Thu gọn thanh điều hướng chính'}
+            aria-expanded={!isSidebarCollapsed}
+            aria-controls="buyo-main-navigation"
           >
             <SFSidebarLeft size={16} className={`transition-transform duration-popover ease-spring ${isSidebarCollapsed ? 'rotate-180' : ''}`} />
           </button>

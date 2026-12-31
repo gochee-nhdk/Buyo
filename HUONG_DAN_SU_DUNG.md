@@ -109,6 +109,10 @@ Lưu trữ an toàn toàn bộ tài khoản tác nghiệp nội bộ (ERP, SAP, 
 
 Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để mở **Ghi chú nhanh**:
 
+### Danh sách Notes và To-do
+- Khi danh sách ghi chú đang đóng, bấm biểu tượng danh sách trong thanh tiêu đề Notes để mở. Khi danh sách mở, chỉ có một nút thu gọn ở đầu danh sách; nút điều hướng chính của app vẫn hoạt động độc lập.
+- Với To-do dài, cuộn chuột hoặc vuốt ngay trong vùng danh sách để xem các việc bên dưới. Trên cửa sổ thấp hoặc khi bàn phím di động mở, vùng ghi chú chuyển sang một khung cuộn đầy đủ. Dùng Page Up/Page Down hoặc Home/End khi vùng danh sách đang được focus.
+
 ### Tách biệt Ảnh (Thiết bị / Camera) và Đính kèm tệp
 - **Nút Ảnh:** Cho phép chọn một trong hai thao tác:
   - **Chọn ảnh từ thiết bị:** Tải ảnh PNG, JPG, WebP từ máy tính hoặc thư viện ảnh điện thoại.
@@ -140,7 +144,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ## 10. 🔍 Live Text OCR & Trình sửa ảnh Apple Pro Studio
 
-- **Live Text OCR cục bộ (cache v19):** Khi chèn hoặc dán ảnh, Buyo ưu tiên `Tesseract.js` WASM với tiếng Việt và tiếng Anh (`vie+eng`), quét cả chữ sáng/tối khi cần và cập nhật vùng chữ theo từng lượt; `TextDetector` chỉ xem trước khi có hỗ trợ. Neural OCR `onnxruntime-web` tại `/ocr/ort/` chỉ được bật khi model và từ điển tiếng Việt đạt kiểm tra. Quét mặc định không gửi ảnh/chữ đến nhà cung cấp AI. Mở **Bảng văn bản & thực thể** và tự chọn **Gửi ảnh đến AI** để bổ sung vùng chữ còn thiếu (khung chữ AI ước lượng) hoặc **Gửi chữ sửa dấu** chỉ gửi các dòng chưa chắc chắn, không gửi ảnh. Bạn vẫn có thể bật/tắt **Hiện vùng chữ**, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại**, nhấp đúp sao chép từng dòng và chọn chữ để dùng thao tác thông minh. Độ chính xác/thời gian phụ thuộc chất lượng ảnh, thiết bị và cache; luôn rà soát nội dung.
+- **Live Text OCR cục bộ (cache v20):** Khi chèn hoặc dán ảnh, Buyo ưu tiên `Tesseract.js` WASM với tiếng Việt và tiếng Anh (`vie+eng`), quét cả chữ sáng/tối khi cần và cập nhật vùng chữ theo từng lượt, kể cả khi ảnh đã được quét nền; quét bổ sung tối đa 3 vùng nhỏ có độ tin cậy thấp nếu cần; `TextDetector` chỉ xem trước khi có hỗ trợ. Neural OCR `onnxruntime-web` tại `/ocr/ort/` chỉ được bật khi model và từ điển tiếng Việt đạt kiểm tra. Quét mặc định không gửi ảnh/chữ đến nhà cung cấp AI. Mở **Bảng văn bản & thực thể** và tự chọn **Gửi ảnh đến AI** để bổ sung vùng chữ còn thiếu (khung chữ AI ước lượng) hoặc **Gửi chữ sửa dấu** chỉ gửi các dòng chưa chắc chắn, không gửi ảnh. Bạn vẫn có thể bật/tắt **Hiện vùng chữ**, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại**, nhấp đúp sao chép từng dòng và chọn chữ để dùng thao tác thông minh. Độ chính xác/thời gian phụ thuộc chất lượng ảnh, thiết bị và cache; luôn rà soát nội dung.
 - **Trình sửa ảnh Apple Pro Studio:** Bấm phím `E` khi đang xem ảnh để chú thích bằng bút vẽ, dạ quang, hình học, mũi tên, hộp chữ tiếng Việt Telex/VNI chuẩn xác, cắt (Crop) hoặc xoay ảnh 90° ở độ nét Retina 2×.
 
 ---

@@ -13,7 +13,6 @@ import {
   SFTrash,
   SFSquareOnSquare,
   SFCheckmark,
-  SFSidebarLeft,
   SFCheckmarkSquare,
   SFSquareAndPencil,
   SFClock,
@@ -108,7 +107,7 @@ const QuickNoteReminderModals = React.lazy(() =>
 );
 import { NoteBackgroundPicker } from './quick-note/NoteBackgroundPicker';
 import { QuickNoteModeSwitcher } from './quick-note/QuickNoteModeSwitcher';
-import { QuickNoteSidebar } from './quick-note/QuickNoteSidebar';
+import { QuickNoteListOpenButton, QuickNoteSidebar } from './quick-note/QuickNoteSidebar';
 import {
   formatNoteForZaloMessage,
   getTemplatesForMode,
@@ -201,6 +200,7 @@ import { dataUrlToBlob } from './quick-note/documentParsers';
 import type { OfficePreviewResult } from '@/services/officePreview/types';
 import { isOfficePreviewableExtension } from '@/services/officePreview/officeSecurity';
 import { isCurrentFileCard, removeOneFileCard } from './quick-note/fileCardIdentity';
+import { clampChecklistScrollTop, getChecklistKeyboardScrollTop, getChecklistWheelPixels, revealChecklistControl, shouldScrollChecklistCanvas } from './quick-note/checklistScroll';
 import { captureNoteMediaVanish, createMediaDeletionGate, persistNoteMediaRemoval, type MediaVanish, type MediaVanishKind } from './quick-note/noteMediaDeletionMotion';
 import { logRecoveredError } from '@/lib/logger';
 
@@ -278,6 +278,17 @@ export const QuickNoteWindow: React.FC = () => {
 
   const [showSidebar, setShowSidebar] = useState(false);
   const sidebarPresence = useAnimatedPresence(showSidebar, motionTokens.duration.exit);
+  const noteListOpenButtonRef = useRef<HTMLButtonElement>(null);
+  const noteListCloseButtonRef = useRef<HTMLButtonElement>(null);
+  const noteListFocusTargetRef = useRef<'open' | 'close' | null>(null);
+  const openNoteList = useCallback(() => {
+    noteListFocusTargetRef.current = 'close';
+    setShowSidebar(true);
+  }, []);
+  const closeNoteList = useCallback(() => {
+    noteListFocusTargetRef.current = 'open';
+    setShowSidebar(false);
+  }, []);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'note' | 'checklist'>('all');
   const [copied, setCopied] = useState(false);
@@ -363,6 +374,13 @@ export const QuickNoteWindow: React.FC = () => {
 
   const editorRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const checklistCanvasRef = useRef<HTMLDivElement>(null);
+  const checklistViewportRef = useRef<HTMLDivElement>(null);
+  const [checklistScrollWholeCanvas, setChecklistScrollWholeCanvas] = useState(false);
+  const checklistScrollOwnerRef = useRef<HTMLDivElement | null>(null);
+  const checklistOwnerNoteIdRef = useRef<string | null>(null);
+  const checklistScrollAnchorRef = useRef<{ row: HTMLElement; offset: number } | null>(null);
+  const pendingChecklistFocusRef = useRef<{ noteId: string; lineIndex: number } | null>(null);
   const mediaVanishLayerRef = useRef<HTMLDivElement>(null);
   const mediaDeletionGate = useRef(createMediaDeletionGate());
   const mediaVanishRef = useRef<MediaVanish | null>(null);
@@ -388,10 +406,30 @@ export const QuickNoteWindow: React.FC = () => {
   const closeWindowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [isCompactWindow, setIsCompactWindow] = useState(false);
+  // Transfer focus when the only disclosure button changes location. This is
+  // especially important on mobile, where the editor becomes inert while
+  // the list is open. Do not steal focus when the whole note closes.
+  useLayoutEffect(() => {
+    if (!isOpen || isWindowClosing || isCompactWindow) {
+      noteListFocusTargetRef.current = null;
+      return;
+    }
+    const target = noteListFocusTargetRef.current;
+    if (!target) return;
+    const button = target === 'close' && showSidebar
+      ? noteListCloseButtonRef.current
+      : target === 'open' && !showSidebar
+        ? noteListOpenButtonRef.current
+        : null;
+    if (button) {
+      noteListFocusTargetRef.current = null;
+      button.focus({ preventScroll: true });
+    }
+  }, [isOpen, isWindowClosing, isCompactWindow, showSidebar, sidebarPresence.shouldRender]);
   const [compactPos, setCompactPos] = useState<{ x: number; y: number } | null>(null);
   const [windowSize, setWindowSize] = useState<{ width: number; height: number }>({
     width: 740,
-    height: 560,
+    height: 580,
   });
   const [compactSize, setCompactSize] = useState<{ width: number; height: number }>({
     width: 380,
@@ -468,7 +506,7 @@ export const QuickNoteWindow: React.FC = () => {
       rafId = window.requestAnimationFrame(() => {
         rafId = null;
         const top = Math.max(0, Math.round(vv.offsetTop));
-        const height = Math.max(240, Math.round(vv.height));
+        const height = Math.max(1, Math.round(vv.height));
         const isKeyboardOpen = window.innerHeight - vv.height > 120;
         setMobileViewport((prev) =>
           prev && prev.top === top && prev.height === height && prev.isKeyboardOpen === isKeyboardOpen
@@ -897,11 +935,7 @@ export const QuickNoteWindow: React.FC = () => {
     if (!lightboxImage) return;
     void preloadImageEditorModal();
     void loadLiveTextService()
-      .then((m) => {
-        if (!m.hasActiveGeminiVisionKey()) {
-          m.warmupLiveTextWorker();
-        }
-      })
+      .then((m) => m.warmupLiveTextWorker())
       .catch(() => {});
   }, [lightboxImage]);
   // Live Text (auto on-image selectable OCR) state
@@ -919,18 +953,24 @@ export const QuickNoteWindow: React.FC = () => {
   const [showOcrPanel, setShowOcrPanel] = useState(false);
   const ocrPanelPresence = useAnimatedPresence(showOcrPanel, 200);
   const [ocrDraftText, setOcrDraftText] = useState('');
+  const ocrDraftDirtyRef = useRef(false);
+  const ocrInitialTabSetRef = useRef(false);
   const [ocrInspectorTab, setOcrInspectorTab] = useState<'entities' | 'text'>('entities');
   const [ocrTextViewMode, setOcrTextViewMode] = useState<'lines' | 'edit'>('lines');
   const [ocrSearchQuery, setOcrSearchQuery] = useState('');
   const [copiedOcrKey, setCopiedOcrKey] = useState<string | null>(null);
   const copiedOcrTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    setOcrDraftText(liveTextStatus.fullText || '');
-    setOcrSearchQuery('');
-    const hasEntities = Boolean(liveTextStatus.smartChips && liveTextStatus.smartChips.length > 0);
-    setOcrInspectorTab(hasEntities ? 'entities' : 'text');
-  }, [liveTextStatus.fullText, liveTextStatus.smartChips]);
+  const handleOcrStatusChange = useCallback((next: LiveTextStatus) => {
+    setLiveTextStatus(next);
+    // A progressive update must not erase edits/search or jump tabs while the
+    // user is reading first-pass text.
+    if (!ocrDraftDirtyRef.current) setOcrDraftText(next.fullText || '');
+    if (!ocrInitialTabSetRef.current && next.fullText.trim()) {
+      ocrInitialTabSetRef.current = true;
+      setOcrInspectorTab(next.smartChips?.length ? 'entities' : 'text');
+    }
+  }, []);
 
   const handleCopyOcrSnippet = async (value: string, key: string, toastLabel: string) => {
     try {
@@ -1164,6 +1204,159 @@ export const QuickNoteWindow: React.FC = () => {
     }
   }, [notes, activeTextNoteId, activeChecklistId, activeNoteId, editorMode]);
   const isNoteLocked = Boolean(activeNote?.isLocked && !unlockedNoteIds.includes(activeNote?.id || ''));
+
+  // Exactly one real vertical scrollbar, even if the keyboard or voice HUD
+  // consumes nearly all the remaining space. Measure fixed chrome, not the
+  // list's intrinsic height, so changing owners cannot oscillate.
+  useLayoutEffect(() => {
+    const canvas = checklistCanvasRef.current;
+    const list = checklistViewportRef.current;
+    if (!isOpen || isWindowClosing || isNoteLocked || editorMode !== 'checklist' || !canvas || !list) return;
+    let raf: number | null = null;
+    let disposed = false;
+    const update = () => {
+      if (disposed) return;
+      const style = getComputedStyle(canvas);
+      const number = (value: string) => Number.parseFloat(value) || 0;
+      const padding = number(style.paddingTop) + number(style.paddingBottom);
+      const fixedHeight = [...canvas.children].reduce((sum, child) => {
+        if (child === list || !(child instanceof HTMLElement)) return sum;
+        const childStyle = getComputedStyle(child);
+        return childStyle.position === 'absolute' || childStyle.position === 'fixed' || childStyle.display === 'none'
+          ? sum : sum + child.offsetHeight + number(childStyle.marginTop) + number(childStyle.marginBottom);
+      }, 0);
+      const next = shouldScrollChecklistCanvas(canvas.clientHeight, fixedHeight, padding);
+      const owner = checklistScrollOwnerRef.current;
+      if (owner && (next ? canvas : list) !== owner && owner.scrollTop > 1) {
+        const ownerRect = owner.getBoundingClientRect();
+        const row = [...list.querySelectorAll<HTMLElement>('[data-checklist-row]')].find((item) => item.getBoundingClientRect().bottom > ownerRect.top);
+        checklistScrollAnchorRef.current = row ? { row, offset: row.getBoundingClientRect().top - ownerRect.top } : null;
+      }
+      setChecklistScrollWholeCanvas(next);
+      const focused = document.activeElement;
+      if (owner && focused instanceof HTMLElement && list.contains(focused)) revealChecklistControl(owner, focused);
+    };
+    const schedule = () => {
+      if (disposed || raf !== null) return;
+      raf = requestAnimationFrame(() => { raf = null; update(); });
+    };
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
+    const observeChrome = () => {
+      resizeObserver?.disconnect();
+      resizeObserver?.observe(canvas);
+      for (const child of canvas.children) if (child !== list) resizeObserver?.observe(child);
+      schedule();
+    };
+    const mutationObserver = typeof MutationObserver !== 'undefined' ? new MutationObserver(observeChrome) : null;
+    mutationObserver?.observe(canvas, { childList: true });
+    observeChrome();
+    update();
+    window.addEventListener('resize', schedule, { passive: true });
+    return () => {
+      disposed = true;
+      if (raf !== null) cancelAnimationFrame(raf);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+      window.removeEventListener('resize', schedule);
+    };
+  }, [isOpen, isWindowClosing, isNoteLocked, editorMode, activeNoteId, isCompactWindow]);
+
+  useLayoutEffect(() => {
+    const list = checklistViewportRef.current;
+    const canvas = checklistCanvasRef.current;
+    const next = checklistScrollWholeCanvas ? canvas : list;
+    if (!isOpen || isWindowClosing || isNoteLocked || editorMode !== 'checklist' || !list || !canvas || !next) {
+      checklistScrollOwnerRef.current = null;
+      checklistOwnerNoteIdRef.current = null;
+      checklistScrollAnchorRef.current = null;
+      pendingChecklistFocusRef.current = null;
+      return;
+    }
+    const old = checklistScrollOwnerRef.current;
+    const sameNote = checklistOwnerNoteIdRef.current === activeNoteId;
+    checklistScrollOwnerRef.current = next;
+    checklistOwnerNoteIdRef.current = activeNoteId;
+    if (!sameNote) {
+      if (old) old.scrollTop = 0;
+      next.scrollTop = 0;
+      pendingChecklistFocusRef.current = null;
+    } else if (old && old !== next) {
+      old.scrollTop = 0;
+      next.scrollTop = 0;
+      const anchor = checklistScrollAnchorRef.current;
+      if (anchor && list.contains(anchor.row)) {
+        const rect = next.getBoundingClientRect();
+        const scale = rect.height / Math.max(1, next.clientHeight);
+        if (scale > 0) next.scrollTop = clampChecklistScrollTop(next, (anchor.row.getBoundingClientRect().top - rect.top - anchor.offset) / scale);
+      }
+    }
+    checklistScrollAnchorRef.current = null;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && list.contains(focused)) revealChecklistControl(next, focused);
+
+  }, [isOpen, isWindowClosing, isNoteLocked, editorMode, checklistScrollWholeCanvas, activeNoteId]);
+
+  const focusPendingChecklistRow = useCallback(() => {
+    const pending = pendingChecklistFocusRef.current;
+    const list = checklistViewportRef.current;
+    if (!pending || !list) return;
+    if (pending.noteId !== activeNoteIdRef.current || pending.noteId !== checklistOwnerNoteIdRef.current) {
+      pendingChecklistFocusRef.current = null;
+      return;
+    }
+    const input = list.querySelector<HTMLInputElement>(`[data-checklist-line-index="${pending.lineIndex}"]`);
+    if (!input) return;
+    pendingChecklistFocusRef.current = null;
+    input.focus({ preventScroll: true });
+    if (checklistScrollOwnerRef.current) revealChecklistControl(checklistScrollOwnerRef.current, input);
+  }, []);
+
+  useLayoutEffect(() => {
+    focusPendingChecklistRow();
+  }, [focusPendingChecklistRow, localChecklist, activeNoteId]);
+
+  const handleChecklistOwnerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const owner = checklistScrollOwnerRef.current;
+    // Do not steal arrows, Home/End or Space from text inputs/checkboxes.
+    if (!owner || event.target !== owner || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    const top = getChecklistKeyboardScrollTop(event.key, owner, event.shiftKey);
+    if (top === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    owner.scrollTop = top;
+  };
+
+  useEffect(() => {
+    if (!isOpen || isWindowClosing || isNoteLocked || editorMode !== 'checklist') return;
+    const root = windowRef.current;
+    if (!root) return;
+    // Let wheel/trackpad scroll natively inside the real owner. Redirect a
+    // vertical wheel over fixed Note chrome, and contain boundary events rather
+    // than letting the dashboard behind the floating window move.
+    const onWheel = (event: WheelEvent) => {
+      const owner = checklistScrollOwnerRef.current;
+      if (!owner || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      let node = event.target instanceof Element ? event.target : null;
+      while (node && node !== root && node !== owner) {
+        if (node instanceof HTMLElement) {
+          const style = getComputedStyle(node);
+          if ((/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) ||
+              (/(auto|scroll)/.test(style.overflowX) && node.scrollWidth > node.clientWidth)) return;
+        }
+        node = node.parentElement;
+      }
+      const delta = getChecklistWheelPixels(event.deltaY, event.deltaMode, owner.clientHeight);
+      if (!delta) return;
+      const next = clampChecklistScrollTop(owner, owner.scrollTop + delta);
+      const hasRoom = delta > 0 ? owner.scrollTop < owner.scrollHeight - owner.clientHeight - 0.5 : owner.scrollTop > 0.5;
+      if (node === owner && hasRoom) return;
+      if (event.cancelable) event.preventDefault();
+      if (node !== owner) owner.scrollTop = next;
+    };
+    root.addEventListener('wheel', onWheel, { passive: false });
+    return () => root.removeEventListener('wheel', onWheel);
+  }, [isOpen, isWindowClosing, isNoteLocked, editorMode]);
+
   useLayoutEffect(() => {
     // Cancel the inert snapshot on privacy or context changes, never the save.
     return cancelMediaVanish;
@@ -2543,34 +2736,20 @@ export const QuickNoteWindow: React.FC = () => {
   };
 
   // ─── Live Text (Auto on-image selectable OCR in Lightbox) ─────────────────
-  useEffect(() => {
+  useLayoutEffect(() => {
     setLiveTextEnabled(true);
     setLiveTextHighlightAll(false);
     setLiveTextRetryToken(0);
     setLiveTextCopied(false);
-    if (!lightboxImage) {
-      setLiveTextStatus({ state: 'idle', fullText: '', lineCount: 0 });
-      return;
-    }
-    let cancelled = false;
-    const imgId = lightboxImage.id;
-    const imgUrl = lightboxImage.url;
-    void loadLiveTextService()
-      .then((m) => {
-        if (cancelled) return;
-        const cached = m.getCachedLiveTextSync(imgId, imgUrl);
-        if (cached) {
-          setLiveTextStatus(
-            cached.lines.length > 0
-              ? { state: 'ready', fullText: cached.fullText, lineCount: cached.lines.length }
-              : { state: 'empty', fullText: '', lineCount: 0 }
-          );
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+    ocrDraftDirtyRef.current = false;
+    ocrInitialTabSetRef.current = false;
+    setOcrDraftText('');
+    setOcrSearchQuery('');
+    setOcrInspectorTab('entities');
+    setOcrTextViewMode('lines');
+    // The overlay is the single owner of cache hydration/scan status. A
+    // duplicate async cache lookup here could overwrite a newer progress update.
+    setLiveTextStatus({ state: lightboxImage ? 'scanning' : 'idle', fullText: '', lineCount: 0 });
   }, [lightboxImage?.id, lightboxImage?.url, Boolean(lightboxImage)]);
 
   useEffect(() => {
@@ -3044,7 +3223,10 @@ export const QuickNoteWindow: React.FC = () => {
   };
 
   const handleSelectNote = (id: string) => {
-    if (id === activeNote?.id) return;
+    if (id === activeNote?.id) {
+      if (isMobileScreen && showSidebar) closeNoteList();
+      return;
+    }
     handleDiscardAiDraft();
     if (writingToolAbortControllerRef.current) {
       writingToolAbortControllerRef.current.abort();
@@ -3056,8 +3238,8 @@ export const QuickNoteWindow: React.FC = () => {
     savePendingDraft(activeNoteIdRef.current);
     setUnlockedNoteIds([]); // Relock tất cả khi chuyển sang note khác
     selectNote(id);
-    if (isMobileScreen) {
-      setShowSidebar(false);
+    if (isMobileScreen && showSidebar) {
+      closeNoteList();
     }
   };
 
@@ -3140,6 +3322,10 @@ export const QuickNoteWindow: React.FC = () => {
       }
 
       e.preventDefault();
+      if (showSidebar && !isCompactWindow) {
+        closeNoteList();
+        return;
+      }
       handleCloseNote();
     };
 
@@ -3159,6 +3345,9 @@ export const QuickNoteWindow: React.FC = () => {
     showWritingToolsMenu,
     showFloatingAiMenu,
     showSmtpConfig,
+    showSidebar,
+    isCompactWindow,
+    closeNoteList,
     handleCloseNote,
   ]);
 
@@ -4370,6 +4559,7 @@ export const QuickNoteWindow: React.FC = () => {
       }
     }
 
+    if (activeNoteIdRef.current) pendingChecklistFocusRef.current = { noteId: activeNoteIdRef.current, lineIndex: focusLineIndex };
     if (contentChanged) {
       const newContent = lines.join('\n');
       setLocalChecklist(newContent);
@@ -4379,14 +4569,9 @@ export const QuickNoteWindow: React.FC = () => {
       }
     }
 
-    // Reuse an existing empty row so Enter and the add button never create duplicate blanks.
-    setTimeout(() => {
-      const inputs = document.querySelectorAll<HTMLInputElement>('.checklist-item-input');
-      const targetInputIndex = lines
-        .slice(0, focusLineIndex)
-        .filter((line) => /^(?:-\s*)?\[([ xX])\]/.test(line)).length;
-      inputs[targetInputIndex]?.focus();
-    }, 50);
+    // Focus only the originating Note/line after the React commit. The owner
+    // reveal above never scrolls the dashboard or a different Note.
+    if (!contentChanged) focusPendingChecklistRow();
   };
 
   // Complete / Uncomplete all checklist rows
@@ -4699,7 +4884,7 @@ export const QuickNoteWindow: React.FC = () => {
   // Insert OCR extracted text (full or selected snippet) into active Note or To-do
   const handleInsertOcrIntoActiveNote = (overrideText?: string | React.SyntheticEvent) => {
     if (!activeNote) return;
-    const textToInsert = (typeof overrideText === 'string' ? overrideText : (ocrDraftText || liveTextStatus.fullText || '')).trim();
+    const textToInsert = (typeof overrideText === 'string' ? overrideText : (ocrDraftDirtyRef.current ? ocrDraftText : (ocrDraftText || liveTextStatus.fullText || ''))).trim();
     if (!textToInsert) {
       toast.error('Chưa có nội dung chữ để chèn.');
       return;
@@ -4959,7 +5144,7 @@ export const QuickNoteWindow: React.FC = () => {
     : windowSize.width;
   const currentH = isCompactWindow
     ? compactSize.height
-    : Math.max(windowSize.height, 580);
+    : windowSize.height;
 
   const rightPx = isCompactWindow && compactPos
     ? Math.max(0, window.innerWidth - compactPos.x - currentW)
@@ -5009,7 +5194,7 @@ export const QuickNoteWindow: React.FC = () => {
               }
         }
         className={cn(
-          "fixed z-quick-note bg-white dark:bg-[#1c1c1e] flex flex-col overflow-hidden font-sans select-none",
+          "fixed z-quick-note bg-white dark:bg-[#1c1c1e] flex flex-col overflow-hidden overscroll-y-contain font-sans select-none",
           isMobileScreen
             ? cn(
                 "rounded-none border-0 max-w-none max-h-[100dvh] shadow-none pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]",
@@ -5225,7 +5410,8 @@ export const QuickNoteWindow: React.FC = () => {
             unlockedNoteIds={unlockedNoteIds}
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
-            onClose={() => setShowSidebar(false)}
+            onClose={closeNoteList}
+            closeButtonRef={noteListCloseButtonRef}
             onCreateNewNote={handleCreateNewNote}
             onSelectNote={handleSelectNote}
             onToggleLockNote={(noteId, isCurrentlyUnlocked) => {
@@ -5259,21 +5445,14 @@ export const QuickNoteWindow: React.FC = () => {
           >
             {/* Left Controls: Sidebar toggle + Brand + Compose Capsule */}
             <div className="flex items-center gap-2 sm:gap-2.5">
-              {/* Bỏ nút mở sidebar khi ở chế độ cửa sổ (Hình 5) */}
-              {!isCompactWindow && (
-                <button
-                  type="button"
-                  onClick={() => setShowSidebar(!showSidebar)}
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center hover:scale-105 active:scale-90 transition-[transform,background-color,color] duration-hover ease-spring touch-manipulation cursor-pointer ${
-                    showSidebar
-                      ? 'bg-[#0088FF]/15 text-[#0088FF] dark:text-[#0091FF]'
-                      : 'text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
-                  }`}
-                  title={showSidebar ? 'Ẩn danh sách ghi chú' : 'Hiện danh sách ghi chú'}
-                >
-                  <SFSidebarLeft size={16} />
-                </button>
-              )}
+              <QuickNoteListOpenButton
+                ref={noteListOpenButtonRef}
+                isOpen={showSidebar}
+                isCompactWindow={isCompactWindow}
+                panelRendered={sidebarPresence.shouldRender}
+                editorMode={editorMode}
+                onOpen={openNoteList}
+              />
 
               <div className="flex items-center gap-2 font-sans">
                 <AppleNotesBadge size={22} />
@@ -5394,9 +5573,18 @@ export const QuickNoteWindow: React.FC = () => {
               </React.Suspense>
             ) : (
             <div
+              ref={editorMode === 'checklist' ? checklistCanvasRef : undefined}
+              role={editorMode === 'checklist' && checklistScrollWholeCanvas ? 'region' : undefined}
+              aria-label={editorMode === 'checklist' && checklistScrollWholeCanvas ? 'Danh sách việc cần làm' : undefined}
+              tabIndex={editorMode === 'checklist' && checklistScrollWholeCanvas ? 0 : undefined}
+              onKeyDown={editorMode === 'checklist' ? handleChecklistOwnerKeyDown : undefined}
+              onFocusCapture={editorMode === 'checklist' ? (e) => {
+                if (e.target instanceof HTMLElement && checklistScrollOwnerRef.current && checklistViewportRef.current?.contains(e.target)) revealChecklistControl(checklistScrollOwnerRef.current, e.target);
+              } : undefined}
               style={getNoteAccentCssVars(activeNote.color) as React.CSSProperties}
               className={cn(
-                "flex-1 flex flex-col min-h-0 overflow-hidden apple-note-canvas font-sans transition-colors duration-popover",
+                "flex-1 flex flex-col min-h-0 apple-note-canvas font-sans transition-colors duration-popover",
+                editorMode === 'checklist' && checklistScrollWholeCanvas ? 'apple-checklist-scroll apple-thin-scrollbar fm-scroll-stable' : 'overflow-hidden',
                 COLOR_MAP[activeNote.color || 'amber']?.canvasBg || 'bg-white dark:bg-[#1c1c1e]',
                 getNoteBackgroundClassName(activeNote.backgroundStyle),
                 isCompactWindow ? "apple-note-canvas-compact pt-3.5 pb-2.5 px-4" : "p-5 sm:p-6"
@@ -5712,8 +5900,16 @@ export const QuickNoteWindow: React.FC = () => {
 
               {/* ──────────────── CONTENT AREA: TEXT VS INTERACTIVE CHECKLIST ──────────────── */}
               {editorMode === 'checklist' ? (
-                <div className="flex-1 flex flex-col min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y px-0 py-0.5">
-                  {/* Apple Reminders macOS 27 / iOS 26 Inset Grouped List */}
+                <div
+                  ref={checklistViewportRef}
+                  role={!checklistScrollWholeCanvas ? 'region' : undefined}
+                  aria-label={!checklistScrollWholeCanvas ? 'Danh sách việc cần làm' : undefined}
+                  tabIndex={!checklistScrollWholeCanvas ? 0 : undefined}
+                  className={cn('min-h-0 min-w-0 px-0 py-0.5', checklistScrollWholeCanvas ? 'flex-none overflow-visible' : 'flex-1 apple-checklist-scroll apple-thin-scrollbar fm-scroll-stable')}
+                >
+                  {/* This card must stay at intrinsic content height. A shrinking
+                      flex child with overflow:hidden clips tasks before the real
+                      scroll owner can measure their full scrollHeight. */}
                   <div className="rounded-[20px] bg-white dark:bg-[#1c1c1e] shadow-[0_2px_10px_rgba(0,0,0,0.03),0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col">
                     {/* Apple HIG Progress Header */}
                     {checklistTotal > 0 && (
@@ -5764,6 +5960,7 @@ export const QuickNoteWindow: React.FC = () => {
                         return (
                           <div
                             key={`row-${row.lineIndex}`}
+                            data-checklist-row={row.lineIndex}
                             className={`group flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 min-h-[44px] min-w-0 py-1.5 transition-colors duration-hover relative ${
                               mathAnimatedRowIndex === row.lineIndex
                                 ? 'animate-math-flash bg-[#0071e3]/10'
@@ -5806,6 +6003,7 @@ export const QuickNoteWindow: React.FC = () => {
                             {/* Inline Editable Task Text Input with Smooth Strikethrough */}
                             <input
                               type="text"
+                              data-checklist-line-index={row.lineIndex}
                               value={row.text}
                               onChange={(e) => handleUpdateChecklistRowText(row.lineIndex, e.target.value)}
                               onKeyDown={(e) => {
@@ -7413,7 +7611,7 @@ export const QuickNoteWindow: React.FC = () => {
                   onSetLiveTextEnabled={setLiveTextEnabled}
                   onToggleLiveTextHighlightAll={() => setLiveTextHighlightAll((prev) => !prev)}
                   onRetryLiveText={() => setLiveTextRetryToken((t) => t + 1)}
-                  onLiveTextStatusChange={setLiveTextStatus}
+                  onLiveTextStatusChange={handleOcrStatusChange}
                   onCopyAllText={async (overrideText) => {
                     const content = (overrideText ?? ocrDraftText ?? liveTextStatus.fullText ?? '').trim();
                     if (!content) return;
@@ -7450,7 +7648,7 @@ export const QuickNoteWindow: React.FC = () => {
                   ocrPanelIsExiting={ocrPanelPresence.isExiting}
                   onSetShowOcrPanel={setShowOcrPanel}
                   ocrInspectorTab={ocrInspectorTab}
-                  onChangeOcrInspectorTab={setOcrInspectorTab}
+                  onChangeOcrInspectorTab={(tab) => { ocrInitialTabSetRef.current = true; setOcrInspectorTab(tab); }}
                   ocrSearchQuery={ocrSearchQuery}
                   onChangeOcrSearchQuery={setOcrSearchQuery}
                   ocrTextViewMode={ocrTextViewMode}
@@ -7458,7 +7656,7 @@ export const QuickNoteWindow: React.FC = () => {
                     setOcrTextViewMode((m) => (m === 'lines' ? 'edit' : 'lines'))
                   }
                   ocrDraftText={ocrDraftText}
-                  onChangeOcrDraftText={setOcrDraftText}
+                  onChangeOcrDraftText={(text) => { ocrDraftDirtyRef.current = true; setOcrDraftText(text); }}
                   copiedOcrKey={copiedOcrKey}
                   onCopyOcrSnippet={handleCopyOcrSnippet}
                   hiddenZaloPhones={hiddenZaloPhones}

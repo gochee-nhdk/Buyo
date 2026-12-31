@@ -82,3 +82,5 @@ Buyo/
 
 - Kiểm thử vòng đời Camera/Microphone khi quyền được cấp muộn, đóng/chuyển ghi chú, dừng/hủy và ghi lỗi; kiểm tra khung ảnh đúng tỷ lệ, không lưu ảnh thất bại như thành công. Kiểm tra hiệu ứng xóa chỉ là lớp hiển thị, không ghi vào HTML lưu trữ; kiểm tra trạng thái giảm chuyển động và trường nhập sáng/tối.
 - Kiểm tra OCR trên dữ liệu ảnh tổng hợp tiếng Việt nhiều cột và nền sáng/tối; kiểm tra mã/số, độ đầy đủ, tọa độ vùng chữ, thời gian nguội/ấm, cache theo nội dung và đảm bảo quét mặc định không gọi AI. Chỉ đưa model mới vào luồng ưu tiên khi kiểm tra kích thước, tính toàn vẹn và bảng ký tự đều PASS.
+- Kiểm thử Notes có nhiều task trong cửa sổ thường/thu gọn, kích thước thấp và bàn phím di động. Xác minh khả năng cuộn, bàn phím, focus và chỉ một điều khiển mở/đóng danh sách xuất hiện tại mỗi thời điểm.
+- So sánh OCR theo thời gian từ thao tác mở đến kết quả xem trước, thời gian toàn bộ lượt nhận dạng, mở lại từ cache và độ chính xác nhãn/ô trên cùng ảnh tổng hợp. Báo rõ model đã tải sẵn hay chưa; không suy luận tốc độ/độ chính xác dịch vụ khác từ một video thiếu khung nhận dạng.

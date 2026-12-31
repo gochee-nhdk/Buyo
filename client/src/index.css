@@ -5126,3 +5126,17 @@ html[data-low-power="true"] .apple-badge-pop {
 }
 
 
+
+/* Note To-do: a single native scroll owner. The grouped card itself never
+   establishes a constrained flex viewport, keeping every task reachable. */
+.apple-checklist-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+.apple-checklist-scroll:focus-visible {
+  outline: 2px solid var(--fm-focus-caret, #0071e3);
+  outline-offset: -2px;
+}

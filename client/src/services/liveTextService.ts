@@ -18,6 +18,7 @@ import {
   shouldPolishOcrLine,
 } from './neuralOcrPostprocess';
 import { logRecoveredError } from '@/lib/logger';
+import { detectDarkUiRegions, selectWeakDarkUiRegions, buildDarkUiCrop, mapDarkUiCropBlocks, mergeRecoveredDarkUiRegion, type TesseractBlockLike, type TesseractWordLike } from './localOcrEnhancement';
 
 export interface LiveTextBBox {
   x0: number; // normalized [0..1]
@@ -72,7 +73,7 @@ const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
 const MEMORY_LRU_LIMIT = 40;
-const CACHE_KEY_VERSION = 'v19';
+const CACHE_KEY_VERSION = 'v20';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
 const MIN_UPSCALE_TRIGGER_EDGE = 1200;
@@ -106,6 +107,29 @@ interface CacheRecord {
 const memoryCache = new Map<string, LiveTextResult>();
 // Active OCR scan promises keyed by cacheKey for in-flight deduplication
 const inFlightScans = new Map<string, Promise<LiveTextResult>>();
+// Share first-pass text with a viewer attaching to a background job. A
+// channel belongs to one scan generation; force-refresh cannot publish stale
+// boxes into the replacement generation.
+export class LiveTextProgressChannel<T> {
+  private latest: T | undefined;
+  private listeners = new Set<(value: T) => void>();
+  publish(value: T): void {
+    this.latest = value;
+    for (const listener of [...this.listeners]) {
+      try { listener(value); } catch { /* one observer must not break OCR */ }
+    }
+  }
+  subscribe(listener: (value: T) => void): () => void {
+    this.listeners.add(listener);
+    if (this.latest !== undefined) {
+      try { listener(this.latest); } catch { /* observer failure */ }
+    }
+    return () => { this.listeners.delete(listener); };
+  }
+  clear(): void { this.listeners.clear(); this.latest = undefined; }
+}
+const inFlightProgress = new Map<string, LiveTextProgressChannel<LiveTextResult>>();
+
 
 let workerPromise: Promise<TesseractWorker> | null = null;
 let workerQueue: Promise<unknown> = Promise.resolve();
@@ -2002,6 +2026,68 @@ async function tryGeminiVisionBBoxPrimary(
   };
 }
 
+function isContextPunctuation(word: TesseractWordLike, index: number, words: readonly TesseractWordLike[]): boolean {
+  const text = (word.text ?? '').trim();
+  if (!/^[-\u2013\u2014:;,.+/%&]$/u.test(text) || (word.confidence ?? 0) < 75 || !word.bbox) return false;
+  const box = word.bbox;
+  if (box.x1 <= box.x0 || box.y1 <= box.y0 || box.x1 - box.x0 > 35) return false;
+  const before = words[index - 1], after = words[index + 1];
+  const close = (neighbor: TesseractWordLike | undefined, left: boolean): boolean => {
+    if (!neighbor?.bbox || !ALNUM_REGEX.test(neighbor.text ?? '') || (neighbor.confidence ?? 0) < 55) return false;
+    const other = neighbor.bbox, h = Math.max(1, other.y1 - other.y0);
+    const gap = left ? box.x0 - other.x1 : other.x0 - box.x1;
+    const mid = (box.y0 + box.y1) / 2;
+    return gap >= -h * .2 && gap <= h * 1.25 && mid >= other.y0 - h * .2 && mid <= other.y1 + h * .2;
+  };
+  // Connectors such as hyphen/slash must join actual neighbouring words.
+  // Sentence punctuation may follow a word very closely, never be standalone.
+  if (/^[-\u2013\u2014+\/&]$/u.test(text)) return close(before, true) && close(after, false);
+  return close(before, true) || close(after, false);
+}
+
+export function extractTesseractLines(blocks: TesseractBlockLike[], normWidth: number, normHeight: number, pad: number): LiveTextLine[] {
+  const extracted: LiveTextLine[] = [];
+  for (const block of blocks) {
+    for (const paragraph of block.paragraphs ?? []) {
+      for (const line of paragraph.lines ?? []) {
+        const validWords: LiveTextWord[] = [];
+        const rawWords = line.words ?? [];
+        for (const [wordIndex, word] of rawWords.entries()) {
+          const wordText = (word.text || '').trim();
+          const rawWb = word.bbox;
+          if (!rawWb) continue;
+          const wb = {
+            x0: Math.max(0, rawWb.x0 - pad),
+            y0: Math.max(0, rawWb.y0 - pad),
+            x1: Math.min(normWidth, rawWb.x1 - pad),
+            y1: Math.min(normHeight, rawWb.y1 - pad),
+          };
+          if (!isValidOcrWord(wordText, wb, word.confidence, normWidth, normHeight) && !isContextPunctuation(word, wordIndex, rawWords)) {
+            continue;
+          }
+          validWords.push({
+            text: wordText,
+            bbox: {
+              x0: clamp01(wb.x0 / normWidth),
+              y0: clamp01(wb.y0 / normHeight),
+              x1: clamp01(wb.x1 / normWidth),
+              y1: clamp01(wb.y1 / normHeight),
+            },
+            confidence: word.confidence,
+          });
+        }
+        if (validWords.length === 0) continue;
+        const segments = splitWordsIntoLineSegments(validWords, normWidth / normHeight);
+        for (const segment of segments) {
+          const validated = buildValidatedLineSegment(segment, line.confidence);
+          if (validated) extracted.push(validated);
+        }
+      }
+    }
+  }
+  return extracted;
+}
+
 async function executeOcrPipeline(
   cacheKey: string,
   imageUrl: string,
@@ -2041,22 +2127,34 @@ async function executeOcrPipeline(
     }
   }
 
-  // Tier 2: Preprocess image on detached canvas & try OS-native TextDetector API (40-90ms)
+  // Start initialization before image decode; both operations are independent.
+  warmupLiveTextWorker();
+  // Native detection races local recognition instead of blocking it for up to 4s.
   const { canvas, invertedCanvas, width, height, pad } = await preprocessImageToCanvas(imageUrl, signal);
   try {
     if (signal?.aborted) throw createAbortError();
 
-    const nativeResult = await tryNativeTextDetector(canvas, width, height, pad, signal);
-    // Native detection can be partial (especially multi-column screenshots).
-    // Show its fast preview, but do not cache it as the completed result.
-    if (nativeResult?.lines.length) options?.onProgressResult?.(nativeResult);
+    const nativeState: { result: LiveTextResult | null; settled: boolean } = { result: null, settled: false };
+    let primaryShown = false;
+    const nativePromise = tryNativeTextDetector(canvas, width, height, pad, signal)
+      .then(result => {
+        nativeState.result = result;
+        if (!primaryShown && !signal?.aborted && result?.lines.length) {
+          options?.onProgressResult?.({ ...result, latencyMs: Math.max(1, Date.now() - pipelineStartedAt) });
+        }
+        return result;
+      })
+      .catch(() => null)
+      .finally(() => { nativeState.settled = true; });
     if (signal?.aborted) throw createAbortError();
 
     // Vietnamese-capable engine first. Model-generated spatial boxes are only
     // a fallback when local recognition cannot return any text.
     // Encode compact high-quality WebP blob off main thread for fast worker transfer & Leptonica decode
     const ocrInput = await canvasToFastBlob(canvas);
-    const invertedInput = invertedCanvas ? await canvasToFastBlob(invertedCanvas) : null;
+    // Encoding secondary pixels may be expensive; overlap it with the first
+    // worker pass rather than waiting before showing the first text.
+    const invertedInputPromise = invertedCanvas ? canvasToFastBlob(invertedCanvas) : Promise.resolve(null);
     if (signal?.aborted) throw createAbortError();
 
     // 2. Run queued Tesseract.js recognition with block/line/word bounding boxes (plus inverted pass for dark UI bars)
@@ -2071,47 +2169,7 @@ async function executeOcrPipeline(
         const normWidth = width || Math.max(1, canvas.width - pad * 2);
         const normHeight = height || Math.max(1, canvas.height - pad * 2);
 
-        const extractTesseractLines = (blocks: Array<{ paragraphs?: Array<{ lines?: Array<{ confidence?: number; words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } }> }> }> }>): LiveTextLine[] => {
-          const extracted: LiveTextLine[] = [];
-          for (const block of blocks) {
-            for (const paragraph of block.paragraphs ?? []) {
-              for (const line of paragraph.lines ?? []) {
-                const validWords: LiveTextWord[] = [];
-                for (const word of line.words ?? []) {
-                  const wordText = (word.text || '').trim();
-                  const rawWb = word.bbox;
-                  if (!rawWb) continue;
-                  const wb = {
-                    x0: Math.max(0, rawWb.x0 - pad),
-                    y0: Math.max(0, rawWb.y0 - pad),
-                    x1: Math.min(normWidth, rawWb.x1 - pad),
-                    y1: Math.min(normHeight, rawWb.y1 - pad),
-                  };
-                  if (!isValidOcrWord(wordText, wb, word.confidence, normWidth, normHeight)) {
-                    continue;
-                  }
-                  validWords.push({
-                    text: wordText,
-                    bbox: {
-                      x0: clamp01(wb.x0 / normWidth),
-                      y0: clamp01(wb.y0 / normHeight),
-                      x1: clamp01(wb.x1 / normWidth),
-                      y1: clamp01(wb.y1 / normHeight),
-                    },
-                    confidence: word.confidence,
-                  });
-                }
-                if (validWords.length === 0) continue;
-                const segments = splitWordsIntoLineSegments(validWords, normWidth / normHeight);
-                for (const segment of segments) {
-                  const validated = buildValidatedLineSegment(segment, line.confidence);
-                  if (validated) extracted.push(validated);
-                }
-              }
-            }
-          }
-          return extracted;
-        };
+
 
         const sortLinesReadingOrder = (list: LiveTextLine[]): void => {
           list.sort((a, b) => {
@@ -2128,10 +2186,11 @@ async function executeOcrPipeline(
           'Nhận diện văn bản trên ảnh quá thời gian.',
           signal
         );
-        const lines = extractTesseractLines(data.blocks ?? []);
+        const lines = extractTesseractLines(data.blocks ?? [], normWidth, normHeight, pad);
+        primaryShown = lines.length > 0;
 
         // Emit primary Tesseract pass immediately so user can select text without waiting for inverted pass
-        if (invertedInput && lines.length > 0 && !signal?.aborted && options?.onProgressResult) {
+        if ((invertedCanvas || !nativeState.settled) && lines.length > 0 && !signal?.aborted && options?.onProgressResult) {
           const primaryLines = [...lines];
           sortLinesReadingOrder(primaryLines);
           options.onProgressResult({
@@ -2140,11 +2199,13 @@ async function executeOcrPipeline(
             refined: false,
             hasAccurateBBoxes: true,
             engine: 'tesseract',
+            latencyMs: Math.max(1, Date.now() - pipelineStartedAt),
             updatedAt: Date.now(),
           });
         }
 
         // Dual-polarity pass for mixed light+dark screenshots (captures white-on-blue cards, dark bars & dark previews)
+        const invertedInput = await invertedInputPromise;
         if (invertedInput && !signal?.aborted) {
           try {
             const { data: invData } = await withTimeout(
@@ -2153,7 +2214,7 @@ async function executeOcrPipeline(
               'Nhận diện văn bản vùng tối quá thời gian.',
               signal
             );
-            const invLines = extractTesseractLines(invData.blocks ?? []);
+            const invLines = extractTesseractLines(invData.blocks ?? [], normWidth, normHeight, pad);
             for (const cand of invLines) {
               const cArea = Math.max(1e-6, (cand.bbox.x1 - cand.bbox.x0) * (cand.bbox.y1 - cand.bbox.y0));
               const overlapsExisting = lines.some((existing) => {
@@ -2170,6 +2231,47 @@ async function executeOcrPipeline(
             }
           } catch {
             // Keep primary pass lines untouched if secondary pass fails
+          }
+        }
+
+        // Mixed-polarity screenshots can contain white-on-dark pill labels
+        // fragmented by general page segmentation. Only re-read up to three
+        // weak compact regions, at native local pixel scale (no cloud).
+        if (invertedCanvas && !isLowPowerModeEnabled() && !signal?.aborted) {
+          let modeChanged = false;
+          try {
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            const rgba = ctx?.getImageData(0, 0, canvas.width, canvas.height).data;
+            if (rgba) {
+              const regions = selectWeakDarkUiRegions(detectDarkUiRegions(rgba, canvas.width, canvas.height, pad),
+                lines, normWidth, normHeight, pad);
+              if (regions.length) {
+                await worker.setParameters({ tessedit_pageseg_mode: '11' as TesseractPSM });
+                modeChanged = true;
+                for (const region of regions) {
+                  if (signal?.aborted) break;
+                  const crop = buildDarkUiCrop(rgba, canvas.width, region);
+                  const c = document.createElement('canvas');
+                  c.width = crop.width; c.height = crop.height;
+                  try {
+                    const cc = c.getContext('2d');
+                    if (!cc) continue;
+                    const pixels = cc.createImageData(crop.width, crop.height);
+                    pixels.data.set(crop.rgba);
+                    cc.putImageData(pixels, 0, 0);
+                    const { data: cropped } = await withTimeout(
+                      worker.recognize(await canvasToFastBlob(c), {}, { text: true, blocks: true }),
+                      2000, 'Nhận diện nhãn nhỏ quá thời gian.', signal);
+                    const recovered = extractTesseractLines(mapDarkUiCropBlocks(cropped.blocks ?? [], crop), normWidth, normHeight, pad);
+                    const merged = mergeRecoveredDarkUiRegion(lines, recovered, region, normWidth, normHeight, pad);
+                    lines.splice(0, lines.length, ...merged);
+                  } finally { c.width = 0; c.height = 0; }
+                }
+              }
+            }
+          } catch { /* bounded optional recovery never discards measured base text */ }
+          finally {
+            if (modeChanged) await worker.setParameters({ tessedit_pageseg_mode: '3' as TesseractPSM }).catch(() => undefined);
           }
         }
 
@@ -2192,6 +2294,19 @@ async function executeOcrPipeline(
     }
 
     if (signal?.aborted) throw createAbortError();
+
+    // If local OCR succeeded, retain native gaps only when already available
+    // or quickly settling. A failed/slow OS API cannot delay the final text.
+    if (!nativeState.settled) {
+      const localHasText = Boolean(tesseractResult?.lines.length);
+      if (localHasText) {
+        await Promise.race([nativePromise, new Promise<void>(resolve => setTimeout(resolve, 100))]);
+      } else {
+        await nativePromise;
+      }
+    }
+    primaryShown = true; // suppress any late native preview
+    const nativeResult = nativeState.result;
 
     // 3. Only one cloud fallback after local recognition actually failed.
     // Raw native text still beats discarding a verified preview.
@@ -2252,9 +2367,17 @@ function startInFlightScan(
     onProgressResult?: (result: LiveTextResult) => void;
   }
 ): Promise<LiveTextResult> {
-  const scanPromise = executeOcrPipeline(cacheKey, imageUrl, options).finally(() => {
+  const channel = new LiveTextProgressChannel<LiveTextResult>();
+  inFlightProgress.set(cacheKey, channel);
+  if (options?.onProgressResult) channel.subscribe(options.onProgressResult);
+  const scanPromise = executeOcrPipeline(cacheKey, imageUrl, {
+    ...options,
+    onProgressResult: (result) => channel.publish(result),
+  }).finally(() => {
+    channel.clear();
     if (inFlightScans.get(cacheKey) === scanPromise) {
       inFlightScans.delete(cacheKey);
+      inFlightProgress.delete(cacheKey);
     }
   });
   inFlightScans.set(cacheKey, scanPromise);
@@ -2331,7 +2454,7 @@ export function prefetchImagesLiveText(
           if (hasText) {
             continue;
           }
-          if (isLowPowerModeEnabled() || inFlightScans.has(target.cacheKey)) {
+          if (isLowPowerModeEnabled() || inFlightScans.size > 0) {
             continue;
           }
           await startInFlightScan(target.cacheKey, target.url, {
@@ -2378,15 +2501,29 @@ export async function recognizeImageLiveText(
     // 2. Attach to an already in-flight scan (e.g. background prefetch) instead of duplicating OCR
     const existing = inFlightScans.get(cacheKey);
     if (existing) {
+      let emitted = false;
+      const unsubscribe = inFlightProgress.get(cacheKey)?.subscribe(progress => {
+        if (signal?.aborted) return;
+        emitted = true;
+        options?.onRawResult?.(progress);
+        options?.onRefiningStart?.();
+      });
       try {
         const sharedResult = await awaitWithAbortSignal(existing, signal);
         if (signal?.aborted) throw createAbortError();
-        options?.onRawResult?.(sharedResult);
+        if (emitted) {
+          (options?.onRefinedResult ?? options?.onRawResult)?.(sharedResult);
+          options?.onRefiningEnd?.();
+        } else {
+          options?.onRawResult?.(sharedResult);
+        }
         return sharedResult;
       } catch (err) {
         if (signal?.aborted) throw createAbortError();
         if (!isAbortError(err)) throw err;
-        // Previous caller aborted its own scan; fall through to start a fresh scan
+        // Previous caller aborted its own scan; fall through to a fresh scan.
+      } finally {
+        unsubscribe?.();
       }
     }
   }
