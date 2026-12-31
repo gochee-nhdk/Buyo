@@ -9,8 +9,9 @@ import {
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const { memStores } = vi.hoisted(() => ({
+const { memStores, faults } = vi.hoisted(() => ({
   memStores: new Map<string, Map<string, Record<string, unknown>>>(),
+  faults: { failReadId: '', beforeWrite: undefined as (() => void) | undefined },
 }));
 
 vi.mock('./storage/indexedDb', async (importOriginal) => {
@@ -30,6 +31,7 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
       return item;
     },
     idbGetById: async <T>(storeName: string, id: string) => {
+      if (faults.failReadId === id) throw new Error('synthetic authoritative read failure');
       return getStore(storeName).get(id) as T | undefined;
     },
     idbGetByIndex: async <T>(storeName: string, indexName: string, value: unknown) => {
@@ -54,6 +56,19 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
       }
       return out;
     },
+    idbMutateStoresAtomic: async (mutations: Record<string, { puts?: Array<Record<string, unknown> & {id:string}>; deletes?: string[]; checks?: Array<{id:string;test:(value:unknown)=>boolean}> }>) => {
+      faults.beforeWrite?.();
+      faults.beforeWrite = undefined;
+      for (const [name, mutation] of Object.entries(mutations)) {
+        for (const check of mutation.checks || []) {
+          if (!check.test(getStore(name).get(check.id))) throw new Error('synthetic guarded write conflict');
+        }
+      }
+      for (const [name, mutation] of Object.entries(mutations)) {
+        for (const id of mutation.deletes || []) getStore(name).delete(id);
+        for (const row of mutation.puts || []) getStore(name).set(row.id, row);
+      }
+    },
     idbReplaceAllStoresAtomic: async (payload: Record<string, Array<{ id: string }>>) => {
       for (const [name, rows] of Object.entries(payload)) {
         const s = getStore(name);
@@ -71,6 +86,7 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
 
 import { attachmentService, type StoredAttachment } from './attachmentService';
 import { noteService } from './noteService';
+import type { QuickNoteItem } from '@/types/workspace';
 import { backupService } from './backupService';
 import { cryptoService } from './cryptoService';
 import type { FMBackupFile, FMBackupPayload } from '../types/workspace';
@@ -219,6 +235,33 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     });
     const stillInIdb = await idbGetById<StoredAttachment>(STORES.ATTACHMENTS, saved.id);
     expect(stillInIdb).toBeDefined();
+  });
+
+  it('autosave never overwrites from cache, resurrects a deleted note, or clobbers a concurrent PIN update', async () => {
+    const note = await noteService.saveNote({title: 'Synthetic original', content: '<p>Original rich body</p>'});
+    try {
+      faults.failReadId = note.id;
+      await expect(noteService.saveNote({id: note.id, title: 'Should not save'})).rejects.toThrow('authoritative read failure');
+      faults.failReadId = '';
+      expect((await idbGetById<QuickNoteItem>(STORES.NOTES, note.id))?.title).toBe('Synthetic original');
+      faults.beforeWrite = () => {
+        const raw = memStores.get(STORES.NOTES)!.get(note.id)!;
+        memStores.get(STORES.NOTES)!.set(note.id, {...raw, isLocked: true, password: 'synthetic-sealed-PIN', updatedAt: '2026-12-31T11:00:00.000Z'});
+      };
+      await expect(noteService.saveNote({id: note.id, title: 'Concurrent stale edit'})).rejects.toThrow('guarded write conflict');
+      const retained = await idbGetById<QuickNoteItem>(STORES.NOTES, note.id);
+      expect(retained).toMatchObject({title: 'Synthetic original', isLocked: true, password: 'synthetic-sealed-PIN'});
+      memStores.get(STORES.NOTES)!.delete(note.id);
+      await expect(noteService.saveNote({id: note.id, title: 'Deleted autosave'})).rejects.toThrow('không còn tồn tại');
+      expect(await noteService.getNoteById(note.id)).toBeNull();
+    } finally { faults.failReadId = ''; faults.beforeWrite = undefined; }
+  });
+
+  it('a routine save retains hidden compartments of unmigrated protected notes', async () => {
+    const row = {id:'legacy-protected', title:'Legacy', noteType:'checklist', content:'<p><strong>Keep this</strong></p>', checklistContent:'- [ ] Task', isLocked:true, createdAt:'2026-01-01', updatedAt:'2026-01-01'};
+    await idbPut(STORES.NOTES, row);
+    await noteService.saveNote({id:row.id, title:'Updated', content:'<p><br></p>', images:[], checklistContent:'- [x] Task'});
+    expect(await idbGetById(STORES.NOTES, row.id)).toMatchObject({content:row.content, checklistContent:'- [x] Task', isLocked:true});
   });
 
   it('1D: getAttachmentBlob self-heals by unique normalized name + sizeStr and downloadAttachment returns boolean', async () => {

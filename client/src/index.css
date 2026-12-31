@@ -1394,6 +1394,17 @@
   box-shadow: 6px 0 36px -4px rgba(0, 0, 0, 0.55);
 }
 
+/* Sidebar text is never geometrically scaled: a short opacity reveal lets
+   labels appear after the edge has begun to move. Reduced-motion root rules
+   apply to this CSS animation and the shared FLIP hook cancels WAAPI effects. */
+@keyframes sidebarLabelEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.sidebar-label-enter {
+  animation: sidebarLabelEnter var(--motion-duration-sidebar) var(--motion-ease-spring) backwards;
+}
+
 /* 4. Solid-Surface Apple HIG Material & Panels (Zero Glass, Zero Blur) */
 .liquid-glass,
 .glass-material {
@@ -2426,6 +2437,24 @@
     opacity: 1;
     transform: scale3d(1, 1, 1);
   }
+}
+
+/* Quick Look documents use a smaller compositor-only travel than photo
+ * lightboxes to avoid visible scale/zoom churn with dense text and grids. */
+@keyframes appleFilePreviewEnter {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale3d(.985,.985,1); }
+  to { opacity: 1; transform: translate3d(0,0,0) scale3d(1,1,1); }
+}
+@keyframes appleFilePreviewExit {
+  from { opacity: 1; transform: translate3d(0,0,0) scale3d(1,1,1); }
+  to { opacity: 0; transform: translate3d(0,5px,0) scale3d(.99,.99,1); }
+}
+.apple-file-preview-enter {
+  animation: appleFilePreviewEnter var(--motion-duration-modal) var(--motion-ease-fluid) both;
+}
+.apple-file-preview-exit {
+  animation: appleFilePreviewExit var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+  pointer-events: none;
 }
 
 .apple-lightbox-stage-enter {

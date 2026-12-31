@@ -10,7 +10,6 @@
 import {
   extractSheetFromWorkbook,
   parseCsvBuffer,
-  parseExcelWorkbookBuffer,
 } from './excelParser';
 import type { ExcelParsedSheet, ExcelSheetMeta, PreviewDiagnostic } from './types';
 
@@ -37,11 +36,34 @@ interface ParseErrorMessage {
   error: string;
 }
 
-// Hot single-workbook cache inside the worker so tab switches skip full XLSX.read()
-let cachedKey: string | null = null;
+// Bounded hot workbook pool. The request always carries validated original
+// bytes so a cache miss or eviction never requires a main-thread reparse.
+const workbookCache = new Map<string, { workbook: any; metas: ExcelSheetMeta[]; weight: number }>();
+const WORKBOOK_CACHE_MAX = 2;
+const workerDeviceMemory = (self.navigator as WorkerNavigator & { deviceMemory?: number } | undefined)?.deviceMemory;
+const WORKBOOK_CACHE_BUDGET = (workerDeviceMemory && workerDeviceMemory < 4 ? 96 : 192) * 1024 * 1024;
 let cachedXlsxMod: any = null;
-let cachedWorkbook: any = null;
-let cachedSheetMetas: ExcelSheetMeta[] = [];
+
+function rememberWorkbook(key: string, workbook: any, metas: ExcelSheetMeta[], bytes: number) {
+  // Approximate object overhead in addition to compressed input. Huge workbooks
+  // may exceed the budget once during parsing but are never retained afterward.
+  let weight = bytes;
+  for (const name of workbook.SheetNames) {
+    const sheet = workbook.Sheets[name] || {};
+    for (const address in sheet) {
+      if (address.startsWith('!') || !Object.prototype.hasOwnProperty.call(sheet, address)) continue;
+      const cell = sheet[address];
+      weight += 240 + 2 * (String(cell?.v ?? '').length + String(cell?.f ?? '').length);
+      if (weight > WORKBOOK_CACHE_BUDGET) return;
+    }
+  }
+  workbookCache.delete(key);
+  workbookCache.set(key, { workbook, metas, weight });
+  while (workbookCache.size > WORKBOOK_CACHE_MAX ||
+      [...workbookCache.values()].reduce((total, entry) => total + entry.weight, 0) > WORKBOOK_CACHE_BUDGET) {
+    workbookCache.delete(workbookCache.keys().next().value!);
+  }
+}
 
 async function loadXlsxModule(): Promise<any> {
   if (cachedXlsxMod) return cachedXlsxMod;
@@ -73,30 +95,15 @@ function buildSheetDiagnostics(activeSheet: ExcelParsedSheet): PreviewDiagnostic
 self.onmessage = async (event: MessageEvent<ParseRequestMessage>) => {
   const { id, kind, workbookKey, buffer, sheetIndex, filename } = event.data;
   try {
-    // Fast path: extract sheet directly from hot cached workbook in worker RAM (~15ms)
-    if (
-      kind === 'parse-excel' &&
-      workbookKey &&
-      cachedKey === workbookKey &&
-      cachedWorkbook &&
-      cachedXlsxMod
-    ) {
-      const safeIdx = Math.max(
-        0,
-        Math.min(sheetIndex, Math.max(0, cachedSheetMetas.length - 1))
-      );
-      const activeSheet = extractSheetFromWorkbook(cachedXlsxMod, cachedWorkbook, safeIdx);
-      if (cachedSheetMetas[safeIdx]) {
-        cachedSheetMetas[safeIdx] = {
-          ...cachedSheetMetas[safeIdx],
-          hasFormulas: activeSheet.hasFormulas,
-        };
-      }
+    const cached = kind === 'parse-excel' && workbookKey ? workbookCache.get(workbookKey) : undefined;
+    if (cached && workbookKey && cachedXlsxMod) {
+      workbookCache.delete(workbookKey);
+      workbookCache.set(workbookKey, cached);
+      const safeIdx = Math.max(0, Math.min(sheetIndex, Math.max(0, cached.metas.length - 1)));
+      const activeSheet = extractSheetFromWorkbook(cachedXlsxMod, cached.workbook, safeIdx);
+      if (cached.metas[safeIdx]) cached.metas[safeIdx] = { ...cached.metas[safeIdx], hasFormulas: activeSheet.hasFormulas };
       const payload: ParseSuccessMessage = {
-        id,
-        ok: true,
-        sheetMetas: cachedSheetMetas,
-        activeSheet,
+        id, ok: true, sheetMetas: cached.metas, activeSheet,
         diagnostics: buildSheetDiagnostics(activeSheet),
       };
       self.postMessage(payload);
@@ -170,14 +177,7 @@ self.onmessage = async (event: MessageEvent<ParseRequestMessage>) => {
       sheetMetas[safeIdx].hasFormulas = activeSheet.hasFormulas;
     }
 
-    if (workbookKey) {
-      cachedKey = workbookKey;
-      cachedWorkbook = workbook;
-      cachedSheetMetas = sheetMetas;
-    } else {
-      // Fallback to shared helper if no workbookKey was provided
-      void parseExcelWorkbookBuffer;
-    }
+    if (workbookKey) rememberWorkbook(workbookKey, workbook, sheetMetas, buffer.byteLength);
 
     const payload: ParseSuccessMessage = {
       id,

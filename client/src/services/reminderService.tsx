@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { noteService } from './noteService';
+import { STORAGE_SYNC_EVENT } from './storage/indexedDb';
 import { QuickNoteItem, TaskReminder, EmailProviderType } from '@/types/workspace';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
@@ -43,6 +44,7 @@ const REMINDER_FIRED_LOG_KEY = 'fm_workspace_reminder_fired_log';
 const REMINDER_CHANNEL_NAME = 'fm_workspace_reminder_sync';
 const LEASE_TTL_MS = 15000;
 const FIRED_DEDUPE_TTL_MS = 10 * 60 * 1000;
+const AUTHORITATIVE_SCAN_INTERVAL_MS = 60_000;
 
 interface ReminderLease {
   owner: string;
@@ -211,13 +213,15 @@ async function postSmtpEndpoint<T = Record<string, any>>(
   return fallbackRes.data as T;
 }
 
-class ReminderService {
+export class ReminderService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private isChecking = false;
   private readonly tabId = createTabId();
   private channel: BroadcastChannel | null = null;
   private recentlyFired = new Map<string, number>();
   private visibilityHandler: (() => void) | null = null;
+  private storageHandler: ((event: Event) => void) | null = null;
+  private nextAuthoritativeScanAt = 0;
 
   private initBroadcastChannel(): void {
     if (this.channel || typeof BroadcastChannel === 'undefined') return;
@@ -336,17 +340,22 @@ class ReminderService {
       navigator.locks &&
       typeof navigator.locks.request === 'function'
     ) {
+      let callbackStarted = false;
       try {
         await navigator.locks.request(
           REMINDER_LOCK_NAME,
           { ifAvailable: true },
           async (lock) => {
             if (!lock) return;
+            callbackStarted = true;
             await fn();
           }
         );
         return;
-      } catch {
+      } catch (error) {
+        // A callback failure is not a lock acquisition failure. Do not replay
+        // a potentially partially completed reminder scan.
+        if (callbackStarted) throw error;
         // Fall through to localStorage lease fallback
       }
     }
@@ -660,7 +669,8 @@ class ReminderService {
       return () => this.stopMonitoring();
     }
 
-    // Check immediately on startup
+    // The cached stores may not have loaded yet or may be stale.
+    this.nextAuthoritativeScanAt = 0;
     void this.checkDueReminders().catch(() => {});
 
     // Check every 20 seconds only while tab is visible (visibilitychange re-checks immediately on return)
@@ -673,12 +683,22 @@ class ReminderService {
     if (typeof document !== 'undefined' && !this.visibilityHandler) {
       this.visibilityHandler = () => {
         if (document.visibilityState === 'visible') {
+          this.nextAuthoritativeScanAt = 0;
           void this.checkDueReminders().catch(() => {});
         }
       };
       document.addEventListener('visibilitychange', this.visibilityHandler);
     }
 
+    if (typeof window !== 'undefined' && !this.storageHandler) {
+      this.storageHandler = (event) => {
+        const domains = (event as CustomEvent<{ domains?: string[] }>).detail?.domains;
+        if (domains && !domains.some((domain) => ['all', 'notes', 'po'].includes(domain))) return;
+        // Coalesce writes received during a scan; the next visible tick is authoritative.
+        this.nextAuthoritativeScanAt = 0;
+      };
+      window.addEventListener(STORAGE_SYNC_EVENT, this.storageHandler);
+    }
     return () => this.stopMonitoring();
   }
 
@@ -693,6 +713,10 @@ class ReminderService {
     if (this.visibilityHandler && typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.visibilityHandler);
       this.visibilityHandler = null;
+    }
+    if (this.storageHandler && typeof window !== 'undefined') {
+      window.removeEventListener(STORAGE_SYNC_EVENT, this.storageHandler);
+      this.storageHandler = null;
     }
     this.closeBroadcastChannel();
   }
@@ -715,6 +739,7 @@ class ReminderService {
     // Security (SEC-05): never reveal note/PO reminders while the local screen shield is locked
     if (useSecurityStore.getState().isLocked) return;
 
+    const authoritativeScan = Date.now() >= this.nextAuthoritativeScanAt;
     // Zero-IO fast path: skip opening IndexedDB every 20s when neither notes nor POs have active reminders
     const noteStoreState = useNoteStore.getState();
     const poStoreState = usePOStore.getState();
@@ -730,6 +755,7 @@ class ReminderService {
       poStoreState.orders.some((p) => p.status === 'scheduled' || p.status === 'partially_received');
 
     if (
+      !authoritativeScan &&
       !noteStoreState.loading &&
       poStoreState.initialized &&
       !hasPendingNote &&
@@ -742,10 +768,15 @@ class ReminderService {
 
     try {
       await this.withCrossTabLock(async () => {
-        const notes = hasPendingNote || noteStoreState.loading ? await noteService.getAllNotes() : [];
+        if (useSecurityStore.getState().isLocked) return;
+        // Even empty cached stores cannot suppress checks forever (e.g. writes
+        // from another tab with stale in-memory state or unavailable broadcasts).
+        if (authoritativeScan) this.nextAuthoritativeScanAt = Date.now() + AUTHORITATIVE_SCAN_INTERVAL_MS;
+        const notes = authoritativeScan || hasPendingNote || noteStoreState.loading ? await noteService.getAllNotes() : [];
         const now = Date.now();
 
         for (const note of notes) {
+          if (useSecurityStore.getState().isLocked) return;
           try {
             // 1. Note-level reminder check
             if (note.reminderAt && !note.reminderCompleted) {
@@ -757,6 +788,7 @@ class ReminderService {
             }
 
             // 2. Checklist task-level reminders check
+            if (useSecurityStore.getState().isLocked) return;
             if (note.taskReminders && note.taskReminders.length > 0) {
               const dueTasks: Array<{ task: TaskReminder; isOverdue: boolean }> = [];
               for (const tr of note.taskReminders) {
@@ -782,14 +814,16 @@ class ReminderService {
               }
             }
           } catch (noteErr) {
+            this.nextAuthoritativeScanAt = 0;
             console.warn(`Error processing reminder for note ${note.id}:`, noteErr);
           }
         }
 
         // 3. Purchase Order (PO) delivery-date reminders
-        await this.checkDuePOReminders();
+        if (!useSecurityStore.getState().isLocked) await this.checkDuePOReminders();
       });
     } catch (err) {
+      this.nextAuthoritativeScanAt = 0;
       console.warn('Reminder check error:', err);
     } finally {
       this.isChecking = false;
@@ -805,13 +839,13 @@ class ReminderService {
     if (this.hasRecentlyFired(dedupeKey)) {
       return;
     }
-    this.markReminderFired(dedupeKey, note.id);
-
     await noteService.saveNote({
       id: note.id,
       reminderCompleted: true,
     });
+    this.markReminderFired(dedupeKey, note.id);
     await useNoteStore.getState().loadNotes().catch(() => {});
+    if (useSecurityStore.getState().isLocked) return;
 
     playAppleChime();
 
@@ -1020,9 +1054,10 @@ class ReminderService {
     try {
       orders = await poService.getAllPOs();
     } catch {
+      this.nextAuthoritativeScanAt = 0;
       return;
     }
-    if (orders.length === 0) return;
+    if (orders.length === 0 || useSecurityStore.getState().isLocked) return;
 
     const todayISO = getVietnamTodayISO();
     const tomorrowISO = addDaysToISO(todayISO, 1);
@@ -1033,6 +1068,7 @@ class ReminderService {
     const overdueForDigest: PurchaseOrderRecord[] = [];
 
     for (const po of orders) {
+      if (useSecurityStore.getState().isLocked) return;
       if (po.status !== 'scheduled' && po.status !== 'partially_received') continue;
       if (!po.deliveryDate) continue;
 
@@ -1083,8 +1119,6 @@ class ReminderService {
     if (useSecurityStore.getState().isLocked) return;
     const dedupeKey = `po:${po.id}:${kind}:${po.deliveryDate}`;
     if (this.hasRecentlyFired(dedupeKey)) return;
-    this.markReminderFired(dedupeKey, po.id);
-
     // Persist reminder marker BEFORE showing toast/email so concurrent tabs never double-fire
     await poService.updatePO(po.id, {
       remindedAt: {
@@ -1092,7 +1126,9 @@ class ReminderService {
         ...(kind === 'd0' ? { d0: nowISO } : { dMinus1: nowISO }),
       },
     });
+    this.markReminderFired(dedupeKey, po.id);
     await usePOStore.getState().loadOrders({ silent: true, refresh: true }).catch(() => {});
+    if (useSecurityStore.getState().isLocked) return;
 
     const isToday = kind === 'd0';
     const cleanPoNumber = stripPOPrefix(po.poNumber);
@@ -1203,6 +1239,7 @@ class ReminderService {
       });
     }
     await usePOStore.getState().loadOrders({ silent: true, refresh: true }).catch(() => {});
+    if (useSecurityStore.getState().isLocked) return;
 
     const count = overdueList.length;
     const preview = overdueList

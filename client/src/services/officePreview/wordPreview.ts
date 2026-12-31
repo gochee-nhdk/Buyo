@@ -98,20 +98,84 @@ function hardenRenderedDocxDom(container: HTMLElement): void {
   forbidden.forEach((node) => node.remove());
 }
 
-/**
- * Renders a validated DOCX ArrayBuffer into a DOM container using docx-preview.
- * Returns the detected page count.
- */
+// Render templates are detached, hardened DOM, not HTML inserted from a file.
+// Bound by estimated DOM/source weight; never retain large documents beyond budget.
+const WORD_CACHE_BUDGET = 36 * 1024 * 1024;
+const WORD_CACHE_MAX = 3;
+const wordRenderCache = new Map<ArrayBuffer, { body: HTMLElement; styles: HTMLElement; pageCount: number; weight: number }>();
+let wordCacheGeneration = 0;
+
+export function clearWordRenderCache(): void {
+  wordCacheGeneration++;
+  wordRenderCache.clear();
+}
+
+function abortIfNeeded(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+}
+
+function estimateTemplateWeight(container: HTMLElement): number {
+  let bytes = 0;
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    bytes += 160;
+    if (node.nodeType === Node.TEXT_NODE) bytes += 2 * (node.nodeValue?.length || 0);
+    if (node instanceof Element) for (const attr of node.attributes) bytes += 2 * (attr.name.length + attr.value.length);
+    if (bytes > WORD_CACHE_BUDGET) break;
+  }
+  return bytes;
+}
+
+function mountTemplate(
+  body: HTMLElement,
+  styles: HTMLElement,
+  bodyContainer: HTMLElement,
+  styleContainer?: HTMLElement
+): void {
+  // Cache references to rendered nodes survive normal viewer unmount. Move
+  // detached nodes rather than cloning thousands of paragraphs on every open.
+  // Concurrent viewers of one document receive a clone, never steal live DOM.
+  const bodyNode = body.isConnected && body.parentNode !== bodyContainer
+    ? body.cloneNode(true) : body;
+  const styleOwner = styleContainer || bodyContainer;
+  const styleNode = styles.isConnected && styles.parentNode !== styleOwner
+    ? styles.cloneNode(true) : styles;
+  bodyContainer.setAttribute('contenteditable', 'false');
+  if (styleContainer) {
+    bodyContainer.replaceChildren(bodyNode);
+    styleContainer.replaceChildren(styleNode);
+  } else {
+    bodyContainer.replaceChildren(styleNode, bodyNode);
+  }
+}
+
+/** Renders validated bytes into detached DOM; only the current viewer may
+ * publish the result. Reopening the same cached payload reuses detached nodes. */
 export async function renderDocxBufferToDom(
   buffer: ArrayBuffer,
   bodyContainer: HTMLElement,
-  styleContainer?: HTMLElement
+  styleContainer?: HTMLElement,
+  signal?: AbortSignal
 ): Promise<{ pageCount: number }> {
+  abortIfNeeded(signal);
+  const cached = wordRenderCache.get(buffer);
+  if (cached) {
+    wordRenderCache.delete(buffer);
+    wordRenderCache.set(buffer, cached);
+    mountTemplate(cached.body, cached.styles, bodyContainer, styleContainer);
+    return { pageCount: cached.pageCount };
+  }
+  const generation = wordCacheGeneration;
   const docxPreview = await import('docx-preview');
-  bodyContainer.innerHTML = '';
-  if (styleContainer) styleContainer.innerHTML = '';
-
-  await docxPreview.renderAsync(buffer, bodyContainer, styleContainer, {
+  // Paint the loading shell/enter animation before the uncached Word parse.
+  if (typeof requestAnimationFrame !== 'undefined') {
+    await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  }
+  abortIfNeeded(signal);
+  const body = document.createElement('div');
+  const styles = document.createElement('div');
+  await docxPreview.renderAsync(buffer, body, styles, {
     className: 'buyo-docx',
     inWrapper: true,
     ignoreWidth: false,
@@ -121,7 +185,10 @@ export async function renderDocxBufferToDom(
     ignoreLastRenderedPageBreak: false,
     experimental: false,
     trimXmlDeclaration: true,
-    useBase64URL: false,
+    // Detached templates must not retain unreleased object URLs. Embedded
+    // content is local; data URLs are bounded along with template attributes.
+    useBase64URL: true,
+    renderAltChunks: false,
     renderHeaders: true,
     renderFooters: true,
     renderFootnotes: true,
@@ -129,9 +196,17 @@ export async function renderDocxBufferToDom(
     renderComments: false,
     debug: false,
   });
-
-  hardenRenderedDocxDom(bodyContainer);
-
-  const sections = bodyContainer.querySelectorAll('section.buyo-docx');
-  return { pageCount: Math.max(1, sections.length) };
+  abortIfNeeded(signal);
+  hardenRenderedDocxDom(body);
+  const pageCount = Math.max(1, body.querySelectorAll('section.buyo-docx').length);
+  const weight = buffer.byteLength + estimateTemplateWeight(body) + estimateTemplateWeight(styles);
+  if (generation === wordCacheGeneration && weight <= WORD_CACHE_BUDGET) {
+    wordRenderCache.set(buffer, { body, styles, pageCount, weight });
+    while (wordRenderCache.size > WORD_CACHE_MAX ||
+        [...wordRenderCache.values()].reduce((sum, entry) => sum + entry.weight, 0) > WORD_CACHE_BUDGET) {
+      wordRenderCache.delete(wordRenderCache.keys().next().value!);
+    }
+  }
+  mountTemplate(body, styles, bodyContainer, styleContainer);
+  return { pageCount };
 }

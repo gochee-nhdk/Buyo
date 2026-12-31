@@ -77,15 +77,17 @@ describe('Buyo V6 Overhaul: Mobile Parity, 60-120fps Motion, Security & Repo Hyg
     expect(swSrc).toContain("typeof event.data !== 'object'");
   });
 
-  it('guarantees Apple Quick Look open/close stage animation on FilePreviewLightbox and Apple 2027 POColumnFilterPopover controls', () => {
+  it('uses shared-token Apple Quick Look open/close stage animation on FilePreviewLightbox and Apple 2027 POColumnFilterPopover controls', () => {
     const lightboxSrc = readRepo('client', 'src', 'components', 'notes', 'quick-note', 'FilePreviewLightbox.tsx');
     const quickNoteSrc = readRepo('client', 'src', 'components', 'notes', 'QuickNoteWindow.tsx');
     const popoverSrc = readRepo('client', 'src', 'features', 'po', 'POColumnFilterPopover.tsx');
     const indexCss = readRepo('client', 'src', 'index.css');
 
-    expect(lightboxSrc).toContain('enterClassName="apple-lightbox-stage-enter"');
-    expect(lightboxSrc).toContain('exitClassName="apple-lightbox-stage-exit"');
-    expect(lightboxSrc).toContain('exitDurationMs={180}');
+    expect(lightboxSrc).toContain('enterClassName="apple-file-preview-enter"');
+    expect(lightboxSrc).toContain('exitClassName="apple-file-preview-exit"');
+    expect(lightboxSrc).toContain('exitDurationMs={motionTokens.duration.exit}');
+    expect(indexCss).toContain('@keyframes appleFilePreviewEnter');
+    expect(indexCss).toContain('@keyframes appleFilePreviewExit');
     expect(quickNoteSrc).toContain("void import('./quick-note/FilePreviewLightbox')");
     expect(popoverSrc).toContain('import { AppleSwitch } from');
     expect(popoverSrc).toContain('<AppleSwitch');

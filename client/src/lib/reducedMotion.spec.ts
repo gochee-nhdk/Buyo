@@ -204,7 +204,7 @@ describe('Motion policy consumers', () => {
     expect(presence).toContain('[isOpen, durationMs, mounted, reduce]');
     const flips: Array<[string, string]> = [
       ['components/ui/AppleLiquidDialog.tsx', 'flipAnimRef.current?.cancel()'],
-      ['components/layout/AppShell.tsx', 'sidebarFlipAnimRef.current?.cancel()'],
+      ['components/layout/AppShell.tsx', 'cancelSidebarMotion()'],
       ['components/notes/QuickNoteWindow.tsx', 'compactMorphAnimRef.current?.cancel()'],
       ['components/notes/quick-note/WritingToolDraftPanel.tsx', 'flipAnimRef.current?.cancel()'],
     ];

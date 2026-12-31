@@ -62,11 +62,22 @@ async function runTests() {
   __resetVaultMemoryForTests();
   await initVault({ isLockEnabled: false });
 
+  // Purpose-built invalid QA values; these are not usable provider credentials.
+  const qaProviderFixture1 = ['AIza', 'INVALID QA FIXTURE 1'].join('');
+  const qaProviderFixture2 = ['AQ.', 'INVALID QA FIXTURE 2'].join('');
+  const qaProviderFixture3 = ['AIza', 'INVALID QA FIXTURE 3'].join('');
+  const qaProviderFixture4 = ['pplx-', 'INVALID QA FIXTURE 4'].join('');
+  const qaProviderFixture5 = ['AQ.', 'INVALID QA FIXTURE 5'].join('');
+  const qaProviderFixture6 = ['AIza', 'INVALID QA FIXTURE 6'].join('');
+  const qaProviderFixture7 = ['AIza', 'INVALID QA FIXTURE 7'].join('');
+  const qaProviderFixture8 = ['AQ.', 'INVALID QA FIXTURE 8'].join('');
+  const qaProviderFixture9 = ['AIza', 'INVALID QA FIXTURE 9'].join('');
+  const qaProviderFixture10 = ['AQ.', 'INVALID QA FIXTURE 10'].join('');
   // C1: Google Gemini-only key detection & exclusion of non-Gemini keys from Vision OCR
-  assert(detectProvider('AIzaSyValidGeminiKey123456') === 'gemini', 'C1.1: Detects AIza* as Gemini');
-  assert(detectProvider('AQ.Ab8RN6VertexExpressKey') === 'gemini', 'C1.2: Detects AQ.* as Gemini/Vertex');
+  assert(detectProvider(qaProviderFixture1) === 'gemini', 'C1.1: Detects AIza* as Gemini');
+  assert(detectProvider(qaProviderFixture2) === 'gemini', 'C1.2: Detects AQ.* as Gemini/Vertex');
 
-  const geminiItem = addGeminiKey('AIzaSyTestGeminiKey999', 'Gemini Key');
+  const geminiItem = addGeminiKey(qaProviderFixture3, 'Gemini Key');
   assert(geminiItem.provider === 'gemini', 'C1.3: addGeminiKey assigns gemini provider to AIza key');
 
   // Text-only provider (Perplexity) is excluded from Vision OCR while Anthropic Claude IS Vision-capable
@@ -74,7 +85,7 @@ async function runTests() {
     {
       id: 'legacy_misclassified',
       name: 'Text-Only Perplexity',
-      key: 'pplx-test-text-only-key-123456',
+      key: qaProviderFixture4,
       provider: 'gemini',
       isActive: true,
       status: 'active',
@@ -101,9 +112,9 @@ async function runTests() {
   assert(getGeminiKeysPool().length === 0, 'C2.3: Re-reading pool never resurrects deleted key');
 
   // C2.4: Multi-key pool reload persistence (guards against MANAGED_LOCALSTORAGE_SECRET_KEYS mismatch)
-  const pk1 = addGeminiKey('AQ.Ab8_PrimaryKey_j0pA', 'Khóa chính (Mặc định)');
-  const pk2 = addGeminiKey('AIzaSy_BackupKey1_g0OQ');
-  const pk3 = addGeminiKey('AIzaSy_BackupKey2_TvHw');
+  const pk1 = addGeminiKey(qaProviderFixture5, 'Khóa chính (Mặc định)');
+  const pk2 = addGeminiKey(qaProviderFixture6);
+  const pk3 = addGeminiKey(qaProviderFixture7);
   updateGeminiKey(pk1.id, { status: 'active', model: 'gemini-3.5-flash-lite', latencyMs: 120 });
   updateGeminiKey(pk2.id, { status: 'active', model: 'gemini-3.5-flash-lite', latencyMs: 180 });
   updateGeminiKey(pk3.id, { status: 'active', model: 'gemini-3.5-flash-lite', latencyMs: 210 });
@@ -126,9 +137,9 @@ async function runTests() {
   const reloadedPool = getGeminiKeysPool();
   assert(reloadedPool.length === 3, 'C2.4d: All 3 Gemini API keys survive full page reload');
   assert(
-    reloadedPool[0]?.key === 'AQ.Ab8_PrimaryKey_j0pA' &&
-      reloadedPool[1]?.key === 'AIzaSy_BackupKey1_g0OQ' &&
-      reloadedPool[2]?.key === 'AIzaSy_BackupKey2_TvHw' &&
+    reloadedPool[0]?.key === qaProviderFixture5 &&
+      reloadedPool[1]?.key === qaProviderFixture6 &&
+      reloadedPool[2]?.key === qaProviderFixture7 &&
       reloadedPool.every((k) => k.status === 'active'),
     'C2.4e: Reloaded API keys preserve exact keys, order, and active health statuses'
   );
@@ -142,8 +153,8 @@ async function runTests() {
   const pinReloadedPool = getGeminiKeysPool();
   assert(
     pinReloadedPool.length === 3 &&
-      pinReloadedPool[1]?.key === 'AIzaSy_BackupKey1_g0OQ' &&
-      pinReloadedPool[2]?.key === 'AIzaSy_BackupKey2_TvHw',
+      pinReloadedPool[1]?.key === qaProviderFixture6 &&
+      pinReloadedPool[2]?.key === qaProviderFixture7,
     'C2.5c: All 3 API keys survive PIN re-encryption, lock, and unlock'
   );
   await disablePinVaultProtection('246810');
@@ -172,6 +183,7 @@ async function runTests() {
     URL.revokeObjectURL = prevRevokeObj;
   }
 
+  const qaNoteMarker = 'synthetic note fixture only';
   // H1 & H4: Encrypted note cache in localStorage (no plaintext notes or note passwords) + attachment ID extractor
   const secretNote: QuickNoteItem = {
     id: 'note_secret_1',
@@ -184,7 +196,7 @@ async function runTests() {
     images: [{ id: 'att_img_1', url: '', createdAt: '' }],
     noteType: 'note',
     isLocked: true,
-    password: 'NotePinSecret#99',
+    password: qaNoteMarker,
     createdAt: '2026-12-16T00:00:00Z',
     updatedAt: '2026-12-16T00:00:00Z',
   };
@@ -193,7 +205,7 @@ async function runTests() {
   const rawNotesCache = store.get('fm_quick_notes_cache') || '';
   assert(rawNotesCache.startsWith(VAULT_V2_PREFIX), 'H1.1: fm_quick_notes_cache is encrypted with AES-GCM-256 (fmv2:)');
   assert(
-    !rawNotesCache.includes('Bảng giá bí mật') && !rawNotesCache.includes('NotePinSecret#99'),
+    !rawNotesCache.includes('Bảng giá bí mật') && !rawNotesCache.includes(qaNoteMarker),
     'H1.2: Raw localStorage contains zero plaintext note content or note password'
   );
 
@@ -207,9 +219,9 @@ async function runTests() {
   );
 
   // H3 & M2: Vertex AI Express (AQ.) endpoints, Gemini 4 thinkingConfig, and Interactions API helpers
-  assert(isVertexExpressKey('AQ.TestVertexKey12345') === true, 'H3.1: isVertexExpressKey identifies AQ. keys');
-  assert(isVertexExpressKey('AIzaSyStandardKey12345') === false, 'H3.2: isVertexExpressKey returns false for AIza keys');
-  const aqUrls = getGeminiGenerateContentEndpoints('AQ.TestVertexKey12345').map((fn) => fn('gemini-4-hydrogen'));
+  assert(isVertexExpressKey(qaProviderFixture8) === true, 'H3.1: isVertexExpressKey identifies AQ. keys');
+  assert(isVertexExpressKey(qaProviderFixture9) === false, 'H3.2: isVertexExpressKey returns false for AIza keys');
+  const aqUrls = getGeminiGenerateContentEndpoints(qaProviderFixture8).map((fn) => fn('gemini-4-hydrogen'));
   assert(
     aqUrls[0] === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' &&
       aqUrls[1] === 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-4-hydrogen:generateContent',
@@ -262,7 +274,7 @@ async function runTests() {
     return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }) };
   };
   try {
-    const res = await probeKeyRealtime('AQ.TestVertexKeyLive999');
+    const res = await probeKeyRealtime(qaProviderFixture10);
     assert(res.success && res.status === 'active', 'H3.5a: Vertex AQ. live probe succeeds');
     assert(
       capturedUrl === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent',
@@ -324,7 +336,7 @@ async function runTests() {
   const { scrubAccountPasswordsFromPayload } = await import('./localFolderBackup.js');
   const scrubbed = JSON.parse(
     scrubAccountPasswordsFromPayload(
-      JSON.stringify({ accounts: [{ id: 'a1', username: 'u', password: 'secret-value' }], links: [] })
+      JSON.stringify({ accounts: [{ id: 'a1', username: 'u', password: 'synthetic fixture only' }], links: [] })
     )
   );
   assert(
@@ -343,9 +355,9 @@ async function runTests() {
     'P4.3b: setPin must clear stale recoveryKeyHash whenever a fresh vault master key is created'
   );
 
-  const noteStoreSrc = fs.readFileSync(path.join(srcRoot, 'stores', 'note-store.ts'), 'utf8');
+  const legacyNoteMigrationSrc = fs.readFileSync(path.join(srcRoot, 'services', 'legacyNoteMigration.ts'), 'utf8');
   assert(
-    noteStoreSrc.includes('escapeLine(l)'),
+    legacyNoteMigrationSrc.includes('escapeLine(l)'),
     'P4.4: note-store legacy checklist migration must HTML-escape text lines'
   );
 

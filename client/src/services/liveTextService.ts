@@ -1,4 +1,5 @@
 import type { Worker as TesseractWorker, PSM as TesseractPSM } from 'tesseract.js';
+import { ADAPTIVE_OCR_VARIANTS, normalizeAdaptiveOcrPixels, adaptiveTextBands, mergeAdaptiveConsensus, countAdaptiveConflicts } from './adaptiveOcrQuality';
 import {
   extractLiveTextBlocksWithGeminiFailover,
   refineOcrLinesWithAi,
@@ -59,6 +60,10 @@ export interface LiveTextResult {
   latencyMs?: number;
   /** Optional quality sweep timed out; retained text is useful but not cache-final. */
   qualityIncomplete?: boolean;
+  /** Heuristic number of potentially uncovered text-like bands, not a completeness score. */
+  possibleMissingBands?: number;
+  /** High-confidence alternative pixel reads that disagree with retained words. */
+  possibleConflictingWords?: number;
 }
 
 export interface RecognizeLiveTextOptions {
@@ -75,7 +80,7 @@ const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
 const MEMORY_LRU_LIMIT = 40;
-const CACHE_KEY_VERSION = 'v22';
+const CACHE_KEY_VERSION = 'v23';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
 const MIN_UPSCALE_TRIGGER_EDGE = 1200;
@@ -669,7 +674,7 @@ async function preprocessImageToCanvas(
   imageUrl: string,
   signal?: AbortSignal,
   retainQualitySource = false
-): Promise<{ canvas: HTMLCanvasElement; invertedCanvas: HTMLCanvasElement | null; qualitySource: HTMLCanvasElement | null; width: number; height: number; pad: number }> {
+): Promise<{ canvas: HTMLCanvasElement; invertedCanvas: HTMLCanvasElement | null; qualitySource: HTMLCanvasElement | null; darkBackground: boolean; width: number; height: number; pad: number }> {
   let img: HTMLImageElement;
   let tempObjectUrl: string | null = null;
 
@@ -743,7 +748,7 @@ async function preprocessImageToCanvas(
     // Keep a bounded original-pixel source for faint UI zones. No filter
     // here: grayscale contrast from the fast pass can wash out weak glyphs.
     let qualitySource: HTMLCanvasElement | null = null;
-    if (retainQualitySource && longestEdge >= 1400 && !isDarkBg && !isLowPowerModeEnabled()) {
+    if (retainQualitySource && longestEdge >= 96 && !isLowPowerModeEnabled()) {
       const q = document.createElement('canvas');
       const sourceScale = Math.min(1, 2800 / longestEdge);
       q.width = Math.max(1, Math.round(naturalWidth * sourceScale));
@@ -755,7 +760,7 @@ async function preprocessImageToCanvas(
         qualitySource = q;
       } else { q.width = 0; q.height = 0; }
     }
-    return { canvas, invertedCanvas, qualitySource, width, height, pad };
+    return { canvas, invertedCanvas, qualitySource, darkBackground: isDarkBg, width, height, pad };
   } finally {
     if (tempObjectUrl) {
       URL.revokeObjectURL(tempObjectUrl);
@@ -2148,7 +2153,7 @@ async function executeOcrPipeline(
   // Start initialization before image decode; both operations are independent.
   warmupLiveTextWorker();
   // Native detection races local recognition instead of blocking it for up to 4s.
-  const { canvas, invertedCanvas, qualitySource, width, height, pad } = await preprocessImageToCanvas(imageUrl, signal, true);
+  const { canvas, invertedCanvas, qualitySource, darkBackground, width, height, pad } = await preprocessImageToCanvas(imageUrl, signal, true);
   try {
     if (signal?.aborted) throw createAbortError();
 
@@ -2297,13 +2302,15 @@ async function executeOcrPipeline(
         // asking the user to zoom before scanning. Rank tiles from missing
         // light-ink pixels, so ordinary large documents remain one-pass.
         let qualityIncomplete = false;
+        let possibleMissingBands: number | undefined;
+        let possibleConflictingWords: number | undefined;
         if (qualitySource && !signal?.aborted) {
           let modeChanged = false;
           const qualityDeadline = Date.now() + 15_000;
           try {
             const sourceW = qualitySource.width, sourceH = qualitySource.height;
             const rgba = qualitySource.getContext('2d')?.getImageData(0, 0, sourceW, sourceH).data;
-            const tiles = rgba ? selectFaintUiTiles(rgba, sourceW, sourceH, lines) : [];
+            const tiles = rgba && !darkBackground ? selectFaintUiTiles(rgba, sourceW, sourceH, lines) : [];
             if (rgba && tiles.length) {
               await worker.setParameters({ tessedit_pageseg_mode: '11' as TesseractPSM });
               modeChanged = true;
@@ -2343,7 +2350,7 @@ async function executeOcrPipeline(
             // Vietnamese words. The same engine reads the native crop as a
             // single line twice. Require agreement and measured geometry,
             // never change digits or infer from a vocabulary.
-            if (!qualityIncomplete && !signal?.aborted) {
+            if (!qualityIncomplete && !signal?.aborted && !darkBackground && Math.max(sourceW,sourceH)>=1400) {
               const regions = selectShortWordRegions(lines, sourceW, sourceH);
               if (regions.length) {
                 const shortDeadline = Date.now() + 2800;
@@ -2387,6 +2394,64 @@ async function executeOcrPipeline(
                 }
               }
             }
+
+            // Small blurred documents and dark backgrounds need a local
+            // illumination model rather than a global contrast stretch.
+            // Eligibility is based on measured uncovered text-like bands;
+            // require two pixel reconstructions before filling any gap.
+            if (!qualityIncomplete && !signal?.aborted && rgba &&
+                (darkBackground || Math.max(sourceW,sourceH)<1400 || lines.length===0 ||
+                 lines.filter(l=>(l.confidence??100)<75).length/Math.max(1,lines.length)>.20)) {
+              const rawSource = document.createElement('canvas');
+              const sourceScale = Math.min(1, Math.sqrt(3_500_000/(sourceW*sourceH)));
+              rawSource.width=Math.max(1,Math.round(sourceW*sourceScale));
+              rawSource.height=Math.max(1,Math.round(sourceH*sourceScale));
+              const rw=rawSource.width,rh=rawSource.height;
+              try {
+                const rc=rawSource.getContext('2d',{willReadFrequently:true});
+                if(rc){
+                  rc.drawImage(qualitySource,0,0,rw,rh);
+                  const rawPixels=rc.getImageData(0,0,rw,rh).data;
+                  const local=normalizeAdaptiveOcrPixels(rawPixels,rw,rh,darkBackground,ADAPTIVE_OCR_VARIANTS[0]);
+                  const bands=adaptiveTextBands(local,rw,rh,lines);
+                  const weak=lines.some(l=>(l.confidence??100)<75);
+                  const plausible=bands.length>=2||(bands.length===1&&lines.length===0);
+                  possibleMissingBands=plausible?bands.filter(b=>b.uncovered).length:0;
+                  if(plausible && (possibleMissingBands>0||weak)){
+                    const adaptiveDeadline=Date.now()+14_000;
+                    modeChanged=true;
+                    await worker.setParameters({tessedit_pageseg_mode:'3' as TesseractPSM});
+                    const passes:LiveTextLine[][]=[];
+                    for(const [i,variant] of ADAPTIVE_OCR_VARIANTS.entries()){
+                      if(signal?.aborted||Date.now()>=adaptiveDeadline){qualityIncomplete=true;break;}
+                      const source=document.createElement('canvas'),input=document.createElement('canvas');
+                      source.width=rw;source.height=rh;input.width=normWidth+pad*2;input.height=normHeight+pad*2;
+                      try{
+                        const sc=source.getContext('2d'),ic=input.getContext('2d');
+                        if(!sc||!ic){qualityIncomplete=true;break;}
+                        const data=sc.createImageData(rw,rh);
+                        data.data.set(i===0?local:normalizeAdaptiveOcrPixels(rawPixels,rw,rh,darkBackground,variant));
+                        sc.putImageData(data,0,0);
+                        ic.fillStyle='#fff';ic.fillRect(0,0,input.width,input.height);
+                        ic.imageSmoothingEnabled=true;ic.imageSmoothingQuality='high';
+                        ic.drawImage(source,pad,pad,normWidth,normHeight);
+                        const {data:recovered}=await withTimeout(
+                          worker.recognize(await canvasToFastBlob(input),{},{text:true,blocks:true}),
+                          Math.max(1,Math.min(7000,adaptiveDeadline-Date.now())),
+                          'Nhận diện ảnh tối hoặc mờ quá thời gian.',signal);
+                        passes.push(extractTesseractLines(recovered.blocks??[],normWidth,normHeight,pad));
+                      }finally{source.width=source.height=input.width=input.height=0;}
+                    }
+                    if(passes.length===2){
+                      possibleConflictingWords=countAdaptiveConflicts(lines,passes[0],passes[1]);
+                      const merged=mergeAdaptiveConsensus(lines,passes[0],passes[1]);
+                      lines.splice(0,lines.length,...merged);
+                      possibleMissingBands=adaptiveTextBands(local,rw,rh,lines).filter(b=>b.uncovered).length;
+                    }
+                  }
+                }else{qualityIncomplete=true;}
+              }finally{rawSource.width=rawSource.height=0;}
+            }
           } catch {
             qualityIncomplete = true;
             // A timed-out/aborted WASM recognize may still be running. Reset
@@ -2409,6 +2474,8 @@ async function executeOcrPipeline(
           latencyMs: Math.max(1, Date.now() - pipelineStartedAt),
           updatedAt: Date.now(),
           qualityIncomplete,
+          possibleMissingBands,
+          possibleConflictingWords,
         };
       }, signal);
     } catch (err) {

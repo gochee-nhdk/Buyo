@@ -884,12 +884,12 @@ async function runTests() {
     '15.3: Writing Tools lives exclusively in the floating selection toolbar and clamps maxMenuHeight inside Quick Note editor bounds'
   );
   assert(
-    filePreviewSrc.includes('exitDurationMs={180}') &&
-      filePreviewSrc.includes('enterClassName="apple-lightbox-stage-enter"') &&
-      filePreviewSrc.includes('exitClassName="apple-lightbox-stage-exit"') &&
+    filePreviewSrc.includes('exitDurationMs={motionTokens.duration.exit}') &&
+      filePreviewSrc.includes('enterClassName="apple-file-preview-enter"') &&
+      filePreviewSrc.includes('exitClassName="apple-file-preview-exit"') &&
       filePreviewSrc.includes('<PdfCanvasViewer') &&
       !filePreviewSrc.includes('<iframe'),
-    '15.4: FilePreviewLightbox uses Apple Quick Look open/close stage spring animation (180ms exit) and renders PDFs via HiDPI PdfCanvasViewer instead of blank iOS iframe'
+    '15.4: FilePreviewLightbox uses Apple Quick Look token-based compositor enter/exit animation and renders PDFs via HiDPI PdfCanvasViewer instead of blank iOS iframe'
   );
 
   // 16. Live browser QA regression guards (Floating Toolbar dismiss/stray-comma, empty password, AppearanceTab, scrollbars, Ctrl+K, backup todo count)

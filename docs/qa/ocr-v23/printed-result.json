@@ -1,0 +1,276 @@
+{
+  "fixture": "printed",
+  "primaryMs": 1499,
+  "adaptiveMs": [],
+  "bandsBefore": 0,
+  "bandsAfter": 0,
+  "conflictingWords": 0,
+  "uncertainWords": 0,
+  "before": {
+    "ce": 3,
+    "we": 3,
+    "chars": 315,
+    "ws": 63,
+    "cer": 0.009523809523809525,
+    "wer": 0.047619047619047616,
+    "recall": 12,
+    "exact": 9,
+    "predictions": [
+      {
+        "expected": "Phiếu kiểm kho – Stock check",
+        "actual": "Phiếu kiểm kho - Stock check",
+        "bbox": [
+          42,
+          33,
+          341,
+          52
+        ]
+      },
+      {
+        "expected": "Đối chiếu hàng hóa và hóa đơn",
+        "actual": "Đối chiếu hàng hóa và hóa đơn",
+        "bbox": [
+          54,
+          92,
+          293,
+          109
+        ]
+      },
+      {
+        "expected": "Supplier: Fresh Green Produce",
+        "actual": "Supplier: Fresh Green Produce",
+        "bbox": [
+          42,
+          152,
+          276,
+          168
+        ]
+      },
+      {
+        "expected": "Mã đơn: PO-2026-1038",
+        "actual": "Mã đơn: PO-202ó-1038",
+        "bbox": [
+          54,
+          212,
+          293,
+          229
+        ]
+      },
+      {
+        "expected": "Số lượng thực nhận: 32 hộp",
+        "actual": "Số lượng thực nhận: 32 hộp",
+        "bbox": [
+          42,
+          269,
+          257,
+          286
+        ]
+      },
+      {
+        "expected": "Delivered quantity: 32 boxes",
+        "actual": "Delivered quantity: 32 boxes",
+        "bbox": [
+          54,
+          329,
+          273,
+          345
+        ]
+      },
+      {
+        "expected": "Hàng chưa giao: 5 thùng",
+        "actual": "Hàng chưa giao: 5 thùng",
+        "bbox": [
+          42,
+          389,
+          290,
+          410
+        ]
+      },
+      {
+        "expected": "Balance due: 17.500 VND",
+        "actual": "Balance due: 17.500 VND",
+        "bbox": [
+          54,
+          447,
+          250,
+          460
+        ]
+      },
+      {
+        "expected": "Báo cáo chất lượng • Quality review",
+        "actual": "Báo cáo chất lượng s Quality review",
+        "bbox": [
+          42,
+          505,
+          320,
+          522
+        ]
+      },
+      {
+        "expected": "Kiểm tra ngày hết hạn và số lô",
+        "actual": "Kiểm tra ngày hết hạn và số lô",
+        "bbox": [
+          54,
+          564,
+          357,
+          587
+        ]
+      },
+      {
+        "expected": "Ngày giao: 31/12/2026",
+        "actual": "Ngày giao: 31/12/2026",
+        "bbox": [
+          42,
+          624,
+          218,
+          640
+        ]
+      },
+      {
+        "expected": "Không tự ý sửa số liệu.",
+        "actual": "Không tự ý sửa số liệu.",
+        "bbox": [
+          54,
+          682,
+          229,
+          699
+        ]
+      }
+    ],
+    "unmatchedWords": 0
+  },
+  "after": {
+    "ce": 3,
+    "we": 3,
+    "chars": 315,
+    "ws": 63,
+    "cer": 0.009523809523809525,
+    "wer": 0.047619047619047616,
+    "recall": 12,
+    "exact": 9,
+    "predictions": [
+      {
+        "expected": "Phiếu kiểm kho – Stock check",
+        "actual": "Phiếu kiểm kho - Stock check",
+        "bbox": [
+          42,
+          33,
+          341,
+          52
+        ]
+      },
+      {
+        "expected": "Đối chiếu hàng hóa và hóa đơn",
+        "actual": "Đối chiếu hàng hóa và hóa đơn",
+        "bbox": [
+          54,
+          92,
+          293,
+          109
+        ]
+      },
+      {
+        "expected": "Supplier: Fresh Green Produce",
+        "actual": "Supplier: Fresh Green Produce",
+        "bbox": [
+          42,
+          152,
+          276,
+          168
+        ]
+      },
+      {
+        "expected": "Mã đơn: PO-2026-1038",
+        "actual": "Mã đơn: PO-202ó-1038",
+        "bbox": [
+          54,
+          212,
+          293,
+          229
+        ]
+      },
+      {
+        "expected": "Số lượng thực nhận: 32 hộp",
+        "actual": "Số lượng thực nhận: 32 hộp",
+        "bbox": [
+          42,
+          269,
+          257,
+          286
+        ]
+      },
+      {
+        "expected": "Delivered quantity: 32 boxes",
+        "actual": "Delivered quantity: 32 boxes",
+        "bbox": [
+          54,
+          329,
+          273,
+          345
+        ]
+      },
+      {
+        "expected": "Hàng chưa giao: 5 thùng",
+        "actual": "Hàng chưa giao: 5 thùng",
+        "bbox": [
+          42,
+          389,
+          290,
+          410
+        ]
+      },
+      {
+        "expected": "Balance due: 17.500 VND",
+        "actual": "Balance due: 17.500 VND",
+        "bbox": [
+          54,
+          447,
+          250,
+          460
+        ]
+      },
+      {
+        "expected": "Báo cáo chất lượng • Quality review",
+        "actual": "Báo cáo chất lượng s Quality review",
+        "bbox": [
+          42,
+          505,
+          320,
+          522
+        ]
+      },
+      {
+        "expected": "Kiểm tra ngày hết hạn và số lô",
+        "actual": "Kiểm tra ngày hết hạn và số lô",
+        "bbox": [
+          54,
+          564,
+          357,
+          587
+        ]
+      },
+      {
+        "expected": "Ngày giao: 31/12/2026",
+        "actual": "Ngày giao: 31/12/2026",
+        "bbox": [
+          42,
+          624,
+          218,
+          640
+        ]
+      },
+      {
+        "expected": "Không tự ý sửa số liệu.",
+        "actual": "Không tự ý sửa số liệu.",
+        "bbox": [
+          54,
+          682,
+          229,
+          699
+        ]
+      }
+    ],
+    "unmatchedWords": 0
+  },
+  "priorExactRegressions": []
+}

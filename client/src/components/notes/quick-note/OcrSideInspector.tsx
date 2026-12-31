@@ -173,6 +173,9 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
         </div>
         <div className="px-3.5 py-2 border-b border-white/[0.09] shrink-0 space-y-2">
           <p className="text-[10.5px] text-white/65">OCR mặc định trên máy. Chỉ dùng AI nếu đồng ý gửi dữ liệu tới nhà cung cấp API; vùng chữ AI chỉ ước lượng.</p>
+          {liveTextStatus.state==='empty' && <p role="status" className="text-[11px] text-white/75">Chưa đọc được chữ trên máy. Bạn có thể quét lại hoặc chủ động gửi ảnh đến AI.</p>}
+          {liveTextStatus.state==='error' && <p role="alert" className="text-[11px] text-amber-200">{liveTextStatus.error || 'Lượt quét chưa hoàn tất.'}</p>}
+          {liveTextStatus.qualityNotice && <p role="status" className="rounded-lg bg-amber-400/10 text-amber-200 px-2 py-1.5 text-[11px] leading-relaxed">{liveTextStatus.qualityNotice}</p>}
           <div className="flex gap-1.5">
             <button type="button" disabled={liveTextScanning || liveTextStatus.state === 'refining'}
               onClick={() => onAiScan('image')}
@@ -750,7 +753,8 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
           <button
             type="button"
             onClick={() => void onCopyAllText()}
-            className="h-8 px-2 rounded-full bg-[#0A84FF] hover:bg-[#1a8dff] shadow-[0_2px_10px_rgba(10,132,255,0.35),inset_0_1px_0_rgba(255,255,255,0.22)] text-white text-[11.5px] font-semibold flex items-center justify-center gap-1 active:scale-95 transition-[transform,background-color] duration-popover ease-spring cursor-pointer touch-manipulation"
+            disabled={!(ocrDraftText || liveTextStatus.fullText).trim()}
+            className="disabled:opacity-40 disabled:cursor-not-allowed h-8 px-2 rounded-full bg-[#0A84FF] hover:bg-[#1a8dff] shadow-[0_2px_10px_rgba(10,132,255,0.35),inset_0_1px_0_rgba(255,255,255,0.22)] text-white text-[11.5px] font-semibold flex items-center justify-center gap-1 active:scale-95 transition-[transform,background-color] duration-popover ease-spring cursor-pointer touch-manipulation"
           >
             {liveTextCopied ? <SFCheckmark size={11.5} /> : <SFDocumentOnDocument size={11.5} />}
             <span>{liveTextCopied ? 'Đã chép' : 'Chép chữ'}</span>
@@ -759,7 +763,8 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
           <button
             type="button"
             onClick={() => void onCopyTabularText()}
-            className="h-8 px-2 rounded-full bg-white/[0.09] hover:bg-white/[0.16] text-white/92 text-[11.5px] font-medium flex items-center justify-center gap-1 active:scale-95 transition-[transform,background-color] duration-popover ease-spring cursor-pointer touch-manipulation"
+            disabled={!(ocrDraftText || liveTextStatus.fullText).trim()}
+            className="disabled:opacity-40 disabled:cursor-not-allowed h-8 px-2 rounded-full bg-white/[0.09] hover:bg-white/[0.16] text-white/92 text-[11.5px] font-medium flex items-center justify-center gap-1 active:scale-95 transition-[transform,background-color] duration-popover ease-spring cursor-pointer touch-manipulation"
             title="Sao chép theo cột (Tab) để dán vào Excel / Sheets"
           >
             <SFListBulletRectangle size={11.5} className="text-white/70" />
@@ -769,7 +774,8 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
           <button
             type="button"
             onClick={onInsertIntoActiveNote}
-            className="h-8 px-2 rounded-full bg-white/[0.09] hover:bg-white/[0.16] text-white/92 text-[11.5px] font-medium flex items-center justify-center gap-1 active:scale-95 transition-[transform,background-color] duration-popover ease-spring cursor-pointer touch-manipulation"
+            disabled={!(ocrDraftText || liveTextStatus.fullText).trim()}
+            className="disabled:opacity-40 disabled:cursor-not-allowed h-8 px-2 rounded-full bg-white/[0.09] hover:bg-white/[0.16] text-white/92 text-[11.5px] font-medium flex items-center justify-center gap-1 active:scale-95 transition-[transform,background-color] duration-popover ease-spring cursor-pointer touch-manipulation"
             title="Chèn trực tiếp văn bản vào ghi chú hiện tại"
           >
             <SFPlus size={11.5} className="text-white/80" />
