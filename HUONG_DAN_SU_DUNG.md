@@ -187,7 +187,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ## 13. 🔒 Khóa màn hình, Khóa ghi chú riêng tư & Quyền riêng tư
 
-- **Khóa màn hình PIN 6 số:** Thiết lập tại **Cài đặt → Bảo vệ dữ liệu**, hỗ trợ khóa tự động khi rời máy và lưu **Mã khôi phục (`BUYO-...`)**.
+- **Khóa màn hình PIN 6 số:** Thiết lập tại **Cài đặt → Bảo vệ dữ liệu**, hỗ trợ khóa tự động khi rời máy và lưu **Mã khôi phục (`BUYO-...`)**. Khi bật khóa bảo vệ kho, đóng các cửa sổ Buyo khác; trình duyệt phải hỗ trợ Web Locks. Nếu kho không đọc được khóa hoặc báo chuyển khóa chưa xong, không xóa dữ liệu; mở lại Buyo để thử phục hồi, giữ bản backup đã mã hóa.
 - **Khóa từng ghi chú riêng tư:** Bấm biểu tượng **Khóa** trên ghi chú nhạy cảm để ẩn toàn bộ nội dung và ảnh đính kèm sau mã PIN 6 số. Khi đổi/gỡ PIN, chờ xác thực PIN cũ trước bước tiếp theo; chỉ báo thành công khi lưu xong. Đổi màu, nền hay ghim không thay đổi PIN hoặc nội dung.
 - **Bản cập nhật mới:** Biểu tượng xoay liên tục khi thông báo xuất hiện và trong lúc áp dụng bản mới. Chữ trạng thái phân biệt phiên bản đã sẵn sàng và đang tải; bấm **Cập nhật** hoặc **Để sau**.
 - **Minh bạch pháp lý trong ứng dụng:** Bạn có thể xem toàn văn **Chính sách bảo mật** và **Điều khoản sử dụng** cập nhật mới nhất ngay tại **Cài đặt → Bảo vệ dữ liệu**.
@@ -206,7 +206,7 @@ Vào **Cài đặt → Sao lưu**:
 
 ## 15. 📊 Nạp & Xuất bảng tính Excel (`.xlsx`) & Giao diện Sáng / Tối
 
-- **Khởi động nhẹ:** Buyo dùng chung lượt đọc PO đồng thời, ưu tiên màn hình đang mở; Notes và tìm kiếm tải trước khi trình duyệt thật sự rảnh trên thiết bị phù hợp, PO/Cài đặt/Excel tải khi có thao tác. Animation và các tính năng giữ nguyên. Ghi chú cũ có PIN không bị tự tách thành ghi chú/to-do không bảo vệ. Neural OCR chỉ khởi tạo runtime khi từ điển đạt kiểm tra tiếng Việt; kiểm tra WASM bằng đọc phần đầu ngắn khi được hỗ trợ.
+- **Khởi động nhẹ:** Khi quay lại ghi chú nặng, Buyo tái sử dụng cây hiển thị sạch còn nguyên vẹn trong giới hạn bộ nhớ (không giữ ghi chú có PIN). Buyo dùng chung lượt đọc PO đồng thời, ưu tiên màn hình đang mở; Notes và tìm kiếm tải trước khi trình duyệt thật sự rảnh trên thiết bị phù hợp, PO/Cài đặt/Excel tải khi có thao tác. Animation và các tính năng giữ nguyên. Ghi chú cũ có PIN không bị tự tách thành ghi chú/to-do không bảo vệ. Neural OCR chỉ khởi tạo runtime khi từ điển đạt kiểm tra tiếng Việt; kiểm tra WASM bằng đọc phần đầu ngắn khi được hỗ trợ.
 
 - **Nhập / Xuất Excel:** Bấm nút **Nhập / Xuất dữ liệu Excel** ở thanh bên (hoặc trong **Quản lý PO**) để nhập dữ liệu từ Excel hoặc xuất báo cáo chuẩn Apple HIG (có tùy chọn ẩn mật khẩu thành `••••••••`, tự động gắn logo Hồ sơ doanh nghiệp và kèm cột **Dự án / Thư mục** cho bảng PO).
 - **Bảo vệ Ghi chú/To-do:** Khi xuất Excel, nội dung, thẻ và thời điểm nhắc của ghi chú có PIN được che; tiêu đề vẫn hiển thị như trong danh sách. Khi nhập, Buyo bỏ qua dòng đã che, nội dung vượt 20.000 ký tự, ghi chú có PIN, nhiều bản trùng tiêu đề hoặc thay đổi có thể làm mất định dạng, ảnh/tệp hay nhắc việc. App báo số dòng bỏ qua và giữ dữ liệu gốc; hãy chỉnh ghi chú trực tiếp sau khi xác thực PIN hoặc dùng .buyobackup để sao lưu đầy đủ. Tạo bản ghi mới chỉ tạo bản độc lập cho nội dung thực, không ghi đè bản được bảo vệ.

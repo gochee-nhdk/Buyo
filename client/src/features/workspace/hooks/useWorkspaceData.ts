@@ -283,64 +283,42 @@ export function useWorkspaceData() {
     }
   }, []);
 
+  const removeCommitted = useCallback((type:WorkspaceTabType, ids:readonly string[])=>{
+    // A pre-commit refresh must not reinsert a successfully deleted record.
+    requestIdRef.current++;
+    const selected=new Set(ids);
+    if(type==='links')setLinks(prev=>prev.filter(item=>!selected.has(item.id)));
+    else if(type==='accounts')setAccounts(prev=>prev.filter(item=>!selected.has(item.id)));
+    else setStores(prev=>prev.filter(item=>!selected.has(item.id)));
+  },[]);
+
   const deleteSingleItem = useCallback(
     async (target: DeleteTarget) => {
-      if (target.type === 'links') {
-        setLinks((prev) => prev.filter((item) => item.id !== target.id));
-      } else if (target.type === 'accounts') {
-        setAccounts((prev) => prev.filter((item) => item.id !== target.id));
-      } else {
-        setStores((prev) => prev.filter((item) => item.id !== target.id));
-      }
-
       try {
-        if (target.type === 'links') {
-          await dataService.deleteLink(target.id);
-        } else if (target.type === 'accounts') {
-          await dataService.deleteAccount(target.id);
-        } else {
-          await dataService.deleteStore(target.id);
-        }
+        await dataService.deleteWorkspaceItems(target.type,[target.id]);
+        removeCommitted(target.type,[target.id]);
         toast.success(`Đã xóa "${target.label}"`, { id: 'delete-status' });
       } catch (err) {
         await loadData({ silent: true });
         throw err;
       }
     },
-    [loadData]
+    [loadData,removeCommitted]
   );
 
   const deleteBatchItems = useCallback(
     async (type: WorkspaceTabType, ids: string[]) => {
-      const idSet = new Set(ids);
-      if (type === 'links') {
-        setLinks((prev) => prev.filter((item) => !idSet.has(item.id)));
-      } else if (type === 'accounts') {
-        setAccounts((prev) => prev.filter((item) => !idSet.has(item.id)));
-      } else {
-        setStores((prev) => prev.filter((item) => !idSet.has(item.id)));
-      }
-
-      const tasks =
-        type === 'links'
-          ? ids.map((id) => dataService.deleteLink(id))
-          : type === 'accounts'
-            ? ids.map((id) => dataService.deleteAccount(id))
-            : ids.map((id) => dataService.deleteStore(id));
-      const results = await Promise.allSettled(tasks);
-      const failed = results.filter((r) => r.status === 'rejected').length;
-      const succeeded = ids.length - failed;
-      if (failed === 0) {
-        toast.success(`Đã xóa ${succeeded} mục đã chọn!`);
-      } else if (succeeded > 0) {
-        toast.error(`Đã xóa ${succeeded}/${ids.length} mục; ${failed} mục gặp lỗi.`);
-        await loadData({ silent: true });
-      } else {
-        toast.error('Không thể xóa các mục đã chọn. Vui lòng thử lại.');
-        await loadData({ silent: true });
+      try {
+        const deleted=await dataService.deleteWorkspaceItems(type,ids);
+        removeCommitted(type,ids);
+        toast.success(`Đã xóa ${deleted} mục đã chọn!`);
+      } catch (err) {
+        toast.error('Không thể xóa các mục đã chọn. Dữ liệu được giữ nguyên.');
+        await loadData({ silent:true });
+        throw err;
       }
     },
-    [loadData]
+    [loadData,removeCommitted]
   );
 
   return {

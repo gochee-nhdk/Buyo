@@ -3,7 +3,8 @@ import ReactDOM from 'react-dom/client'
 import { applyBrowserCompatGuards } from './lib/browserCompat'
 import App from './app/App'
 import './index.css'
-import { initVault } from './services/localSecretVault'
+import { initVault, getWrappedCredentialMode, hasWrappedMasterKey } from './services/localSecretVault'
+import toast from 'react-hot-toast'
 import { autoBackupManager } from './services/autoBackupManager'
 import { useSecurityStore } from './stores/security-store'
 import { ensureBuyoStorageMigrated } from './services/storage/dbMigration'
@@ -32,12 +33,18 @@ if (typeof window !== 'undefined') {
 // sau đó khởi tạo kho AES-GCM-256 cục bộ và kích hoạt tự động sao lưu ngầm (chỉ chạy khi không khóa)
 ensureBuyoStorageMigrated()
   .catch(console.warn)
-  .then(() => initVault())
-  .catch(console.warn)
-  .finally(() => {
-    if (!useSecurityStore.getState().isLocked) {
-      autoBackupManager.init().catch(console.warn);
+  .then(async()=>{
+    const opened=await initVault();
+    if(!opened&&!useSecurityStore.getState().isLockEnabled&&await hasWrappedMasterKey()){
+      // A crash between committing the wrapped key and saving the UI flag
+      // must not strand the vault without its screen-lock entry point.
+      const mode=await getWrappedCredentialMode()??'pin';
+      useSecurityStore.setState({isLockEnabled:true,isLocked:true,lockMode:mode,pinHash:null});
     }
+    if(opened&&!useSecurityStore.getState().isLocked)autoBackupManager.init().catch(console.warn);
+  })
+  .catch(()=>{
+    toast.error('Chưa đọc được kho mã hóa. Dữ liệu được giữ nguyên. Mở lại Buyo để thử phục hồi.',{id:'vault-startup-unavailable'});
   });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

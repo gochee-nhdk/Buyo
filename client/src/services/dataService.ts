@@ -8,6 +8,7 @@ import {
   idbPut,
   idbBulkPut,
   idbMutateStoresAtomic,
+  samePersistedValue,
   idbDelete,
   idbClearAll,
   getActiveUserId,
@@ -265,12 +266,7 @@ class DataService {
   }
 
   async deleteLink(id: string): Promise<void> {
-    await this.ensureInitialized();
-    const existing = await idbGetById<LinkItem>(STORES.LINKS, id);
-    await idbDelete(STORES.LINKS, id);
-    if (existing) {
-      void this.logActivity('delete', 'LINK', id, `Đã xóa liên kết: ${existing.hangMuc}`);
-    }
+    await this.deleteWorkspaceItems('links',[id]);
   }
 
   async reorderLinks(items: LinkItem[]): Promise<void> {
@@ -383,12 +379,7 @@ class DataService {
   }
 
   async deleteAccount(id: string): Promise<void> {
-    await this.ensureInitialized();
-    const existing = await idbGetById<AccountItem>(STORES.ACCOUNTS, id);
-    await idbDelete(STORES.ACCOUNTS, id);
-    if (existing) {
-      void this.logActivity('delete', 'ACCOUNT', id, `Đã xóa tài khoản: ${existing.software} (${existing.username})`);
-    }
+    await this.deleteWorkspaceItems('accounts',[id]);
   }
 
   // ==================== STORES ====================
@@ -452,12 +443,34 @@ class DataService {
   }
 
   async deleteStore(id: string): Promise<void> {
+    await this.deleteWorkspaceItems('stores',[id]);
+  }
+
+  /** All selected records commit in one guarded transaction, including
+   * absent IDs, so a concurrent edit/restore cannot be silently deleted. */
+  async deleteWorkspaceItems(type:'links'|'accounts'|'stores',ids:readonly string[]):Promise<number> {
     await this.ensureInitialized();
-    const existing = await idbGetById<StoreItem>(STORES.STORES, id);
-    await idbDelete(STORES.STORES, id);
-    if (existing) {
-      void this.logActivity('delete', 'STORE', id, `Đã xóa cửa hàng: ${existing.storeCode}`);
-    }
+    const selected=[...new Set(ids)].filter(Boolean);
+    if(!selected.length)return 0;
+    return withExclusiveStorageLock('buyo_workspace_mutation',async()=>{
+      const name=type==='links'?STORES.LINKS:type==='accounts'?STORES.ACCOUNTS:STORES.STORES;
+      const dataset=type==='links'?'LINK':type==='accounts'?'ACCOUNT':'STORE';
+      const rows=await Promise.all(selected.map(id=>idbGetById<LinkItem|AccountItem|StoreItem>(name,id)));
+      await idbMutateStoresAtomic({[name]:{
+        deletes:selected,
+        checks:selected.map((id,i)=>({id,test:(current:unknown)=>samePersistedValue(rows[i],current)})),
+      }});
+      const deleted=rows.filter(Boolean).length;
+      if(deleted){
+        const row=rows[0];
+        const label=selected.length===1&&row
+          ? ('hangMuc' in row?row.hangMuc:'software' in row?`${row.software} (${row.username})`:row.storeCode)
+          : `${deleted} mục đã chọn`;
+        void this.logActivity('delete',dataset,selected.length===1?selected[0]:`batch:${generateId()}`,`Đã xóa: ${label}`);
+        autoBackupManager.scheduleSync();
+      }
+      return deleted;
+    });
   }
 
   // ==================== WORKSPACE SUMMARY ====================

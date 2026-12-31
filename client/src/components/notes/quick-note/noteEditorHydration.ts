@@ -68,3 +68,63 @@ export class NoteEditorHydrationCache {
     this.derived = undefined;
   }
 }
+
+/** Keep at most one detached, unchanged, already sanitized text editor.
+ * Reuse actual child nodes (including decoded image nodes), not dirty or
+ * protected DOM. Any mutation or mismatched owner/source/attachment falls
+ * back to the existing sanitized HTML path. */
+export const NOTE_DOM_CACHE_MAX_CHARS = 2_000_000;
+const NOTE_DOM_CACHE_MAX_TOP_LEVEL = 2500;
+type DomIdentity = {owner:string; html:SanitizedEditorHtml; images:NoteImageAttachment[]};
+type LiveDom = DomIdentity & {editor:HTMLElement;observer:MutationObserver;dirty:boolean};
+type ParkedDom = DomIdentity & {fragment:DocumentFragment};
+const affectsChildren = (editor:HTMLElement, records:MutationRecord[]) =>
+  records.some(record=>record.type!=='attributes'||record.target!==editor);
+
+export class NoteEditorDomCache {
+  private live?: LiveDom;
+  private parked?: ParkedDom;
+
+  mount(editor:HTMLElement,owner:string,html:SanitizedEditorHtml,images:NoteImageAttachment[]=[],allowed=true):boolean {
+    if(!allowed)this.clear();
+    else if(this.live)this.park(true);
+    const cached=this.parked;
+    const reuse=Boolean(allowed&&cached?.owner===owner&&cached.html===html&&equalImages(cached.images,images));
+    this.parked=undefined;
+    if(reuse&&cached)editor.replaceChildren(cached.fragment);
+    else mountPreparedNoteHtml(editor,html);
+    editor.dataset.noteDomMount=reuse?'reuse':'fresh';
+    if(allowed&&html.length<=NOTE_DOM_CACHE_MAX_CHARS&&images.length<=80&&editor.childNodes.length<=NOTE_DOM_CACHE_MAX_TOP_LEVEL&&typeof MutationObserver==='function'){
+      const record={owner,html,images:snapshotImages(images),editor,dirty:false} as LiveDom;
+      record.observer=new MutationObserver(records=>{if(affectsChildren(editor,records))record.dirty=true;});
+      record.observer.observe(editor,{subtree:true,childList:true,characterData:true,attributes:true});
+      this.live=record;
+    }
+    return reuse;
+  }
+
+  park(allowed:boolean):void {
+    const record=this.live;
+    if(!record){if(!allowed)this.parked=undefined;return;}
+    this.live=undefined;
+    const dirty=record.dirty||affectsChildren(record.editor,record.observer.takeRecords());
+    record.observer.disconnect();
+    // React must have detached the old editable before we move its unmanaged
+    // children. Never touch a connected node or move a dirty DOM into cache.
+    if(!allowed||dirty||record.editor.isConnected||!record.editor.childNodes.length){
+      this.parked=undefined;
+      return;
+    }
+    const fragment=record.editor.ownerDocument.createDocumentFragment();
+    while(record.editor.firstChild)fragment.appendChild(record.editor.firstChild);
+    this.parked={owner:record.owner,html:record.html,images:record.images,fragment};
+  }
+
+  get owner():string|undefined{return this.live?.owner??this.parked?.owner;}
+
+  clear():void {
+    this.live?.observer.disconnect();
+    this.live=undefined;
+    this.parked=undefined;
+  }
+}

@@ -91,6 +91,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:4196/ > /dev/null
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-mode-switch-browser.mjs
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/vault-integrity-browser.mjs
 
       - name: Install Gitleaks (pinned and verified)
         run: |

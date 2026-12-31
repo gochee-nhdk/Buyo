@@ -67,7 +67,7 @@ try{
    await page.waitForFunction(()=>document.querySelector('[data-tab-id=note]')?.getAttribute('aria-selected')==='true');
    const selectedMs=await page.evaluate(()=>performance.now()-window.qaStart);
    await page.waitForFunction(()=>document.querySelector('[contenteditable=true]')?.textContent.includes('QA-TAIL-CONTENT'));
-   const ready=await page.evaluate(()=>({ms:performance.now()-window.qaStart,trace:{...window.qaTrace},images:[...document.querySelectorAll('[contenteditable=true] img')].map(i=>i.getAttribute('data-image-id'))}));
+   const ready=await page.evaluate(()=>({ms:performance.now()-window.qaStart,domMount:document.querySelector('[contenteditable=true]')?.dataset.noteDomMount,trace:{...window.qaTrace},images:[...document.querySelectorAll('[contenteditable=true] img')].map(i=>i.getAttribute('data-image-id'))}));
    assert.equal(ready.images.length,22);assert.equal(new Set(ready.images).size,22);
    await page.waitForTimeout(80);
    const eventTiming=await page.evaluate(()=>{
@@ -76,10 +76,18 @@ try{
        editorPresentAtFirstSelectedRaf:e.editorPresentAtFirstSelectedRaf,clickEventEntries:window.qaTrace.events.filter(x=>x.startTime>=window.qaStart)};
    });
    assert.equal(ready.trace.heavyParses,0,'Warm switch must not reparse the heavy note HTML');
+   assert.equal(ready.domMount,'reuse','Unchanged unprotected editor should reuse detached sanitized nodes');
    assert.equal(eventTiming.editorPresentAtFirstSelectedRaf,false,'Give the tab a frame before mounting a heavy editor');
    runs.push({selectedMs,ready,eventTiming});
  }
-   // Rapid reversals exercise cancellation of deferred heavy hydration.
+ // Mutation must invalidate the parked DOM. A fabricated executable
+ // attribute never survives via the reuse path, even if the source is unchanged.
+ await page.evaluate(()=>document.querySelector('[contenteditable=true] img').setAttribute('onerror','window.qaUnsafeAttributeExecuted=true'));
+ await todoTab.click();await notesTab.click();
+ await page.waitForFunction(()=>document.querySelector('[contenteditable=true]')?.textContent.includes('QA-TAIL-CONTENT'));
+ assert.equal(await page.locator('[contenteditable=true]').getAttribute('data-note-dom-mount'),'fresh');
+ assert.equal(await page.locator('[contenteditable=true] [onerror]').count(),0);
+ // Rapid reversals exercise cancellation of deferred heavy hydration.
   await page.evaluate(async()=>{
     for(let i=0;i<12;i++){
       const mode=i%2===0?'checklist':'note';
