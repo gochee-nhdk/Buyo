@@ -50,6 +50,7 @@ export { MASKED_ACCOUNT_PASSWORD_PLACEHOLDER, parseImportedAccountPassword } fro
 export const LOCKED_NOTE_MASK_PLACEHOLDER = '[Ghi chú đã khóa bằng mã PIN]';
 export const ATTACHMENT_ONLY_NOTE_PLACEHOLDER =
   '[Ghi chú chứa ảnh/tệp đính kèm - dùng tệp .buyobackup để sao lưu đầy đủ]';
+const MAX_EXCEL_NOTE_TEXT = 20_000;
 const VALID_NOTE_COLORS = new Set<QuickNoteColor>(['none', 'amber', 'blue', 'emerald', 'purple', 'rose']);
 
 const escapeHtmlText = (raw: string): string =>
@@ -60,10 +61,13 @@ const escapeHtmlText = (raw: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+const isProtectedExcelNote = (note: Pick<QuickNoteItem, 'isLocked' | 'password'>): boolean =>
+  Boolean(note.isLocked || note.password);
+
 export const formatNotePlainContentForExcel = (
-  note: Pick<QuickNoteItem, 'content' | 'images' | 'isLocked'>
+  note: Pick<QuickNoteItem, 'content' | 'images' | 'isLocked' | 'password'>
 ): string => {
-  if (note.isLocked) {
+  if (isProtectedExcelNote(note)) {
     return LOCKED_NOTE_MASK_PLACEHOLDER;
   }
   const rawHtml = note.content || '';
@@ -76,6 +80,60 @@ export const formatNotePlainContentForExcel = (
     /<img\b|data-file-id=|data-media-type=/i.test(rawHtml);
   return hasMedia ? ATTACHMENT_ONLY_NOTE_PLACEHOLDER : '';
 };
+
+/** Locked Note metadata must never bypass the PIN masking policy through Excel. */
+export const formatNoteTagsForExcel = (note: Pick<QuickNoteItem, 'tags' | 'isLocked' | 'password'>): string =>
+  isProtectedExcelNote(note) ? '' : (note.tags?.join(', ') || '');
+
+export const formatTodoChecklistForExcel = (note: Pick<QuickNoteItem, 'checklistContent' | 'isLocked' | 'password'>): string =>
+  isProtectedExcelNote(note) ? LOCKED_NOTE_MASK_PLACEHOLDER : (note.checklistContent || '');
+
+export const formatTodoReminderForExcel = (note: Pick<QuickNoteItem, 'reminderAt' | 'isLocked' | 'password'>): string =>
+  !isProtectedExcelNote(note) && note.reminderAt ? new Date(note.reminderAt).toLocaleString('vi-VN') : '';
+
+/** Titles are user data: do not collapse Vietnamese accents or punctuation as
+ * we do for spreadsheet column headers (e.g. "Mã" and "Má" are distinct). */
+const noteTitleKey = (title: unknown): string => String(title ?? '').trim().normalize('NFC').toLocaleLowerCase('vi-VN');
+const noteImportKey = (title: unknown, isTodo: boolean): string => `${isTodo ? 'TODO' : 'NOTE'}:${noteTitleKey(title)}`;
+const indexExcelNotes = (notes: QuickNoteItem[]) => {
+  const index = new Map<string, QuickNoteItem[]>();
+  for (const note of notes) {
+    const key = noteImportKey(note.title, note.noteType === 'checklist');
+    const matches = index.get(key) ?? [];
+    matches.push(note);
+    index.set(key, matches);
+  }
+  return index;
+};
+
+type NoteImportRow = { content?: string; checklistContent?: string };
+type NoteImportProtection = 'masked' | 'locked' | 'rich' | 'ambiguous';
+const isMaskedNoteImport = (row: NoteImportRow): boolean =>
+  [row.content, row.checklistContent].some(value =>
+    value === LOCKED_NOTE_MASK_PLACEHOLDER || value === ATTACHMENT_ONLY_NOTE_PLACEHOLDER);
+
+function noteImportProtection(row: NoteImportRow, matches: QuickNoteItem[], isTodo: boolean): NoteImportProtection | undefined {
+  if (isMaskedNoteImport(row)) return 'masked';
+  if (matches.length > 1) return 'ambiguous';
+  const existing = matches[0];
+  if (!existing) return;
+  if (isProtectedExcelNote(existing)) return 'locked';
+  if (isTodo) {
+    // A spreadsheet cell has no complete task identity/reminder state.
+    // Preserve checklist reminder bindings when an import changes the tasks.
+    if (row.checklistContent !== (existing.checklistContent || '') &&
+        ((existing.taskReminders?.length ?? 0) > 0 ||
+          (existing.checklistContent || '').length > MAX_EXCEL_NOTE_TEXT)) return 'rich';
+    return;
+  }
+  const visible = formatNotePlainContentForExcel(existing);
+  if (row.content === visible) return;
+  const html = existing.content || '';
+  // Plain spreadsheet text cannot reconstruct rich formatting, media or file
+  // cards. Updating these notes in-place must never discard their structure.
+  const hasRichMarkup = /<[a-z][^>]*>/i.test(html.replace(/<\/?(?:p|div)>|<br\s*\/?>/gi, ''));
+  if (hasRichMarkup || (existing.images?.length ?? 0) > 0 || visible.length > MAX_EXCEL_NOTE_TEXT) return 'rich';
+}
 
 // Helper to normalize header string for fuzzy matching
 const norm = (str: any): string => {
@@ -96,7 +154,7 @@ function excelDuplicateKeys(dataset: ExcelTargetDataset, row: any): string[] {
   }
   if (dataset === 'ACCOUNT') return [`ACCOUNT:${norm(row.software)}:${norm(row.username)}`];
   if (dataset === 'STORE') return [`STORE:${norm(row.storeCode)}`];
-  if (dataset === 'NOTE' || dataset === 'TODO') return [`${dataset}:${norm(row.title)}`];
+  if (dataset === 'NOTE' || dataset === 'TODO') return [noteImportKey(row.title, dataset === 'TODO')];
   return [];
 }
 
@@ -1247,11 +1305,12 @@ class ExcelService {
       const colColor = findCol(['mausac', 'color', 'mau']);
       const colPinned = findCol(['daghim', 'pinned', 'ghim']);
 
-      const textNotesExisting = existingNotes.filter((n) => n.noteType !== 'checklist');
+      const notesIndex = indexExcelNotes(existingNotes);
 
       rawRows.forEach((row) => {
         const title = sanitizeCellInput(colTitle ? row[colTitle] : '', 200);
-        const content = sanitizeCellInput(colContent ? row[colContent] : '', 20000);
+        const rawContent = colContent ? row[colContent] : '';
+        const content = sanitizeCellInput(rawContent, MAX_EXCEL_NOTE_TEXT);
         const tagsRaw = sanitizeCellInput(colTags ? row[colTags] : '', 500);
         const colorRaw = sanitizeCellInput(colColor ? row[colColor] : 'amber', 30).toLowerCase() as QuickNoteColor;
         const pinnedRaw = norm(colPinned ? row[colPinned] : '');
@@ -1267,13 +1326,17 @@ class ExcelService {
           ? tagsRaw.split(/[,;]/).map((t) => t.trim()).filter(Boolean)
           : [];
 
-        const isDuplicate = textNotesExisting.some((ex) => norm(ex.title) === norm(title || 'Ghi chú không tên'));
+        const matches = notesIndex.get(noteImportKey(title || 'Ghi chú không tên', false)) ?? [];
+        const isDuplicate = matches.length > 0;
+        const protection = noteImportProtection({ content }, matches, false);
         if (isDuplicate) duplicateCount++;
         validCount++;
 
         parsedRows.push({
           title: title || 'Ghi chú không tên',
           content,
+          noteImportProtection: protection,
+          noteImportTooLong: String(rawContent ?? '').trim().length > MAX_EXCEL_NOTE_TEXT || String(colTitle ? row[colTitle] ?? '' : '').trim().length > 200,
           tags,
           color,
           pinned,
@@ -1286,11 +1349,12 @@ class ExcelService {
       const colColor = findCol(['mausac', 'color', 'mau']);
       const colPinned = findCol(['daghim', 'pinned', 'ghim']);
 
-      const todoNotesExisting = existingNotes.filter((n) => n.noteType === 'checklist');
+      const notesIndex = indexExcelNotes(existingNotes);
 
       rawRows.forEach((row) => {
         const title = sanitizeCellInput(colTitle ? row[colTitle] : '', 200);
-        const checklistContent = sanitizeCellInput(colChecklist ? row[colChecklist] : '', 20000);
+        const rawChecklist = colChecklist ? row[colChecklist] : '';
+        const checklistContent = sanitizeCellInput(rawChecklist, MAX_EXCEL_NOTE_TEXT);
         const colorRaw = sanitizeCellInput(colColor ? row[colColor] : 'blue', 30).toLowerCase() as QuickNoteColor;
         const pinnedRaw = norm(colPinned ? row[colPinned] : '');
 
@@ -1302,13 +1366,17 @@ class ExcelService {
         const color: QuickNoteColor = VALID_NOTE_COLORS.has(colorRaw) ? colorRaw : 'blue';
         const pinned = pinnedRaw === 'co' || pinnedRaw === 'yes' || pinnedRaw === 'true' || pinnedRaw === '1';
 
-        const isDuplicate = todoNotesExisting.some((ex) => norm(ex.title) === norm(title || 'Danh sách việc'));
+        const matches = notesIndex.get(noteImportKey(title || 'Danh sách việc', true)) ?? [];
+        const isDuplicate = matches.length > 0;
+        const protection = noteImportProtection({ checklistContent }, matches, true);
         if (isDuplicate) duplicateCount++;
         validCount++;
 
         parsedRows.push({
           title: title || 'Danh sách việc',
           checklistContent,
+          noteImportProtection: protection,
+          noteImportTooLong: String(rawChecklist ?? '').trim().length > MAX_EXCEL_NOTE_TEXT || String(colTitle ? row[colTitle] ?? '' : '').trim().length > 200,
           color,
           pinned,
           isDuplicate,
@@ -1347,6 +1415,7 @@ class ExcelService {
     importedStores: number;
     importedNotes: number;
     importedTodos: number;
+    skippedNotes: Record<NoteImportProtection | 'tooLong', number>;
   }> {
     return withExclusiveStorageLock('buyo_workspace_mutation', async () => {
       // Capture atomic pre-import baseline (raw sealed records - NEVER unseal note/account passwords here! DATA-01)
@@ -1359,7 +1428,9 @@ class ExcelService {
       const existingLinks = (preSnapshot[STORES.LINKS] as LinkItem[]).map((x) => ({ ...x }));
       const existingAccounts = (preSnapshot[STORES.ACCOUNTS] as AccountItem[]).map((x) => ({ ...x }));
       const existingStores = (preSnapshot[STORES.STORES] as StoreItem[]).map((x) => ({ ...x }));
-      const existingNotes = (preSnapshot[STORES.NOTES] as QuickNoteItem[]).map((x) => ({ ...x }));
+      const originalNotes = new Map((preSnapshot[STORES.NOTES] as QuickNoteItem[]).map(note => [note.id, note]));
+      const notesIndex = indexExcelNotes([...originalNotes.values()].map(note => ({ ...note })));
+      const skippedNotes = { masked: 0, locked: 0, rich: 0, ambiguous: 0, tooLong: 0 };
 
       // Stage only changed records; commit every sheet in one transaction, not
       // independent puts followed by an expensive full-store rollback.
@@ -1497,9 +1568,19 @@ class ExcelService {
         } else if (sheet.targetDataset === 'NOTE' || sheet.targetDataset === 'TODO') {
           const isTodo = sheet.targetDataset === 'TODO';
           for (const row of sheet.rows) {
-            const existing = existingNotes.find(
-              (n) => (n.noteType === 'checklist') === isTodo && norm(n.title) === norm(row.title)
-            );
+            const key = noteImportKey(row.title, isTodo);
+            const matches = notesIndex.get(key) ?? [];
+            const existing = matches[0];
+            const body = isTodo ? row.checklistContent : row.content;
+            // Masked values and oversized cells are never meaningful new notes.
+            if (isMaskedNoteImport(row)) { skippedNotes.masked++; continue; }
+            if (row.noteImportTooLong || String(body ?? '').length > MAX_EXCEL_NOTE_TEXT || String(row.title ?? '').length > 200) {
+              skippedNotes.tooLong++; continue;
+            }
+            if (strategy === 'update') {
+              const protection = noteImportProtection(row, matches, isTodo);
+              if (protection) { skippedNotes[protection]++; continue; }
+            }
 
             const htmlContent = isTodo
               ? '<p><br></p>'
@@ -1514,16 +1595,10 @@ class ExcelService {
               if (strategy === 'skip') {
                 continue;
               } else if (strategy === 'update') {
-                // Never overwrite locked note content with masked placeholder and preserve existing sealed password ciphertext
-                const isPlaceholderBody =
-                  row.content === LOCKED_NOTE_MASK_PLACEHOLDER ||
-                  row.content === ATTACHMENT_ONLY_NOTE_PLACEHOLDER ||
-                  row.checklistContent === LOCKED_NOTE_MASK_PLACEHOLDER;
-                // A normal Excel export flattens rich text. A round trip with
-                // unchanged visible text must not destroy inline HTML/media.
+                // A round trip with unchanged visible text preserves original HTML/media.
                 const unchangedNoteBody = !isTodo && row.content === formatNotePlainContentForExcel(existing);
                 existing.title = row.title;
-                if (!isPlaceholderBody && !unchangedNoteBody) {
+                if (!unchangedNoteBody) {
                   if (isTodo) {
                     existing.checklistContent = row.checklistContent || existing.checklistContent;
                   } else {
@@ -1557,7 +1632,7 @@ class ExcelService {
               updatedAt: now,
             };
             changedNotes.set(created.id, created);
-            existingNotes.push(created);
+            notesIndex.set(key, [...matches, created]);
             if (isTodo) importedTodos++;
             else importedNotes++;
           }
@@ -1568,7 +1643,20 @@ class ExcelService {
         [STORES.LINKS]: { puts: [...changedLinks.values()] },
         [STORES.ACCOUNTS]: { puts: [...changedAccounts.values()] },
         [STORES.STORES]: { puts: [...changedStores.values()] },
-        [STORES.NOTES]: { puts: [...changedNotes.values()] },
+        [STORES.NOTES]: {
+          puts: [...changedNotes.values()],
+          checks: [...changedNotes.keys()].filter(id => originalNotes.has(id)).map(id => {
+            const original = originalNotes.get(id)!;
+            // Compare the original revision and PIN/body fields within the write
+            // transaction; a late lock/edit in another tab aborts all sheets.
+            return { id, test: (value: unknown) => {
+              const latest = value as QuickNoteItem | undefined;
+              return Boolean(latest && !isProtectedExcelNote(latest) &&
+                latest.updatedAt === original.updatedAt && latest.title === original.title &&
+                latest.content === original.content && latest.checklistContent === original.checklistContent);
+            } };
+          }),
+        },
       });
 
       if (importedNotes > 0 || importedTodos > 0) {
@@ -1588,7 +1676,7 @@ class ExcelService {
         `Import Excel hoàn tất: ${importedLinks} links, ${importedAccounts} tài khoản, ${importedStores} cửa hàng, ${importedNotes} ghi chú, ${importedTodos} to-do`
       );
 
-      return { importedLinks, importedAccounts, importedStores, importedNotes, importedTodos };
+      return { importedLinks, importedAccounts, importedStores, importedNotes, importedTodos, skippedNotes };
     });
   }
 
@@ -2039,7 +2127,7 @@ class ExcelService {
       STT: idx + 1,
       'Tiêu đề': shieldFormula(item.title || 'Ghi chú không tên'),
       'Nội dung': shieldFormula(formatNotePlainContentForExcel(item)),
-      'Thẻ (Tags)': shieldFormula(item.tags?.join(', ') || ''),
+      'Thẻ (Tags)': shieldFormula(formatNoteTagsForExcel(item)),
       'Màu sắc': shieldFormula(item.color || 'amber'),
       'Đã ghim': item.pinned ? 'Có' : 'Không',
       'Ngày tạo': item.createdAt ? new Date(item.createdAt).toLocaleDateString('vi-VN') : '',
@@ -2069,9 +2157,9 @@ class ExcelService {
       STT: idx + 1,
       'Tiêu đề': shieldFormula(item.title || 'Danh sách việc'),
       'Danh sách việc (Checklist)': shieldFormula(
-        item.isLocked ? LOCKED_NOTE_MASK_PLACEHOLDER : (item.checklistContent || '')
+        formatTodoChecklistForExcel(item)
       ),
-      'Nhắc nhở': shieldFormula(item.reminderAt ? new Date(item.reminderAt).toLocaleString('vi-VN') : ''),
+      'Nhắc nhở': shieldFormula(formatTodoReminderForExcel(item)),
       'Màu sắc': shieldFormula(item.color || 'blue'),
       'Đã ghim': item.pinned ? 'Có' : 'Không',
       'Ngày tạo': item.createdAt ? new Date(item.createdAt).toLocaleDateString('vi-VN') : '',

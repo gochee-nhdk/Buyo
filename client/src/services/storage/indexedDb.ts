@@ -680,7 +680,8 @@ export function estimateAtomicStoreWriteBytes(next: AtomicStoreData, previous?: 
   return total;
 }
 
-type NamedStoreWritePlan = StoreWritePlan & { name: StoreName };
+type AtomicWriteCheck = { id: string; test: (record: unknown) => boolean };
+type NamedStoreWritePlan = StoreWritePlan & { name: StoreName; checks?: AtomicWriteCheck[] };
 
 function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan[]): Promise<void> {
   const plans = allPlans.filter((plan) => plan.clear || plan.deletes.length || plan.puts.length);
@@ -719,7 +720,7 @@ function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan
     tx.onerror = () => fail(tx.error, 'IndexedDB atomic restore transaction failed');
     tx.onabort = () => reject(firstError ?? normalizeIdbError(tx.error, 'IndexedDB atomic restore transaction aborted'));
 
-    try {
+    const queueWrites = () => {
       for (const plan of plans) {
         const store = tx.objectStore(plan.name);
         if (plan.clear) {
@@ -734,6 +735,31 @@ function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan
         for (const item of plan.puts) {
           const putReq = store.put(item);
           putReq.onerror = () => fail(putReq.error, `IndexedDB put failed (${plan.name})`);
+        }
+      }
+    };
+    try {
+      const checks = plans.flatMap(plan => (plan.checks ?? []).map(check => ({ ...check, name: plan.name })));
+      if (!checks.length) {
+        queueWrites();
+      } else {
+        // All reads and writes share the same readwrite transaction. Enqueue
+        // writes only after all checks pass; no asynchronous gap can race a
+        // lock/edit in another tab or publish any partial sheet.
+        let remaining = checks.length;
+        for (const check of checks) {
+          const req = tx.objectStore(check.name).get(check.id);
+          req.onerror = () => fail(req.error, 'IndexedDB precondition read failed');
+          req.onsuccess = () => {
+            if (firstError) return;
+            try {
+              if (!check.test(req.result)) {
+                fail(new Error('Dữ liệu đã thay đổi hoặc được khóa ở cửa sổ khác. Vui lòng kiểm tra lại rồi nhập Excel.'), 'IndexedDB precondition failed');
+                return;
+              }
+              if (--remaining === 0) queueWrites();
+            } catch (err) { fail(err, 'IndexedDB precondition failed'); }
+          };
         }
       }
     } catch (syncErr) {
@@ -762,7 +788,7 @@ export const idbReplaceAllStoresAtomic = async (
 
 /** Atomically apply targeted puts/deletes without clearing unrelated records. */
 export const idbMutateStoresAtomic = async (
-  mutations: Partial<Record<StoreName, { puts?: unknown[]; deletes?: string[] }>>
+  mutations: Partial<Record<StoreName, { puts?: unknown[]; deletes?: string[]; checks?: AtomicWriteCheck[] }>>
 ): Promise<void> =>
   withDbRetry((db) => executeAtomicStoreWrites(
     db,
@@ -771,6 +797,7 @@ export const idbMutateStoresAtomic = async (
       clear: false,
       puts: mutations[name]?.puts ?? [],
       deletes: mutations[name]?.deletes ?? [],
+      checks: mutations[name]?.checks,
     }))
   ));
 

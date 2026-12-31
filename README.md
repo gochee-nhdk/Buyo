@@ -118,7 +118,7 @@ Hỗ trợ toàn diện **27 nhà cung cấp AI tích hợp** (**Google Gemini 4
   6. `security_backup`: Thông báo bảo mật & sao lưu kèm huy hiệu xác thực.
   7. `test_smtp`: Xác nhận kiểm tra kết nối SMTP gọn nhẹ.
 - **Nhắc hẹn 3 kênh đồng thời:** Âm thanh Apple Chime, Thông báo hệ thống và Email SMTP tự động.
-- **Xuất / Nhập Excel chuẩn Apple HIG:** Xuất đơn lẻ từng phân hệ (`LINK`, `ACCOUNT`, `DS CH`, `QUẢN LÝ PO` kèm cột **Dự án / Thư mục**), mẫu nhập liệu chuẩn hoặc báo cáo tổng hợp 6 Sheet (`TỔNG QUAN`, `LINK`, `ACCOUNT`, `DS CH`, `GHI CHÚ`, `VIỆC CẦN LÀM`), tự động nhúng **logo & thông tin doanh nghiệp**, tùy chọn ẩn/hiện mật khẩu, AutoFilter và sẵn sàng in khổ ngang.
+- **Xuất / Nhập Excel chuẩn Apple HIG:** Xuất đơn lẻ từng phân hệ (`LINK`, `ACCOUNT`, `DS CH`, `QUẢN LÝ PO` kèm cột **Dự án / Thư mục**), mẫu nhập liệu chuẩn hoặc báo cáo tổng hợp 6 Sheet (`TỔNG QUAN`, `LINK`, `ACCOUNT`, `DS CH`, `GHI CHÚ`, `VIỆC CẦN LÀM`), tự động nhúng **logo & thông tin doanh nghiệp**, tùy chọn ẩn/hiện mật khẩu, AutoFilter và sẵn sàng in khổ ngang. Tệp Excel không phải bản sao lưu đầy đủ của Notes: ghi chú/to-do có PIN chỉ xuất tiêu đề và thông tin không nhạy cảm, che nội dung/thẻ/nhắc việc. Nhập cập nhật không ghi đè ghi chú PIN, định dạng hay ảnh/tệp/nhắc việc có thể mất, không nhập dòng đã che hoặc vượt 20.000 ký tự; phân biệt dấu tiếng Việt và tiêu đề trùng nhiều bản. Dùng .buyobackup để bảo toàn đầy đủ.
 
 ---
 

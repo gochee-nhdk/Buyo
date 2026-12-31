@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import XLSX from 'xlsx-js-style';
 import type { AccountItem, QuickNoteItem, SheetPreview } from '@/types/workspace';
 import type { PurchaseOrderItem, PurchaseOrderRecord, StoredPOFile } from '@/types/po';
 
 const { stores, fault, notified, fullReads, countReads } = vi.hoisted(() => ({
   stores: new Map<string, Map<string, any>>(),
-  fault: { atomic: false, unreadable: false },
+  fault: { atomic: false, unreadable: false, lockBeforeCommit: false },
   notified: [] as string[][],
   fullReads: [] as string[],
   countReads: [] as string[],
@@ -31,8 +32,15 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
     },
     idbSnapshotAllStores: async (names: string[]) =>
       Object.fromEntries(names.map((name) => [name, structuredClone([...getStore(name).values()])])),
-    idbMutateStoresAtomic: async (mutations: Record<string, { puts?: any[]; deletes?: string[] }>) => {
+    idbMutateStoresAtomic: async (mutations: Record<string, { puts?: any[]; deletes?: string[]; checks?: Array<{id:string;test:(value:unknown)=>boolean}> }>) => {
       if (fault.atomic) throw new Error('Injected quota failure before commit');
+      if (fault.lockBeforeCommit) {
+        const note = getStore('notes').get('note-race');
+        if (note) getStore('notes').set('note-race', {...note, isLocked:true,password:'mock-sealed:new-pin'});
+      }
+      for (const [name, mutation] of Object.entries(mutations)) {
+        for (const check of mutation.checks ?? []) if (!check.test(getStore(name).get(check.id))) throw new Error('Dữ liệu đã thay đổi hoặc được khóa ở cửa sổ khác');
+      }
       for (const [name, mutation] of Object.entries(mutations)) {
         for (const id of mutation.deletes ?? []) getStore(name).delete(id);
         for (const row of mutation.puts ?? []) getStore(name).set(row.id, structuredClone(row));
@@ -42,6 +50,11 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
   };
 });
 
+vi.mock('./xlsxAppleEnhancer', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./xlsxAppleEnhancer')>(),
+  fetchAppLogoPng: async () => null,
+  triggerXlsxDownload: vi.fn(async () => {}),
+}));
 vi.mock('./localSecretVault', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./localSecretVault')>();
   return {
@@ -71,7 +84,9 @@ vi.mock('./poParser', async () => ({
 import { STORES, idbGetAll, idbGetById, idbPut } from './storage/indexedDb';
 import { dataService, WORKSPACE_SEARCH_CHANGED_EVENT } from './dataService';
 import { autoBackupManager } from './autoBackupManager';
-import { excelService, MASKED_ACCOUNT_PASSWORD_PLACEHOLDER, parseImportedAccountPassword, ATTACHMENT_ONLY_NOTE_PLACEHOLDER } from './excelService';
+import { excelService, MASKED_ACCOUNT_PASSWORD_PLACEHOLDER, parseImportedAccountPassword, ATTACHMENT_ONLY_NOTE_PLACEHOLDER, LOCKED_NOTE_MASK_PLACEHOLDER } from './excelService';
+import { triggerXlsxDownload } from './xlsxAppleEnhancer';
+import { noteService } from './noteService';
 import { accountPasswordPatch } from '../components/forms/accountPasswordInput';
 import { buildManualPOItems, draftFromPOItem } from '../features/po/poManualItems';
 import { poService } from './poService';
@@ -115,6 +130,7 @@ beforeEach(() => {
   stores.clear();
   fault.atomic = false;
   fault.unreadable = false;
+  fault.lockBeforeCommit = false;
   notified.length = 0;
   fullReads.length = 0;
   countReads.length = 0;
@@ -164,6 +180,88 @@ describe('Excel credential and duplicate integrity', () => {
     await idbPut(STORES.NOTES, { id: 'note-1', title: 'QA note', content: html, color: 'amber', createdAt: stamp, updatedAt: stamp });
     await excelService.executeImport([sheet('NOTE', [{ title: 'QA note', content: ATTACHMENT_ONLY_NOTE_PLACEHOLDER }])], 'update');
     expect((await idbGetById<QuickNoteItem>(STORES.NOTES, 'note-1'))?.content).toBe(html);
+  });
+
+  it('does not overwrite PIN-protected note or checklist even when the incoming cells contain real text', async () => {
+    const locked = { id:'locked',title:'QA protected',content:'<p>secret body</p>',isLocked:true,password:'mock-sealed:pin',tags:['private'],color:'amber',pinned:true,createdAt:stamp,updatedAt:stamp };
+    const todo = {...locked,id:'todo-lock',title:'QA checklist',noteType:'checklist',checklistContent:'[x] secret task'};
+    await idbPut(STORES.NOTES,locked);
+    await idbPut(STORES.NOTES,todo);
+    const incoming = [{title:locked.title,content:'external update',tags:['overwrite'],pinned:false,color:'rose'}];
+    const preview = excelService.analyzeSheetRows('GHI CHÚ','NOTE',[{'Tiêu đề':locked.title,'Nội dung':'external update'}],['Tiêu đề','Nội dung'],[],[],[],[locked] as QuickNoteItem[]);
+    expect(preview.rows[0].noteImportProtection).toBe('locked');
+    const result = await excelService.executeImport([sheet('NOTE',incoming),sheet('TODO',[{title:todo.title,checklistContent:'[ ] replacement'}])],'update');
+    expect(result.skippedNotes.locked).toBe(2);
+    expect(result.importedNotes+result.importedTodos).toBe(0);
+    expect(await idbGetById(STORES.NOTES,'locked')).toEqual(locked);
+    expect(await idbGetById(STORES.NOTES,'todo-lock')).toEqual(todo);
+    // A genuine explicit duplicate may create a separate note without touching the protected original.
+    expect((await excelService.executeImport([sheet('NOTE',incoming)],'duplicate')).importedNotes).toBe(1);
+    expect(await idbGetById(STORES.NOTES,'locked')).toEqual(locked);
+  });
+
+  it('exports actual workbook with locked bodies, tags and reminder dates masked but keeps unlocked rows usable', async () => {
+    const locked: QuickNoteItem={id:'locked',title:'Locked note',content:'<p>PRIVATE-47</p>',tags:['PRIVATE-TAG-47'],isLocked:true,password:'mock-sealed:pin',createdAt:stamp,updatedAt:stamp};
+    const lockedTodo: QuickNoteItem={...locked,id:'todo',title:'Locked todo',noteType:'checklist',checklistContent:'[ ] PRIVATE-TASK-47',reminderAt:'2027-01-03T10:00:00Z'};
+    const unlocked={...locked,id:'public',title:'Normal note',content:'<p>normal body</p>',tags:['normal tag'],isLocked:false,password:''};
+    vi.spyOn(noteService,'getAllNotes').mockResolvedValue([locked,lockedTodo,unlocked]);
+    vi.mocked(triggerXlsxDownload).mockClear();
+    await excelService.exportFullWorkspace();
+    expect(triggerXlsxDownload).toHaveBeenCalledOnce();
+    const [bytes] = vi.mocked(triggerXlsxDownload).mock.calls[0];
+    const workbook=XLSX.read(bytes,{type:'array'});
+    const rows=(name:string)=>XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[name],{header:1,defval:''});
+    const note=rows('GHI CHÚ').find(row=>row.includes('Locked note'))!;
+    const todo=rows('VIỆC CẦN LÀM').find(row=>row.includes('Locked todo'))!;
+    const normal=rows('GHI CHÚ').find(row=>row.includes('Normal note'))!;
+    expect(note[2]).toBe(LOCKED_NOTE_MASK_PLACEHOLDER);
+    expect(note[3]).toBe('');
+    expect(todo[2]).toBe(LOCKED_NOTE_MASK_PLACEHOLDER);
+    expect(todo[3]).toBe('');
+    expect(normal[2]).toBe('normal body');
+    expect(normal[3]).toBe('normal tag');
+    expect(JSON.stringify([note,todo])).not.toContain('PRIVATE-');
+  });
+
+  it('skips changed rich and media notes, masked placeholder rows, oversized text and ambiguous duplicate titles',async()=>{
+    const note=(id:string,title:string,content:string,extra:Partial<QuickNoteItem>={})=>({id,title,content,createdAt:stamp,updatedAt:stamp,...extra});
+    const rich=note('rich','Rich','<p><strong>Formatting</strong></p><div data-file-id="qa-file"></div>',{images:[{id:'image-qa',url:'data:image/png;base64,QA',createdAt:stamp}]});
+    const long=note('long','Long','<p>'+ 'a'.repeat(20001)+'</p>');
+    const plain=note('plain','Plain','<p>original</p>');
+    const a=note('a','Same','<p>A</p>'),b=note('b','Same','<p>B</p>');
+    const todo=note('rem','Task','<p><br></p>',{noteType:'checklist',checklistContent:'[ ] original',taskReminders:[{taskId:'x',reminderAt:stamp}] as QuickNoteItem['taskReminders']});
+    for(const n of [rich,long,plain,a,b,todo]) await idbPut(STORES.NOTES,n);
+    const result=await excelService.executeImport([sheet('NOTE',[
+      {title:'Rich',content:'new text'}, {title:'Long',content:'short'}, {title:'Plain',content:'updated'},
+      {title:'Same',content:'ambiguous update'}, {title:'Missing',content:LOCKED_NOTE_MASK_PLACEHOLDER},
+      {title:'Missing media',content:ATTACHMENT_ONLY_NOTE_PLACEHOLDER},{title:'Oversize',content:'x'.repeat(20001)},
+    ]),sheet('TODO',[{title:'Task',checklistContent:'[ ] different'}])],'update');
+    expect(result.importedNotes).toBe(1);
+    expect(result.skippedNotes).toEqual({masked:2,locked:0,rich:3,ambiguous:1,tooLong:1});
+    for(const n of [rich,long,a,b,todo]) expect(await idbGetById(STORES.NOTES,n.id)).toEqual(n);
+    expect((await idbGetById<QuickNoteItem>(STORES.NOTES,'plain'))?.content).toBe('<p>updated</p>');
+    expect(await idbGetAll(STORES.NOTES)).toHaveLength(6);
+    expect((await excelService.executeImport([sheet('NOTE',[{title:'Missing',content:LOCKED_NOTE_MASK_PLACEHOLDER}])],'duplicate')).skippedNotes.masked).toBe(1);
+  });
+
+  it('matches note titles by Unicode NFC, keeping accents and punctuation distinct',async()=>{
+    const rows=[{title:'Mã',content:'one'},{title:'Má',content:'two'},{title:'PO-1',content:'three'},{title:'PO1',content:'four'},{title:'Ma\u0303',content:'updated'}];
+    const result=await excelService.executeImport([sheet('NOTE',rows)],'update');
+    expect(result.importedNotes).toBe(5);
+    const all=await idbGetAll<QuickNoteItem>(STORES.NOTES);
+    expect(all).toHaveLength(4);
+    expect(all.find(n=>n.title.normalize('NFC')==='Mã')?.content).toBe('<p>updated</p>');
+    expect(all.find(n=>n.title==='Má')?.content).toBe('<p>two</p>');
+  });
+
+  it('aborts all sheets if another tab locks a note after preview and staging',async()=>{
+    const original={id:'note-race',title:'Race',content:'<p>keep</p>',createdAt:stamp,updatedAt:stamp};
+    await idbPut(STORES.NOTES,original);
+    fault.lockBeforeCommit=true;
+    await expect(excelService.executeImport([sheet('NOTE',[{title:'Race',content:'replacement'}]),sheet('ACCOUNT',[accountRow()])],'update')).rejects.toThrow('cửa sổ khác');
+    expect(await idbGetAll(STORES.ACCOUNTS)).toHaveLength(0);
+    expect((await idbGetById<QuickNoteItem>(STORES.NOTES,'note-race'))?.content).toBe(original.content);
+    expect((await idbGetById<QuickNoteItem>(STORES.NOTES,'note-race'))?.isLocked).toBe(true);
   });
 
   it('does not apply any sheet on a failed atomic commit', async () => {

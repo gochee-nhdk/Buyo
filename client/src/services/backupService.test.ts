@@ -41,6 +41,7 @@ import {
   idbGetById,
   idbPut,
   idbReplaceAllStoresAtomic,
+  idbMutateStoresAtomic,
   idbSnapshotAllStores,
 } from './storage/indexedDb.js';
 import {
@@ -1380,6 +1381,29 @@ async function runTests() {
         (await unsealSecret(rawNoteAfterExcel?.password)) === 'NotePin#456',
       '23.3: Excel update import keeps locked note password sealed fmv2: in IDB (DATA-01 fixed!)'
     );
+
+    // Atomic guarded writes: a failed revision guard cannot write either store,
+    // and a successful check writes both in the same transaction.
+    const qaGuardId = 'qa47-atomic-note';
+    const qaGuardNote = { id: qaGuardId, title: 'QA guard', content: '<p>before</p>', createdAt: '2026-12-31', updatedAt: '2026-12-31' };
+    const qaGuardLink = { id: 'qa47-atomic-link', hangMuc: 'QA guard', link: '' };
+    await idbPut(STORES.NOTES, qaGuardNote);
+    let guardRejected = false;
+    try {
+      await idbMutateStoresAtomic({
+        [STORES.NOTES]: { puts: [{ ...qaGuardNote, content: '<p>after</p>' }], checks: [{ id: qaGuardId, test: () => false }] },
+        [STORES.LINKS]: { puts: [qaGuardLink] },
+      });
+    } catch (err) { guardRejected = String(err).includes('cửa sổ khác'); }
+    assert(guardRejected && (await idbGetById<QuickNoteItem>(STORES.NOTES, qaGuardId))?.content === qaGuardNote.content &&
+      !(await idbGetById(STORES.LINKS, qaGuardLink.id)), '23.3a: failed guard aborts all stores before any write');
+    await idbMutateStoresAtomic({
+      [STORES.NOTES]: { puts: [{ ...qaGuardNote, content: '<p>after</p>' }], checks: [{ id: qaGuardId, test: record => (record as QuickNoteItem)?.content === qaGuardNote.content }] },
+      [STORES.LINKS]: { puts: [qaGuardLink] },
+    });
+    assert((await idbGetById<QuickNoteItem>(STORES.NOTES, qaGuardId))?.content === '<p>after</p>' &&
+      Boolean(await idbGetById(STORES.LINKS, qaGuardLink.id)), '23.3b: successful guard commits both stores atomically');
+    await idbMutateStoresAtomic({ [STORES.NOTES]: { deletes:[qaGuardId] }, [STORES.LINKS]: { deletes:[qaGuardLink.id] } });
 
     // Verify DATA-02: noteService.saveNote preserves sealed note password even if unseal fails transiently!
     await noteService.saveNote({ id: 'note_rich_1', title: 'Hợp đồng NCC v2' });
