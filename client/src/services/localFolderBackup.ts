@@ -10,11 +10,11 @@
 import { BUYO_BACKUP_APP_NAME, FM_BACKUP_VERSION } from '@/types/workspace';
 import { BUYO_DB_NAMES, ensureBuyoStorageMigrated, resolveLocalBackupHandleDbName } from './storage/dbMigration';
 import { logRecoveredError } from '@/lib/logger';
+import { LOCKED_NOTE_BACKUP_PLACEHOLDER } from '@/lib/backupConstants';
 const HANDLE_STORE = 'handles';
 const HANDLE_KEY = 'primary';
 const LATEST_BACKUP_FILENAME = 'Buyo_AutoBackup_Latest.buyobackup';
 const META_STORAGE_KEY = 'fm_local_folder_backup_meta';
-const LOCKED_NOTE_PLACEHOLDER = '[Ghi chú đã khóa bằng mã PIN]';
 
 interface FileSystemWritableLike {
   write: (data: string) => Promise<void>;
@@ -182,8 +182,17 @@ export function scrubSensitivePasswordsFromPayload(payloadStr: string): string {
       return {
         ...note,
         password: '',
-        content: `<p>${LOCKED_NOTE_PLACEHOLDER}</p>`,
-        checklistContent: note.noteType === 'checklist' ? '' : note.checklistContent,
+        content: `<p>${LOCKED_NOTE_BACKUP_PLACEHOLDER}</p>`,
+        // Historical mixed notes can contain task text even outside checklist mode.
+        checklistContent: '',
+        taskReminders: [],
+        tags: [],
+        reminderAt: null,
+        reminderEmail: null,
+        reminderNotifyDesktop: false,
+        reminderNotifyEmail: false,
+        reminderCompleted: false,
+        emailProvider: undefined,
         images: [],
       };
     });
@@ -198,6 +207,34 @@ export function scrubSensitivePasswordsFromPayload(payloadStr: string): string {
     if (parsed.manifest && typeof parsed.manifest === 'object') {
       if (parsed.manifest.accounts && typeof parsed.manifest.accounts === 'object') {
         parsed.manifest.accounts.withPasswords = 0;
+      }
+      // Keep the summary faithful to the redacted representation rather than
+      // disclosing protected task/image/tag/reminder counts as a side channel.
+      if (Array.isArray(parsed.notes)) {
+        const notes = parsed.notes as Array<Record<string, unknown>>;
+        const visibleNotes = notes.filter(note => note.noteType !== 'checklist');
+        const visibleTodos = notes.filter(note => note.noteType === 'checklist');
+        if (parsed.manifest.notes && typeof parsed.manifest.notes === 'object') {
+          const richFormatting = /<(?:h[1-6]|b|strong|i|em|u|s|strike|del|ins|sub|sup|mark|font|ul|ol|li|blockquote|table|code|pre|hr|img|a|details)\b|\bstyle\s*=/i;
+          parsed.manifest.notes.withRichFormatting = visibleNotes.filter(note => richFormatting.test(String(note.content ?? ''))).length;
+          parsed.manifest.notes.withImages = visibleNotes.filter(note =>
+            (Array.isArray(note.images) && note.images.length > 0) || /<img\b/i.test(String(note.content ?? ''))).length;
+          parsed.manifest.notes.withReminders = visibleNotes.filter(note => Boolean(note.reminderAt)).length;
+          parsed.manifest.notes.totalTags = visibleNotes.reduce((sum, note) => sum + (Array.isArray(note.tags) ? note.tags.length : 0), 0);
+        }
+        if (parsed.manifest.todos && typeof parsed.manifest.todos === 'object') {
+          let completedTasks = 0, pendingTasks = 0;
+          for (const note of visibleTodos) {
+            for (const line of String(note.checklistContent ?? '').split(/\r?\n/)) {
+              if (/^(?:[-*•]\s*)?\[[xX]\]/.test(line.trim())) completedTasks++;
+              else if (/^(?:[-*•]\s*)?\[\s\]/.test(line.trim())) pendingTasks++;
+            }
+          }
+          parsed.manifest.todos.completedTasks = completedTasks;
+          parsed.manifest.todos.pendingTasks = pendingTasks;
+          parsed.manifest.todos.withReminders = visibleTodos.filter(note =>
+            Boolean(note.reminderAt) || (Array.isArray(note.taskReminders) && note.taskReminders.length > 0)).length;
+        }
       }
     }
   }

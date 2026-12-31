@@ -681,6 +681,47 @@ export function estimateAtomicStoreWriteBytes(next: AtomicStoreData, previous?: 
 }
 
 type AtomicWriteCheck = { id: string; test: (record: unknown) => boolean };
+
+/**
+ * Compare a freshly read persisted record to its earlier snapshot. IndexedDB
+ * structured-clones nested values, so reference equality is intentionally not used.
+ * Workspace binary records carry their hash/size/type and identity as metadata;
+ * Blob bytes themselves cannot be rehashed synchronously inside an IDB transaction.
+ */
+function samePersistedValue(expected: unknown, current: unknown, depth = 0): boolean {
+  if (Object.is(expected, current)) return true;
+  if (depth > 32 || !expected || !current || typeof expected !== 'object' || typeof current !== 'object') return false;
+  if (expected instanceof Blob || current instanceof Blob) {
+    return expected instanceof Blob && current instanceof Blob &&
+      expected.size === current.size && expected.type === current.type;
+  }
+  if (expected instanceof Date || current instanceof Date) {
+    return expected instanceof Date && current instanceof Date && expected.getTime() === current.getTime();
+  }
+  if (Array.isArray(expected) !== Array.isArray(current)) return false;
+  const expectedObject = expected as Record<string, unknown>;
+  const currentObject = current as Record<string, unknown>;
+  const keys = Object.keys(expectedObject);
+  return keys.length === Object.keys(currentObject).length &&
+    keys.every((key) => Object.hasOwn(currentObject, key) &&
+      samePersistedValue(expectedObject[key], currentObject[key], depth + 1));
+}
+
+function planGuardedStoreWrites(next: unknown[], previous?: unknown[]): StoreWritePlan & { checks?: AtomicWriteCheck[] } {
+  const plan = planStoreWrites(next, previous);
+  if (!previous) return plan;
+  // Never fall back to a destructive clear for data whose identities cannot be checked.
+  if (plan.clear) throw new Error('Không thể xác minh định danh dữ liệu để nhập hoặc hoàn tác an toàn.');
+  const before = new Map(previous.filter(isIdentifiedRecord).map((record) => [record.id, record]));
+  const touched = new Set([...plan.deletes, ...plan.puts.filter(isIdentifiedRecord).map((record) => record.id)]);
+  return {
+    ...plan,
+    checks: [...touched].map((id) => ({
+      id,
+      test: (record) => samePersistedValue(before.get(id), record),
+    })),
+  };
+}
 type NamedStoreWritePlan = StoreWritePlan & { name: StoreName; checks?: AtomicWriteCheck[] };
 
 function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan[]): Promise<void> {
@@ -754,7 +795,7 @@ function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan
             if (firstError) return;
             try {
               if (!check.test(req.result)) {
-                fail(new Error('Dữ liệu đã thay đổi hoặc được khóa ở cửa sổ khác. Vui lòng kiểm tra lại rồi nhập Excel.'), 'IndexedDB precondition failed');
+                fail(new Error('Dữ liệu đã thay đổi hoặc được khóa ở cửa sổ khác. Vui lòng kiểm tra lại dữ liệu rồi thử lại.'), 'IndexedDB precondition failed');
                 return;
               }
               if (--remaining === 0) queueWrites();
@@ -782,7 +823,7 @@ export const idbReplaceAllStoresAtomic = async (
     db,
     (Object.keys(storeData) as StoreName[]).map((name) => ({
       name,
-      ...planStoreWrites(storeData[name] ?? [], previousStoreData?.[name]),
+      ...planGuardedStoreWrites(storeData[name] ?? [], previousStoreData?.[name]),
     }))
   ));
 
