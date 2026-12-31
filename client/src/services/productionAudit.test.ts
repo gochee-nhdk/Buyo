@@ -371,8 +371,9 @@ async function runTests() {
 
   const appSrc = fs.readFileSync(path.join(srcRoot, 'app', 'App.tsx'), 'utf8');
   assert(
-    appSrc.includes('if (observedMain && observedMain.isConnected) return;'),
-    'P4.6: WorkspaceToaster MutationObserver must short-circuit when <main> is still connected'
+    appSrc.includes('left: desktopInset') && appSrc.includes('right: desktopInset') &&
+      !appSrc.includes('let observedMain: Element | null'),
+    'P4.6: WorkspaceToaster uses symmetric viewport safe-area insets without observing or measuring the main pane'
   );
 
   await wipeVaultKeys();

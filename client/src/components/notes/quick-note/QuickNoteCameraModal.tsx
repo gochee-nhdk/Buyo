@@ -32,7 +32,7 @@ import {
 } from './cameraCapture';
 import { BOOTH_COUNTDOWN, BOOTH_COUNTDOWN_CHOICES, boothBounded, boothPause, boothLayout, composePhotoBooth, runPhotoBooth, type BoothCountdown } from './photoBooth';
 import { boothFilmCss, BOOTH_FILMS, DEFAULT_BOOTH_DESIGN, getBoothLayout, type BoothDesign, type BoothFilmId } from './photoBoothDesign';
-import { FilmThumbnail, PhotoBoothStudioControls } from './PhotoBoothStudioControls';
+import { FilmThumbnail, HorizontalChoiceRail, PhotoBoothStudioControls } from './PhotoBoothStudioControls';
 import { PhotoBoothReview } from './PhotoBoothReview';
 import { prepareBoothPreviewFrames, type BoothPreviewFrames } from './photoBoothPreview';
 
@@ -52,6 +52,8 @@ const BOOTH_SOURCE_PIXELS=3_500_000;
 const BOOTH_SOURCE_BYTES=6*1024*1024;
 const sameDesign=(a:BoothDesign|undefined,b:BoothDesign)=>Boolean(a&&a.layout===b.layout&&a.frame===b.frame&&a.film===b.film);
 const toolButton = 'h-11 min-w-11 sm:h-10 sm:min-w-10 px-3 rounded-full inline-flex items-center justify-center gap-1.5 shrink-0 text-[11.5px] font-medium active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5ac8fa]';
+const iconToolButton = 'h-11 w-11 min-w-11 sm:h-10 sm:w-10 sm:min-w-10 p-0 box-border aspect-square rounded-full inline-flex items-center justify-center shrink-0 active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5ac8fa]';
+const reviewToolButton = 'h-12 w-12 min-w-12 p-0 box-border aspect-square rounded-full inline-flex items-center justify-center shrink-0 active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5ac8fa]';
 const darkTool = 'bg-white/[0.10] text-white/90 hover:bg-white/[0.18]';
 const lightTool = 'bg-black/[0.08] text-[#1d1d1f] hover:bg-black/[0.13]';
 const activeTool = 'bg-[#0a84ff] text-white hover:bg-[#2997ff]';
@@ -598,6 +600,8 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
     setIsSaving(true);
     setErrorMessage(null);
     const epoch = requestEpochRef.current;
+    let savedSuccess=false;
+    if(capturedPhoto.booth)capturedPhoto.prepared.pauseUpgrade();
     try {
       if (!isOpenRef.current || requestEpochRef.current !== epoch) return;
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -618,6 +622,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
       const file = new File([blob], `${capturedPhoto.booth ? 'BuyoBooth' : 'Anh_chup'}_${stamp}.${ext}`, { type: blob.type });
       if (await onCapture(file)) {
+        savedSuccess=true;
         if (isOpenRef.current && requestEpochRef.current === epoch) onClose();
       } else if (isOpenRef.current && requestEpochRef.current === epoch) {
         setErrorMessage('Chưa lưu được ảnh vào ghi chú. Ảnh vẫn ở đây để thử lại.');
@@ -626,6 +631,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       if (isOpenRef.current && requestEpochRef.current === epoch) setErrorMessage('Không thể lưu ảnh vừa chụp. Vui lòng thử lại.');
     } finally {
       if (requestEpochRef.current === epoch) {
+        if(!savedSuccess&&capturedPhoto.booth)capturedPhoto.prepared.resumeUpgrade();
         boothRenderRef.current?.abort();boothRenderRef.current=null;
         savingRef.current = false;
         setIsSaving(false);
@@ -666,7 +672,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
   const showLiveTools = !capturedPhoto && !errorMessage;
   const fillActive = screenFill && showLiveTools;
   const inactiveTool = fillActive ? lightTool : darkTool;
-  const controlBar = fillActive ? 'bg-white text-[#1d1d1f]' : 'bg-[#141416] text-white';
+  const controlBar = fillActive ? 'camera-physical-white text-[#1d1d1f]' : 'bg-[#141416] text-white';
   return (
     <AppleLiquidDialog
       isOpen={isOpen}
@@ -681,7 +687,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
     >
       <div className={`shrink-0 flex items-center justify-between gap-2 sm:justify-center sm:relative px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 transition-colors duration-hover ${controlBar}`}>
         <h3 className="sr-only">Chụp hình</h3>
-        <SegmentedNavigation items={CAMERA_MODE_ITEMS} activeId={boothMode?'booth':'camera'} label="Chế độ chụp" fullWidth forceDark={!fillActive}
+        <SegmentedNavigation items={CAMERA_MODE_ITEMS} activeId={boothMode?'booth':'camera'} label="Chế độ chụp" fullWidth forceDark={!fillActive} forceLight={fillActive}
           disabled={isCapturing||isSaving||Boolean(capturedPhoto)||isRecomposing||lightBusy||partialCount>0}
           className="max-w-[300px] h-[42px] [&_button]:h-[36px]"
           onChange={id=>{
@@ -693,18 +699,18 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
           {showLiveTools && (
             <button type="button" disabled={isStarting || isSaving || isCapturing || lightBusy || partialCount>0}
               onClick={handleSwitchCamera} aria-label="Đổi camera trước / sau" title="Đổi camera trước / sau"
-              className={`${toolButton} ${inactiveTool}`}>
+              className={`${iconToolButton} ${inactiveTool}`}>
               <SFArrowClockwise size={17} />
             </button>
           )}
           {capturedPhoto?.booth&&<button type="button" disabled={isSaving}
             onClick={()=>setShowBoothControls(v=>!v)} aria-label={showBoothControls?'Ẩn tùy chỉnh BuyoBooth':'Hiện tùy chỉnh BuyoBooth'}
             aria-expanded={showBoothControls} title={showBoothControls?'Xem ảnh lớn hơn':'Mở tùy chỉnh ảnh'}
-            className={`${toolButton} ${inactiveTool}`}>
+            className={`${iconToolButton} ${inactiveTool}`}>
             {showBoothControls?<SFChevronDown size={16}/>:<SFChevronUp size={16}/>}
           </button>}
           <button type="button" disabled={isSaving} onClick={handleClose} aria-label="Đóng camera" title="Đóng camera"
-            className={`${toolButton} ${inactiveTool}`}>
+            className={`${iconToolButton} ${inactiveTool}`}>
             <SFXmark size={15} />
           </button>
         </div>
@@ -714,8 +720,8 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       {/* The full viewport becomes a steady white light source. Scaling the
           viewfinder (not its layout) keeps the video and grid aligned throughout
           the transition and never changes the captured frame. */}
-      <div data-camera-surround className={`relative flex flex-1 min-h-0 w-full overflow-hidden transition-colors duration-hover ${fillActive ? 'bg-white' : 'bg-black'}`}>
-        <div ref={stageRef} data-camera-preview className={`relative w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden select-none transition-[transform,background-color] duration-spatial ease-spring ${fillActive ? 'scale-[0.62] sm:scale-50 bg-white' : 'scale-100 bg-black'}`}>
+      <div data-camera-surround className={`relative flex flex-1 min-h-0 w-full overflow-hidden transition-colors duration-hover ${fillActive ? 'camera-physical-white' : 'bg-black'}`}>
+        <div ref={stageRef} data-camera-preview className={`relative w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden select-none transition-[transform,background-color] duration-spatial ease-spring ${fillActive ? 'scale-[0.62] sm:scale-50 camera-physical-white' : 'scale-100 bg-black'}`}>
           <video
             ref={videoRef}
             onLoadedData={markFrameReady}
@@ -734,8 +740,8 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
               style={{ left: gridRect.left, top: gridRect.top, width: gridRect.width, height: gridRect.height }}>
               {[1, 2].map((third) => (
                 <React.Fragment key={third}>
-                  <span className="absolute top-0 bottom-0 w-px bg-white/75 shadow-[0_0_1px_#000]" style={{ left: `${third * 100 / 3}%` }} />
-                  <span className="absolute left-0 right-0 h-px bg-white/75 shadow-[0_0_1px_#000]" style={{ top: `${third * 100 / 3}%` }} />
+                  <span className="absolute top-0 bottom-0 w-px bg-[#ffffff]/75 shadow-[0_0_1px_#000]" style={{ left: `${third * 100 / 3}%` }} />
+                  <span className="absolute left-0 right-0 h-px bg-[#ffffff]/75 shadow-[0_0_1px_#000]" style={{ top: `${third * 100 / 3}%` }} />
                 </React.Fragment>
               ))}
             </div>
@@ -753,7 +759,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
               <span className="rounded-full bg-black/55 px-3 py-1 text-[12px] font-semibold text-white">{boothMode?`Ảnh ${boothProgress.shot}/${boothProgress.count} · `:null}{boothProgress.remaining ? "Chuẩn bị" : "Đang chụp"}</span>
               <div className="flex gap-2" aria-hidden="true">
                 {Array.from({length: boothProgress.count}, (_, index) => (
-                  <span key={index} className={`w-2 h-2 rounded-full transition-[background-color,transform] duration-spatial ease-spring ${index < boothProgress.shot - 1 ? 'bg-[#0a84ff] scale-100' : index===boothProgress.shot-1?'bg-white scale-125':'bg-white/60 scale-90'}`} />
+                  <span key={index} className={`w-2 h-2 rounded-full transition-[background-color,transform] duration-spatial ease-spring ${index < boothProgress.shot - 1 ? 'bg-[#0a84ff] scale-100' : index===boothProgress.shot-1?'camera-physical-white scale-125':'bg-[#ffffff]/60 scale-90'}`} />
                 ))}
               </div>
             </div>
@@ -780,29 +786,29 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
             <>
               <button type="button" disabled={isCapturing} aria-label="Lưới bố cục 3 × 3" aria-pressed={showGrid}
                 title="Bật/tắt lưới bố cục; không lưu vào ảnh" onClick={() => setShowGrid(previous => !previous)}
-                className={`${toolButton} ${showGrid ? activeTool : inactiveTool}`}>
+                className={`${iconToolButton} ${showGrid ? activeTool : inactiveTool}`}>
                 <SFSquareGrid3x3 size={17} />
               </button>
               <button type="button" disabled={liveToolsDisabled || lightBusy || (!hardwareLight && !(mirror&&!boothMode))} aria-label={mirror&&!boothMode?"Flash màn hình khi chụp":lightLabel}
                 aria-pressed={mirror&&!boothMode?cameraScreenFlash:lightEnabled} onClick={() => mirror&&!boothMode?setCameraScreenFlash(v=>!v):void handleLightToggle()}
                 title={mirror&&!boothMode?"Bật/tắt flash màn hình khi chụp":hardwareLight ? (torchAvailable ? 'Bật/tắt đèn trợ sáng phần cứng liên tục' : 'Bật/tắt flash phần cứng khi nhấn chụp') : 'Thiết bị/trình duyệt không hỗ trợ đèn hoặc flash camera'}
-                className={`${toolButton} ${(mirror&&!boothMode?cameraScreenFlash:lightEnabled) ? activeTool : inactiveTool}`}>
+                className={`${iconToolButton} ${(mirror&&!boothMode?cameraScreenFlash:lightEnabled) ? activeTool : inactiveTool}`}>
                 {(mirror&&!boothMode?cameraScreenFlash:lightEnabled) ? <SFBoltFill size={17} /> : <SFBoltSlash size={17} />}
               </button>
               <button type="button" disabled={liveToolsDisabled} aria-label="Đèn màn hình (không phải flash)" aria-pressed={screenFill}
                 title="Bật/tắt nền trắng trợ sáng toàn màn hình" onClick={() => setScreenFill(previous => !previous)}
-                className={`${toolButton} ${screenFill ? activeTool : inactiveTool}`}>
+                className={`${iconToolButton} ${screenFill ? activeTool : inactiveTool}`}>
                 <SFSunMaxFill size={17} />
               </button>
               {!boothMode&&<>
                 <button type="button" disabled={isCapturing} aria-label="Hẹn giờ chụp" aria-expanded={cameraOptions==='timer'} title="Hẹn giờ chụp" onClick={()=>setCameraOptions(v=>v==='timer'?null:'timer')} className={`${toolButton} ${cameraOptions==='timer'||cameraCountdown>0?activeTool:inactiveTool}`}><SFClock size={17}/>{cameraCountdown>0&&<span>{cameraCountdown}s</span>}</button>
-                <button type="button" disabled={isCapturing} aria-label="Màu chụp" aria-expanded={cameraOptions==='film'} title="Màu chụp" onClick={()=>setCameraOptions(v=>v==='film'?null:'film')} className={`${toolButton} ${cameraOptions==='film'||cameraFilm!=='natural'?activeTool:inactiveTool}`}><SFCircleLefthalfFilled size={17}/></button>
+                <button type="button" disabled={isCapturing} aria-label="Màu chụp" aria-expanded={cameraOptions==='film'} title="Màu chụp" onClick={()=>setCameraOptions(v=>v==='film'?null:'film')} className={`${iconToolButton} ${cameraOptions==='film'||cameraFilm!=='natural'?activeTool:inactiveTool}`}><SFCircleLefthalfFilled size={17}/></button>
               </>}
             </>
       </div>}
-      {showLiveTools&&!boothMode&&cameraOptions&&<div data-camera-options key={cameraOptions} className={`photo-booth-rail-enter shrink-0 flex justify-center px-3 pb-2 ${controlBar}`}>
-        {cameraOptions==='timer'?<div role="group" aria-label="Thời gian hẹn giờ Camera" className="flex gap-1 overflow-x-auto scrollbar-none max-w-full">{CAMERA_COUNTDOWN_CHOICES.map(seconds=><button key={seconds} type="button" disabled={isCapturing} aria-label={seconds?`Camera ${seconds} giây`:'Camera không hẹn giờ'} aria-pressed={cameraCountdown===seconds} onClick={()=>{setCameraCountdown(seconds);setCameraOptions(null);}} className={`${toolButton} ${cameraCountdown===seconds?activeTool:inactiveTool}`}>{seconds?`${seconds}s`:'Tắt'}</button>)}</div>:
-        <div role="group" aria-label="Filter Camera" className="flex gap-1 overflow-x-auto scrollbar-none max-w-full">{BOOTH_FILMS.map(item=><button type="button" key={item.id} disabled={isCapturing} aria-label={`Camera màu ${item.label}`} aria-pressed={cameraFilm===item.id} onClick={()=>setCameraFilm(item.id)} className={`${toolButton} ${cameraFilm===item.id?activeTool:inactiveTool}`}><FilmThumbnail film={item} className="w-9 h-6 [@media(max-height:560px)]:w-9 [@media(max-height:560px)]:h-6"/>{item.label}</button>)}</div>}
+      {showLiveTools&&!boothMode&&cameraOptions&&<div data-camera-options key={cameraOptions} className={`photo-booth-rail-enter shrink-0 w-full max-w-[1088px] mx-auto px-2 pb-2 ${controlBar}`}>
+        {cameraOptions==='timer'?<HorizontalChoiceRail label="Thời gian hẹn giờ Camera" selectionKey={String(cameraCountdown)} light={fillActive} compact>{CAMERA_COUNTDOWN_CHOICES.map(seconds=><button key={seconds} type="button" disabled={isCapturing} aria-label={seconds?`Camera ${seconds} giây`:'Camera không hẹn giờ'} aria-pressed={cameraCountdown===seconds} onClick={()=>{setCameraCountdown(seconds);setCameraOptions(null);}} className={`${toolButton} ${cameraCountdown===seconds?activeTool:inactiveTool}`}>{seconds?`${seconds}s`:'Tắt'}</button>)}</HorizontalChoiceRail>:
+        <HorizontalChoiceRail label="Filter Camera" selectionKey={cameraFilm} light={fillActive} compact>{BOOTH_FILMS.map(item=><button type="button" key={item.id} disabled={isCapturing} aria-label={`Camera màu ${item.label}`} aria-pressed={cameraFilm===item.id} onClick={()=>setCameraFilm(item.id)} className={`${toolButton} ${cameraFilm===item.id?activeTool:inactiveTool}`}><FilmThumbnail film={item} className="w-9 h-6 [@media(max-height:560px)]:w-9 [@media(max-height:560px)]:h-6"/>{item.label}</button>)}</HorizontalChoiceRail>}
       </div>}
 
       {capturedPhoto && (
@@ -819,10 +825,10 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       <div data-camera-shutterbar className={`px-4 pt-2 sm:pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 flex items-center justify-center gap-4 transition-colors duration-hover ${controlBar}`}>
         {capturedPhoto ? (
           <>
-            <button type="button" disabled={isSaving} onClick={handleRetake} aria-label="Chụp lại" title="Chụp lại" className={`${toolButton} ${darkTool} booth-review-control-enter`}>
+            <button type="button" disabled={isSaving} onClick={handleRetake} aria-label="Chụp lại" title="Chụp lại" className={`${reviewToolButton} ${darkTool} booth-review-control-enter`}>
               <SFArrowClockwise size={19} />
             </button>
-            <button type="button" disabled={isSaving||isRecomposing||reviewFailed} onClick={handleConfirm} aria-label="Chèn vào ghi chú" title="Chèn vào ghi chú" aria-busy={isSaving} className={`${toolButton} ${activeTool} booth-review-control-enter`}>
+            <button type="button" disabled={isSaving||isRecomposing||reviewFailed} onClick={handleConfirm} aria-label="Chèn vào ghi chú" title="Chèn vào ghi chú" aria-busy={isSaving} className={`${reviewToolButton} ${activeTool} booth-review-control-enter`}>
               {isSaving ? <SFArrowClockwise size={19} className="animate-spin" /> : <SFCheckmark size={19} />}
             </button>
           </>
@@ -832,8 +838,8 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
               onClick={() => boothProgress ? handleCancelBooth() : void handleShutter()}
               aria-label={boothProgress ? (boothMode?'Hủy BuyoBooth':'Hủy hẹn giờ chụp') : boothMode ? 'Chụp BuyoBooth' : 'Chụp ảnh'} aria-busy={isCapturing}
               title={boothProgress ? (boothMode?'Hủy BuyoBooth':'Hủy hẹn giờ chụp') : boothMode ? 'Chụp BuyoBooth' : 'Chụp ảnh'} data-camera-shutter
-              className={`group w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] shrink-0 aspect-square rounded-full border-[3px] p-1 bg-transparent flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] transition-[opacity,border-color] duration-hover ${fillActive ? 'border-[#1d1d1f]' : 'border-white/95'} ${!isCapturing && (liveToolsDisabled || lightBusy || errorMessage) ? 'opacity-40' : ''}`}>
-              <span data-camera-shutter-core className={`w-full h-full rounded-full block transition-[transform,background-color] duration-spatial ease-spring group-active:scale-90 ${fillActive ? 'bg-[#1d1d1f]' : 'bg-white'} ${isCapturing && !boothProgress ? 'camera-shutter-bounce' : ''} ${boothProgress ? '!w-6 !h-6' : ''}`} />
+              className={`group box-border w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] shrink-0 aspect-square rounded-full border-[3px] p-1 bg-transparent flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] transition-[opacity,border-color] duration-hover ${fillActive ? 'border-[#1d1d1f]' : 'border-white/95'} ${!isCapturing && (liveToolsDisabled || lightBusy || errorMessage) ? 'opacity-40' : ''}`}>
+              <span data-camera-shutter-core className={`w-full h-full rounded-full block transition-[transform,background-color] duration-spatial ease-spring group-active:scale-90 ${fillActive ? 'bg-[#1d1d1f]' : 'camera-physical-white'} ${isCapturing && !boothProgress ? 'camera-shutter-bounce' : ''} ${boothProgress ? '!w-6 !h-6' : ''}`} />
             </button>
           </>
         )}
@@ -841,7 +847,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       {errorMessage && capturedPhoto && <p role="alert" className="shrink-0 px-4 pb-3 text-center text-[12px] text-amber-300">{errorMessage}</p>}
         </div>
       </div>
-      {screenFlash&&!capturedPhoto&&<div data-photo-booth-screen-flash aria-hidden="true" className="absolute inset-0 z-[60] bg-white pointer-events-none booth-screen-flash-enter" />}
+      {screenFlash&&!capturedPhoto&&<div data-photo-booth-screen-flash aria-hidden="true" className="absolute inset-0 z-[60] camera-physical-white pointer-events-none" />}
     </AppleLiquidDialog>
   );
 };

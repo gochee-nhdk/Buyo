@@ -16,6 +16,8 @@ interface SegmentedNavigationProps {
   onChange: (id: string, event?: React.MouseEvent<HTMLButtonElement>) => void;
   fullWidth?: boolean;
   forceDark?: boolean;
+  /** Optical light sources need literal light controls, independent of app theme. */
+  forceLight?: boolean;
   disabled?: boolean;
   className?: string;
 }
@@ -36,6 +38,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   onChange,
   fullWidth = false,
   forceDark = false,
+  forceLight = false,
   disabled = false,
   className,
 }) => {
@@ -100,7 +103,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
         'touch-manipulation p-[3px] items-center relative select-none rounded-pill h-[36px] gap-[2px]',
         forceDark
           ? 'bg-[#2c2c2e]'
-          : 'liquid-glass-segmented-track',
+          : forceLight ? 'bg-[#e9e9ed]' : 'liquid-glass-segmented-track',
         fullWidth
           ? 'flex w-full max-w-full'
           : 'inline-flex w-max shrink-0 self-start',
@@ -114,7 +117,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
           'absolute inset-y-[3px] left-0 rounded-pill pointer-events-none z-0 origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring',
           forceDark
             ? 'bg-[#48484a] shadow-[0_2px_6px_rgba(0,0,0,0.42),0_1px_2px_rgba(0,0,0,0.24)]'
-            : 'liquid-lens-pill-active'
+            : forceLight ? 'camera-physical-white shadow-[0_2px_6px_rgba(0,0,0,0.12)]' : 'liquid-lens-pill-active'
         )}
       />
       {items.map((item) => {
@@ -136,6 +139,8 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
                 ? isActive
                   ? 'font-semibold text-white'
                   : 'font-medium text-[#b5b5be] hover:text-white hover:bg-white/[0.06]'
+                : forceLight
+                  ? isActive?'font-semibold text-[#0066cc]':'font-medium text-[#48484d] hover:bg-black/[0.04]'
                 : isActive
                 ? 'font-semibold text-[#0066cc] dark:text-white'
                 : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -149,6 +154,8 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
                   ? isActive
                     ? 'text-white'
                     : 'text-[#9898a6] group-hover:text-white'
+                  : forceLight
+                    ? isActive?'text-[#0071e3]':'text-[#636366]'
                   : isActive
                   ? 'text-[#0071e3] dark:text-white'
                   : 'text-[#636366] dark:text-[#9898a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'

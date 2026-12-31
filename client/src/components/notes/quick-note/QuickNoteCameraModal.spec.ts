@@ -21,7 +21,7 @@ vi.mock('@/components/ui/AppleIcon',()=>Object.fromEntries(['SFCameraFill','SFAr
 import { QuickNoteCameraModal } from './QuickNoteCameraModal';
 import { composePhotoBooth } from './photoBooth';
 import { prepareBoothPreviewFrames } from './photoBoothPreview';
-vi.mock('./photoBoothPreview',()=>({prepareBoothPreviewFrames:vi.fn(async(frames:any[])=>({tiles:[],sizes:frames.map(f=>({width:f.width,height:f.height})),dispose:vi.fn()}))}));
+vi.mock('./photoBoothPreview',()=>({prepareBoothPreviewFrames:vi.fn(async(frames:any[])=>({tiles:[],sizes:frames.map(f=>({width:f.width,height:f.height})),dispose:vi.fn(),pauseUpgrade:vi.fn(),resumeUpgrade:vi.fn()}))}));
 vi.mock('./PhotoBoothReview',()=>({PhotoBoothReview:()=>null}));
 
 vi.mock('./photoBooth', async (original) => ({ ...(await original<typeof import('./photoBooth')>()), composePhotoBooth: vi.fn(async () => ({width: 100,height: 300,blob: new Blob(['strip'],{type:'image/jpeg'}),source:'video',sharpened:true})) }));
@@ -127,14 +127,14 @@ describe('camera lifecycle and responsive viewfinder',()=>{
     const light=view.button('Đèn màn hình (không phải flash)');expect(light.props['aria-pressed']).toBe(false);
     light.props.onClick();view=render();
     expect(view.button('Đèn màn hình (không phải flash)').props['aria-pressed']).toBe(true);
-    expect(view.tree.props.contentClassName).toContain('bg-white text-[#1d1d1f]');
-    expect(view.nodes.find(n=>n.props?.['data-camera-surround']===true).props.className).toContain('bg-white');
+    expect(view.tree.props.contentClassName).toContain('camera-physical-white text-[#1d1d1f]');
+    expect(view.nodes.find(n=>n.props?.['data-camera-surround']===true).props.className).toContain('camera-physical-white');
     const stage=view.nodes.find(n=>n.props?.['data-camera-preview']===true);
-    expect(stage.props.className).toContain('scale-[0.62] sm:scale-50 bg-white');
+    expect(stage.props.className).toContain('scale-[0.62] sm:scale-50 camera-physical-white');
     expect(view.nodes.find(n=>n.props?.['data-camera-grid']===true).props.style).toEqual({left:0,top:118.75,width:1000,height:562.5});
     expect(s.track.applyConstraints).not.toHaveBeenCalled();
     view.button('Chụp ảnh').props.onClick();await flush();view=render();
-    expect(view.tree.props.contentClassName).not.toContain('bg-white text-[#1d1d1f]');
+    expect(view.tree.props.contentClassName).not.toContain('camera-physical-white text-[#1d1d1f]');
     expect(view.nodes.find(n=>n.props?.['data-camera-preview']===true).props.className).toContain('scale-100 bg-black');
     expect(draw).toHaveBeenCalledWith(video,0,0,1920,1080,0,0,1920,1080);
   });
