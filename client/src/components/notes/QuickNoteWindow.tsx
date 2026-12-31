@@ -2614,7 +2614,7 @@ export const QuickNoteWindow: React.FC = () => {
             setLightboxPan({ x: 0, y: 0 });
           }
           playPopSound();
-          // Let the lightbox exit, then dissolve the selected note thumbnail.
+          // Let the lightbox exit, then send the selected thumbnail outside the viewport.
           return closingPreview ? motionTokens.duration.modal : 0;
         },
         () => {
@@ -6133,7 +6133,7 @@ export const QuickNoteWindow: React.FC = () => {
               ) : (
                 /* Seamless Flowing Writing Canvas */
                 <div ref={canvasRef} className="flex-1 flex flex-col min-h-0 relative">
-                  {/* Purely visual deletion snapshots: never part of contenteditable/backup. */}
+                  {/* Geometry anchor for viewport deletion snapshots, never part of contenteditable/backup. */}
                   <div ref={mediaVanishLayerRef} aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none select-none z-30" />
                   {/* Apple AI High-Precision Holographic Text Scanning Engine - Strictly Line-Bound */}
                   {/* Apple Intelligence Refined Scanner (Uniform Merged-Line Highlight & Synchronized GPU Shimmer) */}

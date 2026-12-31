@@ -565,29 +565,62 @@
                 color var(--motion-duration-sidebar) var(--motion-ease-smooth);
   }
 
-  /* Interactive theme feedback never substitutes a full-document snapshot.
-     Only opacity/transform on one temporary, pointer-transparent layer. */
-  .buyo-theme-feedback {
+  /* Real circular iris. Only one clipped snapshot/surface animates; the
+     underlying theme changes once instead of interpolating thousands of rows. */
+  @keyframes buyo-iris-expand {
+    from { clip-path: circle(0px at var(--iris-x) var(--iris-y)); }
+    to { clip-path: circle(var(--iris-radius) at var(--iris-x) var(--iris-y)); }
+  }
+  @keyframes buyo-iris-contract {
+    from { clip-path: circle(var(--iris-radius) at var(--iris-x) var(--iris-y)); }
+    to { clip-path: circle(0px at var(--iris-x) var(--iris-y)); }
+  }
+  .buyo-theme-iris-surface {
     position: fixed;
     inset: 0;
     z-index: 9999999;
     pointer-events: none !important;
-    will-change: transform, opacity;
+    background-color: #0f0f13;
+    will-change: clip-path;
   }
-  @keyframes buyo-theme-feedback {
-    from { opacity: 1; transform: scale(0.92); }
-    to { opacity: 0; transform: scale(1.08); }
+  html[data-theme-transition="to-dark"] .buyo-theme-iris-surface {
+    animation: buyo-iris-expand var(--iris-duration) var(--iris-easing) both;
   }
-
-  /* Short surface color interpolation on the major chrome only. Avoid a
-     document-wide transition freeze or animating every row/cell. */
-  html[data-theme-transition="interactive"] body,
-  html[data-theme-transition="interactive"] header,
-  html[data-theme-transition="interactive"] aside,
-  html[data-theme-transition="interactive"] main {
-    transition: background-color var(--motion-duration-sidebar) var(--motion-ease-smooth),
-                border-color var(--motion-duration-sidebar) var(--motion-ease-smooth),
-                color var(--motion-duration-sidebar) var(--motion-ease-smooth);
+  html[data-theme-transition="to-light"] .buyo-theme-iris-surface {
+    animation: buyo-iris-contract var(--iris-duration) var(--iris-easing) both;
+  }
+  html[data-theme-transition]::view-transition,
+  html[data-theme-transition]::view-transition-group(root),
+  html[data-theme-transition]::view-transition-image-pair(root),
+  html[data-theme-transition]::view-transition-old(root),
+  html[data-theme-transition]::view-transition-new(root) {
+    pointer-events: none;
+  }
+  html[data-theme-transition]::view-transition-group(root) {
+    animation-duration: 0s;
+  }
+  html[data-theme-transition]::view-transition-image-pair(root) {
+    isolation: isolate;
+  }
+  html[data-theme-transition]::view-transition-old(root),
+  html[data-theme-transition]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+    opacity: 1;
+  }
+  html[data-theme-transition="to-dark"]::view-transition-new(root) {
+    z-index: 1;
+    animation: buyo-iris-expand var(--iris-duration) var(--iris-easing) both;
+  }
+  html[data-theme-transition="to-light"]::view-transition-old(root) {
+    z-index: 1;
+    animation: buyo-iris-contract var(--iris-duration) var(--iris-easing) both;
+  }
+  /* Prevent a mixed-color screenshot during capture only. */
+  html[data-theme-capturing] *,
+  html[data-theme-capturing] *::before,
+  html[data-theme-capturing] *::after {
+    transition-duration: 0s !important;
   }
 
   button, input, select, textarea {
@@ -3218,10 +3251,16 @@ summary:focus-visible,
   }
 }
 
-/* The transient snapshot is in a clipped sibling layer, never in saved HTML. */
+/* An inert, clipped snapshot lives in a viewport portal, never in saved HTML. */
+.apple-note-media-flyout {
+  isolation: isolate;
+  pointer-events: none !important;
+  user-select: none;
+  transform-origin: center center;
+}
 .apple-note-media-vanish-ghost {
   transition: none !important;
-  transform: none;
+  animation: none !important;
   opacity: 1;
   user-select: none;
   pointer-events: none !important;
@@ -3232,60 +3271,33 @@ summary:focus-visible,
   pointer-events: none !important;
 }
 
-/* GPU-composited Apple Image Vanish / Dissolve Animation */
-@keyframes appleImageVanish {
+/* One composited layer for the card/image. A brief lift leads into an
+ * accelerating, curved exit to the nearest viewport edge; no per-frame layout. */
+@keyframes appleNoteMediaFlyout {
   0% {
     opacity: 1;
-    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    animation-timing-function: var(--motion-ease-smooth);
   }
-  28% {
-    opacity: 0.88;
-    transform: scale3d(1.025, 1.025, 1) translate3d(0, -1px, 0);
+  16% {
+    opacity: 1;
+    transform: translate3d(0, -5px, 0) scale3d(1.02, 1.02, 1);
+    animation-timing-function: var(--motion-ease-exit);
+  }
+  72% {
+    opacity: 0.82;
+    transform: translate3d(calc(var(--note-media-flyout-x) * 0.72), calc(var(--note-media-flyout-y) * 0.58), 0) scale3d(0.91, 0.91, 1);
+    animation-timing-function: var(--motion-ease-exit);
   }
   100% {
     opacity: 0;
-    transform: scale3d(0.76, 0.76, 1) translate3d(0, -8px, 0);
+    transform: translate3d(var(--note-media-flyout-x), var(--note-media-flyout-y), 0) scale3d(0.84, 0.84, 1);
   }
 }
-
-.apple-img-vanishing {
-  pointer-events: none !important;
-  transform-origin: center center;
-  animation: appleImageVanish var(--motion-duration-spatial) var(--motion-ease-exit) var(--note-media-vanish-delay, 0ms) both;
-}
-
-.apple-img-wrapper.apple-img-vanishing .apple-img-delete-btn {
-  opacity: 0 !important;
-  pointer-events: none !important;
-  transition-duration: 90ms;
-}
-
-/* GPU-composited Apple File Attachment Vanish Animation (synced with appleImageVanish) */
-@keyframes appleFileVanish {
-  0% {
-    opacity: 1;
-    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
-  }
-  26% {
-    opacity: 0.9;
-    transform: scale3d(1.018, 1.018, 1) translate3d(0, -1px, 0);
-  }
-  100% {
-    opacity: 0;
-    transform: scale3d(0.86, 0.86, 1) translate3d(0, -6px, 0);
-  }
-}
-
-.apple-file-attachment.apple-file-vanishing {
-  pointer-events: none !important;
-  transform-origin: center center;
-  animation: appleFileVanish var(--motion-duration-spatial) var(--motion-ease-exit) var(--note-media-vanish-delay, 0ms) both;
-}
-
-.apple-file-attachment.apple-file-vanishing .apple-file-attachment-actions {
-  opacity: 0 !important;
-  pointer-events: none !important;
-  transition: opacity 90ms ease-out;
+.apple-note-media-flyout.apple-img-vanishing,
+.apple-note-media-flyout.apple-file-vanishing {
+  animation: appleNoteMediaFlyout var(--note-media-flyout-duration, var(--motion-duration-spatial)) linear var(--note-media-vanish-delay, 0ms) both;
+  will-change: transform, opacity;
 }
 
 /* GPU-composited Apple Attachment Spring Entrance (120fps transform + opacity only) */
