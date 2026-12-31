@@ -106,12 +106,14 @@ export function completeChecklistTodoInNote<TReminder extends TaskReminderLike =
     }
   }
 
-  // Fallback: locate the first matching pending line by exact text if indices shifted
+  // A stale index may be resolved only to a unique pending row; repeated wording is
+  // not enough to identify the intended task after a concurrent edit.
   if (targetIdx === -1) {
-    targetIdx = lines.findIndex((line) => {
+    const matches = lines.flatMap((line, index) => {
       const m = line.trim().match(PENDING_TODO_LINE_REGEX);
-      return Boolean(m && m[1].trim() === normalizedTarget);
+      return m && m[1].trim() === normalizedTarget ? [index] : [];
     });
+    if (matches.length === 1) targetIdx = matches[0];
   }
 
   // Never complete an unrelated task when a stale row index points at another
@@ -120,14 +122,17 @@ export function completeChecklistTodoInNote<TReminder extends TaskReminderLike =
 
   lines[targetIdx] = lines[targetIdx].replace(/\[\s*\]/, '[x]');
 
+  const identicalTextCount = lines.filter(line =>
+    line.trim().replace(/^(?:[-*•]\s*)?\[(?:x|\s*)\][ \t]*/i, '').trim() === normalizedTarget
+  ).length;
   const updatedReminders = Array.isArray(note.taskReminders)
-    ? note.taskReminders.map((tr) =>
-        tr.lineIndex === targetIdx ||
-        tr.id === `task-${targetIdx}` ||
-        (tr.taskText && tr.taskText.trim() === normalizedTarget)
+    ? note.taskReminders.map((tr) => {
+        const hasIdentity = typeof tr.lineIndex === 'number' || /^task-\d+$/.test(tr.id || '');
+        const exactRow = typeof tr.lineIndex === 'number' ? tr.lineIndex === targetIdx : tr.id === `task-${targetIdx}`;
+        return exactRow || (!hasIdentity && identicalTextCount === 1 && tr.taskText?.trim() === normalizedTarget)
           ? { ...tr, reminderCompleted: true }
-          : tr
-      )
+          : tr;
+      })
     : note.taskReminders;
 
   return {

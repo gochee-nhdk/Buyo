@@ -25,7 +25,8 @@ import {
 import { downloadImage, copyImageToClipboard } from '@/services/noteImageService';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleSlider } from '@/components/ui/AppleSlider';
-import { motionTokens } from '@/lib/motion';
+import { motionTokens, useAppleTabSpring, useReducedMotion } from '@/lib/motion';
+import { animateInlineTextExit, getInlineTextFrameGeometry, getInlineTextToolbarGeometry } from './image-editor/inlineTextPresentation';
 import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
@@ -95,6 +96,35 @@ import {
   rotateCropBox90CW,
 } from './image-editor/cropHelpers';
 
+const ImageEditorAlignmentCapsule: React.FC<{
+  value: 'left' | 'center' | 'right';
+  onChange: (value: 'left' | 'center' | 'right') => void;
+}> = ({ value, onChange }) => {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+  useAppleTabSpring(trackRef, pillRef, value, { ...motionTokens.spring, orientation: 'horizontal', allowDeformation: true });
+  const options = [
+    { id: 'left', label: 'Căn lề trái', Icon: SFTextAlignleft },
+    { id: 'center', label: 'Căn giữa', Icon: SFTextAligncenter },
+    { id: 'right', label: 'Căn lề phải', Icon: SFTextAlignright },
+  ] as const;
+  return (
+    <div className="h-8 p-0.5 rounded-full bg-white/[0.08] shrink-0">
+      <div ref={trackRef} role="group" aria-label="Căn lề chữ" className="relative flex items-center gap-0.5 h-7">
+        <div ref={pillRef} aria-hidden="true" className="absolute inset-y-0 left-0 rounded-full bg-white/22 shadow-2xs pointer-events-none opacity-0 transition-opacity duration-hover" />
+        {options.map(({ id, label, Icon }) => (
+          <button key={id} type="button" data-tab-id={id} aria-pressed={value === id} aria-label={label} title={label}
+            onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(id)}
+            className={cn('relative z-10 w-7 h-7 shrink-0 rounded-full flex items-center justify-center active:scale-95 transition-[transform,color] duration-micro ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/75',
+              value === id ? 'text-white' : 'text-white/65 hover:text-white')}>
+            <Icon size={12} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 interface EditorSnapshot {
   annotations: Annotation[];
   imageUrl: string;
@@ -132,6 +162,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   onSave,
 }) => {
   const { shouldRender, isExiting, isEntered } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
+  const reduceInlineMotion = useReducedMotion();
 
   // Lock body scroll while editor modal is active (reference-counted)
   useEffect(() => {
@@ -244,6 +275,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   const isInlineComposingRef = useRef<boolean>(false);
   const lastInlineFrameWidthRef = useRef<number | null>(null);
   const inlineDragCleanupRef = useRef<(() => void) | null>(null);
+  const inlineExitCleanupRef = useRef<(() => void) | null>(null);
+  const inlineViewportRef = useRef({ zoom: 1, panX: 0, panY: 0, stageWidth: 0, stageHeight: 0 });
   const displayScaleRef = useRef<number>(1);
   const textStyleRef = useRef({
     color: selectedColor,
@@ -310,6 +343,13 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [editorZoom, setEditorZoom] = useState<number>(1);
   const [editorPan, setEditorPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  inlineViewportRef.current = { zoom: editorZoom, panX: editorPan.x, panY: editorPan.y, stageWidth: stageSize.w, stageHeight: stageSize.h };
+  const clearInlineExit = useCallback(() => {
+    inlineExitCleanupRef.current?.();
+    inlineExitCleanupRef.current = null;
+  }, []);
+  useEffect(() => clearInlineExit, [clearInlineExit]);
+  useEffect(() => { if (!isOpen || reduceInlineMotion) clearInlineExit(); }, [isOpen, reduceInlineMotion, clearInlineExit]);
   const [isSpacePanning, setIsSpacePanning] = useState(false);
   const [isDraggingPan, setIsDraggingPan] = useState(false);
   const panDragRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
@@ -571,6 +611,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       return;
     }
 
+    clearInlineExit();
     savedRef.current = false;
     setImgLoaded(false);
     setHasCropped(false);
@@ -631,7 +672,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, image.url]);
+  }, [isOpen, image.url, clearInlineExit]);
 
   // Cleanup any active imperative drag listeners on unmount or modal close
   useEffect(() => {
@@ -720,32 +761,53 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       if (!inline) return;
       const val = overrideText ?? getLiveInlineText();
 
-      if (!inline.isFixedWidth && inlineFrameRef.current && canvasRef.current) {
-        const { w: logicalW } = getCanvasLogicalSize(canvasRef.current);
+      const viewport = inlineViewportRef.current;
+      const empty = val.length === 0;
+      if (inlineTextareaRef.current) {
+        inlineTextareaRef.current.dataset.empty = String(empty);
+      }
+      if (inlineFrameRef.current && canvasRef.current) {
+        const { w: logicalW, h: logicalH } = getCanvasLogicalSize(canvasRef.current);
         const scale = displayScaleRef.current;
         if (logicalW > 0 && scale > 0) {
           const maxFullW = Math.max(MIN_TEXT_BOX_WIDTH, logicalW - 24);
-          const desiredCanvasW = measureInlineTextAutoWidth(
-            canvasRef.current,
-            val,
-            textStyleRef.current,
-            maxFullW
-          );
-          // Shift box left smoothly before forcing tight right-edge line wraps
-          if (inline.canvasX + desiredCanvasW + 12 > logicalW && inline.canvasX > 12) {
-            const shiftedX = Math.max(12, logicalW - desiredCanvasW - 12);
-            inline.canvasX = shiftedX;
-            if (inlineBoxContainerRef.current) {
-              inlineBoxContainerRef.current.style.left = `${shiftedX * scale - 11.5}px`;
-            }
+          let desiredCanvasW = inline.isFixedWidth && inline.width
+            ? inline.width
+            : empty ? 0 : measureInlineTextAutoWidth(canvasRef.current, val, textStyleRef.current, maxFullW);
+          // Only actual typed text may adjust the logical annotation anchor; placeholder UI never does.
+          if (!inline.isFixedWidth && !empty && inline.canvasX + desiredCanvasW + 12 > logicalW && inline.canvasX > 12) {
+            inline.canvasX = Math.max(12, logicalW - desiredCanvasW - 12);
           }
-          const maxAvailW = Math.max(MIN_TEXT_BOX_WIDTH, logicalW - inline.canvasX - 12);
-          const autoCanvasW = Math.min(desiredCanvasW, maxAvailW);
-          const frameOuterW =
-            Math.round((Math.max(MIN_TEXT_BOX_WIDTH * scale, autoCanvasW * scale) + 23) * 10) / 10;
-          if (lastInlineFrameWidthRef.current !== frameOuterW) {
-            inlineFrameRef.current.style.width = `${frameOuterW}px`;
-            lastInlineFrameWidthRef.current = frameOuterW;
+          if (!inline.isFixedWidth && !empty) {
+            desiredCanvasW = Math.min(desiredCanvasW, Math.max(MIN_TEXT_BOX_WIDTH, logicalW - inline.canvasX - 12));
+          }
+          const geometry = getInlineTextFrameGeometry({
+            imageWidth: logicalW * scale,
+            anchorX: inline.canvasX * scale - 11.5,
+            textWidth: desiredCanvasW * scale,
+            zoom: viewport.zoom,
+            empty,
+            fixedWidth: inline.isFixedWidth,
+            mobile: viewport.stageWidth < 640,
+          });
+          if (inlineBoxContainerRef.current) {
+            inlineBoxContainerRef.current.style.left = `${geometry.left}px`;
+          }
+          if (lastInlineFrameWidthRef.current !== geometry.width) {
+            inlineFrameRef.current.style.width = `${geometry.width}px`;
+            lastInlineFrameWidthRef.current = geometry.width;
+          }
+          if (inlineToolbarRef.current) {
+            const toolbar = getInlineTextToolbarGeometry({
+              ...viewport,
+              imageWidth: logicalW * scale,
+              imageHeight: logicalH * scale,
+              boxLeft: geometry.left,
+              boxTop: Math.max(0, Math.min(inline.canvasY * scale - 7.5, logicalH * scale - 24)),
+              boxHeight: inlineFrameRef.current.offsetHeight,
+            });
+            inlineToolbarRef.current.style.left = `${toolbar.left}px`;
+            inlineToolbarRef.current.style.top = `${toolbar.top}px`;
           }
         }
       }
@@ -787,6 +849,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   const activeInlineTextIdKey = activeInlineText ? `${activeInlineText.id || 'new'}` : null;
   useEffect(() => {
     if (activeInlineTextIdKey && inlineTextareaRef.current) {
+      clearInlineExit();
       const inline = activeInlineTextRef.current;
       const initText = inline?.text ?? '';
       const initRuns = inline?.runs;
@@ -807,7 +870,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       }
       syncInlineBoxDimensions(initText);
     }
-  }, [activeInlineTextIdKey, syncInlineBoxDimensions]);
+  }, [activeInlineTextIdKey, syncInlineBoxDimensions, clearInlineExit]);
 
   // Track selection changes inside the active inline rich text editor so toolbar stays in sync
   useEffect(() => {
@@ -841,6 +904,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     textCase,
     stageSize.w,
     stageSize.h,
+    editorZoom,
+    editorPan.x,
+    editorPan.y,
     syncInlineBoxDimensions,
   ]);
 
@@ -886,6 +952,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   );
 
   const applySnapshot = useCallback((snap: EditorSnapshot) => {
+    clearInlineExit();
     setSelectedAnnotationId(null);
     inlineDragCleanupRef.current?.();
     inlineDragCleanupRef.current = null;
@@ -927,7 +994,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       setHasCropped(snap.hasCropped);
       setAnnotations(snap.annotations);
     }
-  }, []);
+  }, [clearInlineExit]);
 
   const handleUndo = useCallback(() => {
     if (historyIndex > 0 && history[historyIndex - 1]) {
@@ -1450,12 +1517,34 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     const startWidth =
       inline.isFixedWidth && inline.width
         ? inline.width
-        : measureInlineTextAutoWidth(canvas, liveText, textStyleRef.current, maxAvailW);
+        : liveText.length === 0
+          ? Math.max(MIN_TEXT_BOX_WIDTH, ((inlineFrameRef.current?.offsetWidth || 144) - 23) / invScaleX)
+          : measureInlineTextAutoWidth(canvas, liveText, textStyleRef.current, maxAvailW);
 
     const frameHeightCanvas = Math.max(
       24,
-      ((inlineFrameRef.current?.offsetHeight ?? 40) - 15) * scaleY
+      ((inlineFrameRef.current?.offsetHeight ?? 40) - 15) / invScaleY
     );
+    const viewport = inlineViewportRef.current;
+    const startFrame = getInlineTextFrameGeometry({
+      imageWidth: logicalW * invScaleX,
+      anchorX: startCanvasX * invScaleX - 11.5,
+      textWidth: startWidth * invScaleX,
+      zoom: viewport.zoom,
+      empty: liveText.length === 0,
+      fixedWidth: inline.isFixedWidth,
+      mobile: viewport.stageWidth < 640,
+    });
+    const frameAt = (x: number, width: number, fixed: boolean) => getInlineTextFrameGeometry({
+      imageWidth: logicalW * invScaleX,
+      anchorX: x * invScaleX - 11.5,
+      textWidth: width * invScaleX,
+      zoom: viewport.zoom,
+      empty: liveText.length === 0,
+      fixedWidth: fixed,
+      mobile: viewport.stageWidth < 640,
+    });
+    const frameTopAt = (y: number) => Math.max(0, Math.min(y * invScaleY - 7.5, logicalH * invScaleY - 24));
 
     let rafId = 0;
     let latestClientX = startClientX;
@@ -1477,11 +1566,13 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       setIsInlineColorOpen(false);
       // Fade out floating toolbar during motion: eliminates expensive re-blurring on every frame
       if (inlineToolbarRef.current) {
+        inlineToolbarRef.current.classList.remove('apple-inline-text-enter');
         inlineToolbarRef.current.style.opacity = '0';
         inlineToolbarRef.current.style.pointerEvents = 'none';
         inlineToolbarRef.current.style.transform = 'scale(0.96)';
       }
       if (inlineFrameRef.current) {
+        inlineFrameRef.current.classList.remove('apple-inline-text-enter');
         inlineFrameRef.current.style.boxShadow =
           '0 0 0 1px rgba(255,255,255,0.8), 0 8px 24px rgba(0,122,255,0.28)';
       }
@@ -1509,8 +1600,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         const nextY = Math.max(4, Math.min(maxCanvasY, startCanvasY + dyCanvas));
         finalCanvasX = nextX;
         finalCanvasY = nextY;
-        const clampedDxScreen = (nextX - startCanvasX) * invScaleX;
-        const clampedDyScreen = (nextY - startCanvasY) * invScaleY;
+        const clampedDxScreen = frameAt(nextX, startWidth, inline.isFixedWidth).left - startFrame.left;
+        const clampedDyScreen = frameTopAt(nextY) - frameTopAt(startCanvasY);
         if (inlineBoxContainerRef.current) {
           inlineBoxContainerRef.current.style.transform = `translate3d(${clampedDxScreen}px, ${clampedDyScreen}px, 0)`;
         }
@@ -1521,9 +1612,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         );
         finalWidth = nextW;
         if (inlineFrameRef.current) {
-          const nextFrameW = Math.max(MIN_TEXT_BOX_WIDTH * invScaleX, nextW * invScaleX) + 23;
-          inlineFrameRef.current.style.width = `${nextFrameW}px`;
-          lastInlineFrameWidthRef.current = nextFrameW;
+          const nextFrame = frameAt(startCanvasX, nextW, true);
+          inlineFrameRef.current.style.width = `${nextFrame.width}px`;
+          if (inlineBoxContainerRef.current) inlineBoxContainerRef.current.style.left = `${nextFrame.left}px`;
+          lastInlineFrameWidthRef.current = nextFrame.width;
         }
         syncInlineTextareaHeight();
       } else if (mode === 'resize-xy') {
@@ -1535,9 +1627,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         finalWidth = nextW;
         finalFontSize = nextFont;
         if (inlineFrameRef.current) {
-          const nextFrameW = Math.max(MIN_TEXT_BOX_WIDTH * invScaleX, nextW * invScaleX) + 23;
-          inlineFrameRef.current.style.width = `${nextFrameW}px`;
-          lastInlineFrameWidthRef.current = nextFrameW;
+          const nextFrame = frameAt(startCanvasX, nextW, true);
+          inlineFrameRef.current.style.width = `${nextFrame.width}px`;
+          if (inlineBoxContainerRef.current) inlineBoxContainerRef.current.style.left = `${nextFrame.left}px`;
+          lastInlineFrameWidthRef.current = nextFrame.width;
         }
         if (inlineTextareaRef.current) {
           inlineTextareaRef.current.style.fontSize = `${Math.max(8, nextFont * invScaleX)}px`;
@@ -1590,8 +1683,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         if (inlineBoxContainerRef.current) {
           // Commit final left/top and clear transform atomically BEFORE React re-renders (0 snap-back flicker)
           if (hasMoved) {
-            inlineBoxContainerRef.current.style.left = `${finalCanvasX * invScaleX - 11.5}px`;
-            inlineBoxContainerRef.current.style.top = `${finalCanvasY * invScaleY - 7.5}px`;
+            inlineBoxContainerRef.current.style.left = `${frameAt(finalCanvasX, finalWidth, inline.isFixedWidth).left}px`;
+            inlineBoxContainerRef.current.style.top = `${frameTopAt(finalCanvasY)}px`;
           }
           inlineBoxContainerRef.current.style.transform = '';
         }
@@ -2132,7 +2225,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     created: TextAnnotation | null;
     nextAnnotations: Annotation[];
   } => {
-    if (!activeInlineText) return { created: null, nextAnnotations: annotations };
+    if (!activeInlineText || !activeInlineTextRef.current) return { created: null, nextAnnotations: annotations };
     const baseStyle = getCurrentBaseTextStyle();
     const extracted = inlineTextareaRef.current
       ? extractRunsFromElement(inlineTextareaRef.current, baseStyle, displayScaleRef.current || 1)
@@ -2170,10 +2263,13 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         : [...annotations, created];
       pushState(nextAnnotations);
     } else if (activeInlineText.id) {
+      clearInlineExit();
+      inlineExitCleanupRef.current = animateInlineTextExit(inlineBoxContainerRef.current, reduceInlineMotion);
       nextAnnotations = annotations.filter((a) => a.id !== activeInlineText.id);
       pushState(nextAnnotations);
     }
 
+    activeInlineTextRef.current = null;
     setSelectedAnnotationId(null);
     setActiveInlineText(null);
     setIsInlineColorOpen(false);
@@ -2617,6 +2713,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         ref={containerRef}
         onWheel={(e) => {
           if (activeTool === 'crop') return;
+          if (!e.ctrlKey && !e.metaKey && (e.target as HTMLElement).closest('.apple-inline-text-input')) return;
           if (e.ctrlKey || e.metaKey || editorZoom !== 1) {
             e.preventDefault();
             const step = e.deltaY < 0 ? 0.18 : -0.18;
@@ -2732,19 +2829,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           {/* Direct In-Image Rich Text Inline Editor - Per-Word/Per-Char Styling, 120fps GPU Drag & Native Vietnamese IME Safe */}
           {activeInlineText && displaySize && (() => {
             const inlineLeft = activeInlineText.canvasX * canvasScale - 11.5;
-            const inlineTop = activeInlineText.canvasY * canvasScale - 7.5;
+            const inlineTop = Math.max(0, Math.min(activeInlineText.canvasY * canvasScale - 7.5, displaySize.h - 24));
             const liveText = getLiveInlineText();
-
-            // Compute available stage margins so toolbar & color popover never clip off-screen
-            const stageMarginTop =
-              stageSize.h > 0 ? Math.max(16, (stageSize.h - displaySize.h) / 2 + 20) : 64;
-            const stageMarginRight =
-              stageSize.w > 0 ? Math.max(16, (stageSize.w - displaySize.w) / 2 + 16) : 32;
-            const spaceAbove = stageMarginTop + inlineTop;
-            const spaceToRight = stageMarginRight + (displaySize.w - inlineLeft);
-
-            const flipToolbarBelow = inlineTop < 48 || spaceAbove < 104;
-            const alignToolbarRight = spaceToRight < 316;
+            const isMobileInline = stageSize.w < 640;
+            const isEmptyHint = liveText.length === 0;
 
             const computedFontSizePx = Math.max(8, selectedFontSize * canvasScale);
             const maxAvailCanvasW = Math.max(
@@ -2766,20 +2854,28 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     },
                     maxAvailCanvasW
                   );
-            const boxScreenWidth = Math.max(
-              MIN_TEXT_BOX_WIDTH * canvasScale,
-              effectiveCanvasW * canvasScale
-            );
-            const isMobileInline = typeof window !== 'undefined' && window.innerWidth < 640;
-            const maxInlineFrameW = Math.max(160, displaySize.w - 16);
-            const clampedFrameWidth = Math.min(
-              maxInlineFrameW,
-              Math.max(boxScreenWidth + 23, isMobileInline ? 190 : 120)
-            );
-            const clampedInlineLeft = Math.max(
-              4,
-              Math.min(inlineLeft, Math.max(4, displaySize.w - clampedFrameWidth - 4))
-            );
+            const frame = getInlineTextFrameGeometry({
+              imageWidth: displaySize.w,
+              anchorX: inlineLeft,
+              textWidth: effectiveCanvasW * canvasScale,
+              zoom: editorZoom,
+              empty: isEmptyHint,
+              fixedWidth: activeInlineText.isFixedWidth,
+              mobile: isMobileInline,
+            });
+            const textHeightLimit = Math.max(20 / editorZoom, displaySize.h - inlineTop - 15);
+            const toolbarGeometry = getInlineTextToolbarGeometry({
+              stageWidth: stageSize.w || displaySize.w,
+              stageHeight: stageSize.h || displaySize.h,
+              imageWidth: displaySize.w,
+              imageHeight: displaySize.h,
+              zoom: editorZoom,
+              panX: editorPan.x,
+              panY: editorPan.y,
+              boxLeft: frame.left,
+              boxTop: inlineTop,
+              boxHeight: inlineFrameRef.current?.offsetHeight || Math.min(textHeightLimit, Math.max(22 / editorZoom, computedFontSizePx * 1.25)) + 15,
+            });
             const shadowStyle = textEffects.shadowEnabled
               ? (() => {
                   const rad = ((textEffects.shadowAngle || 45) * Math.PI) / 180;
@@ -2803,18 +2899,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             const toolbarEl = (
               <div
                 ref={inlineToolbarRef}
-                className={cn(
-                  'absolute z-30 flex items-center gap-1 h-7 px-1.5 rounded-full bg-[#1c1c1e] shadow-[0_8px_24px_rgba(0,0,0,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] text-white w-max antialiased origin-bottom',
-                  alignToolbarRight ? 'right-0' : 'left-0',
-                  flipToolbarBelow
-                    ? 'top-full mt-2 origin-top apple-popover-tl'
-                    : 'bottom-full mb-2 origin-bottom apple-popover-bl'
-                )}
+                role="group"
+                aria-label="Thao tác hộp văn bản"
+                style={{ left: toolbarGeometry.left, top: toolbarGeometry.top, scale: String(toolbarGeometry.scale), transformOrigin: 'top left' }}
+                className={cn("absolute z-30 flex items-center justify-between gap-1 h-9 w-[126px] px-1 rounded-full bg-[#1c1c1e] shadow-[0_8px_24px_rgba(0,0,0,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] text-white antialiased", !reduceInlineMotion && "apple-inline-text-enter")}
               >
                 <div
                   onPointerDown={(e) => startInlineDrag(e, 'move')}
                   title="Kéo để di chuyển hộp văn bản"
-                  className="h-5 px-1.5 rounded-full flex items-center justify-center cursor-grab active:cursor-grabbing text-white/65 hover:text-white hover:bg-white/12 transition-colors touch-none"
+                  className="h-7 w-7 rounded-full flex items-center justify-center cursor-grab active:cursor-grabbing text-white/65 hover:text-white hover:bg-white/12 transition-colors touch-none"
                 >
                   <div className="grid grid-cols-2 gap-[2px]">
                     <span className="w-[2px] h-[2px] rounded-full bg-current" />
@@ -2832,6 +2925,11 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   type="button"
                   onMouseDown={keepTextareaFocus}
                   onClick={() => {
+                    if (!activeInlineTextRef.current) return;
+                    inlineDragCleanupRef.current?.();
+                    clearInlineExit();
+                    inlineExitCleanupRef.current = animateInlineTextExit(inlineBoxContainerRef.current, reduceInlineMotion);
+                    activeInlineTextRef.current = null;
                     if (activeInlineText.id) {
                       const remaining = annotations.filter((a) => a.id !== activeInlineText.id);
                       pushState(remaining);
@@ -2847,11 +2945,11 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   aria-label="Xóa hộp văn bản"
                   title="Xóa hộp văn bản"
                   className={cn(
-                    'w-5.5 h-5.5 rounded-full flex items-center justify-center text-white/75 hover:text-[#FF453A] hover:bg-[#FF453A]/15',
+                    'w-8 h-8 rounded-full flex items-center justify-center text-white/75 hover:text-[#FF453A] hover:bg-[#FF453A]/15',
                     SPRING_ICON_BTN
                   )}
                 >
-                  <SFTrash size={11.5} />
+                  <SFTrash size={14} />
                 </button>
 
                 <button
@@ -2861,11 +2959,11 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   aria-label="Hoàn tất (Enter)"
                   title="Hoàn tất (Enter)"
                   className={cn(
-                    'w-5.5 h-5.5 rounded-full flex items-center justify-center bg-[#0A84FF] hover:bg-[#0071E3] text-white shadow-[0_2px_8px_rgba(10,132,255,0.45),inset_0_1px_0.5px_rgba(255,255,255,0.35)]',
+                    'w-8 h-8 rounded-full flex items-center justify-center bg-[#0A84FF] hover:bg-[#0071E3] text-white shadow-[0_2px_8px_rgba(10,132,255,0.45),inset_0_1px_0.5px_rgba(255,255,255,0.35)]',
                     SPRING_ICON_BTN
                   )}
                 >
-                  <SFCheckmark size={11} />
+                  <SFCheckmark size={13} />
                 </button>
               </div>
             );
@@ -2873,11 +2971,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             return (
               <div
                 ref={inlineBoxContainerRef}
-                className="absolute z-50 select-none will-change-transform"
+                className="absolute z-50 select-none"
+                data-inline-text-editor
                 style={{
-                  left: clampedInlineLeft,
+                  left: frame.left,
                   top: inlineTop,
-                }}
+                  '--inline-placeholder-font': `${14 / editorZoom}px`,
+                  '--inline-placeholder-line': `${20 / editorZoom}px`,
+                  '--inline-ui-scale': String(1 / editorZoom),
+                } as React.CSSProperties}
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -2886,8 +2988,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                 {/* 100% Pure Transparent Interior + Crisp Apple Freeform Blue Frame */}
                 <div
                   ref={inlineFrameRef}
-                  style={{ width: clampedFrameWidth }}
-                  className="relative z-10 rounded-[10px] bg-transparent px-2.5 py-1.5 shadow-[0_0_0_1px_rgba(255,255,255,0.75),0_4px_16px_rgba(10,132,255,0.18)] apple-inline-text-enter"
+                  style={{ width: frame.width }}
+                  className={cn("relative z-10 rounded-[10px] bg-transparent px-2.5 py-1.5 shadow-[0_0_0_1px_rgba(10,132,255,0.95),0_0_0_2px_rgba(255,255,255,0.72),0_4px_16px_rgba(10,132,255,0.18)]", !reduceInlineMotion && 'apple-inline-text-enter')}
                 >
                   {/* Generous Invisible Perimeter Edge Drag Strips - grab ANY border edge to move smoothly */}
                   <div
@@ -2915,7 +3017,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     role="textbox"
                     aria-multiline="true"
                     aria-label="Nhập văn bản trên ảnh"
-                    data-placeholder="Nhập văn bản..."
+                    data-placeholder="Nhập văn bản…"
+                    data-empty={isEmptyHint}
                     spellCheck={false}
                     onCompositionStart={() => {
                       isInlineComposingRef.current = true;
@@ -2970,7 +3073,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       whiteSpace: 'pre-wrap',
                       overflowWrap: 'break-word',
                       wordBreak: 'normal',
-                      minHeight: `${Math.round(computedFontSizePx * 1.25)}px`,
+                      minHeight: `${Math.min(textHeightLimit, Math.round(computedFontSizePx * 1.25))}px`,
+                      maxHeight: `${textHeightLimit}px`,
                       textShadow: shadowStyle,
                       WebkitTextStroke:
                         textEffects.strokeEnabled && (textEffects.strokeWidth || 0) > 0
@@ -2981,7 +3085,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                           ? `blur(${(textEffects.blurRadius || 0) * canvasScale}px)`
                           : undefined,
                     }}
-                    className="relative z-10 block w-full p-0 m-0 border-0 ring-0 focus:ring-0 focus:outline-none shadow-none bg-transparent overflow-hidden cursor-text select-text empty:before:content-[attr(data-placeholder)] empty:before:text-[#007AFF]/65 empty:before:font-medium empty:before:pointer-events-none"
+                    className="apple-inline-text-input relative z-10 block w-full min-w-0 p-0 m-0 border-0 ring-0 focus:ring-0 focus:outline-none shadow-none bg-transparent overflow-y-auto overflow-x-hidden cursor-text select-text apple-thin-scrollbar"
                     onKeyDown={(e) => {
                       // Always let IME composition keys pass untouched
                       if (e.nativeEvent.isComposing || e.keyCode === 229 || isInlineComposingRef.current) {
@@ -3049,6 +3153,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       );
                     }}
                     title="Kéo để chỉnh chiều rộng khung (nhấp đúp để tự vừa chữ)"
+                    style={{ scale: 'var(--inline-ui-scale)' }}
                     className="group absolute -right-[9px] top-1/2 -translate-y-1/2 w-[18px] h-[28px] flex items-center justify-center cursor-ew-resize z-20 touch-none"
                   >
                     <span className="w-[4.5px] h-[15px] rounded-full !bg-white shadow-[0_1px_4px_rgba(0,0,0,0.26)] transition-transform duration-hover ease-spring group-hover:scale-y-115 group-hover:scale-x-110 group-active:scale-95" />
@@ -3058,6 +3163,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   <div
                     onPointerDown={(e) => startInlineDrag(e, 'resize-xy')}
                     title="Kéo góc để thay đổi chiều rộng và cỡ chữ"
+                    style={{ scale: 'var(--inline-ui-scale)' }}
                     className="group absolute -right-[11px] -bottom-[11px] w-[22px] h-[22px] flex items-center justify-center cursor-nwse-resize z-30 touch-none"
                   >
                     <span className="w-[11px] h-[11px] rounded-full !bg-white border-[2px] border-[#0A84FF] shadow-[0_2px_6px_rgba(0,0,0,0.28)] transition-transform duration-hover ease-spring group-hover:scale-125 group-active:scale-95" />
@@ -3447,7 +3553,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             style={{ backgroundColor: selectedColor }}
                           />
                         </button>
-                        <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.08] focus-within:bg-white/[0.11] apple-input-focus">
+                        <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.08] focus-within:bg-white/[0.11] apple-input-focus apple-input-on-dark">
                           <span className="text-[12px] font-sans font-semibold text-white/55 select-none">
                             #
                           </span>
@@ -3741,54 +3847,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     </button>
                   </div>
 
-                  {/* Text Alignment Segmented Capsule (h-8) */}
-                  <div className="h-8 p-0.5 rounded-full bg-white/[0.08] flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleTextAlignChange('left')}
-                      aria-label="Căn lề trái"
-                      aria-pressed={selectedTextAlign === 'left'}
-                      className={cn(
-                        "w-7 h-7 rounded-full flex items-center justify-center",
-                        SPRING_ICON_BTN,
-                        selectedTextAlign === 'left' ? "bg-white/22 text-white shadow-2xs" : "text-white/65 hover:text-white hover:bg-white/10"
-                      )}
-                      title="Căn lề trái"
-                    >
-                      <SFTextAlignleft size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleTextAlignChange('center')}
-                      aria-label="Căn giữa"
-                      aria-pressed={selectedTextAlign === 'center'}
-                      className={cn(
-                        "w-7 h-7 rounded-full flex items-center justify-center",
-                        SPRING_ICON_BTN,
-                        selectedTextAlign === 'center' ? "bg-white/22 text-white shadow-2xs" : "text-white/65 hover:text-white hover:bg-white/10"
-                      )}
-                      title="Căn giữa"
-                    >
-                      <SFTextAligncenter size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleTextAlignChange('right')}
-                      aria-label="Căn lề phải"
-                      aria-pressed={selectedTextAlign === 'right'}
-                      className={cn(
-                        "w-7 h-7 rounded-full flex items-center justify-center",
-                        SPRING_ICON_BTN,
-                        selectedTextAlign === 'right' ? "bg-white/22 text-white shadow-2xs" : "text-white/65 hover:text-white hover:bg-white/10"
-                      )}
-                      title="Căn lề phải"
-                    >
-                      <SFTextAlignright size={12} />
-                    </button>
-                  </div>
+                  <ImageEditorAlignmentCapsule value={selectedTextAlign} onChange={handleTextAlignChange} />
 
                   {/* Text Effects Circular Trigger (h-8 w-8) */}
                   <div className="relative" ref={textEffectsRef}>
@@ -3854,7 +3913,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       </button>
 
                       <label
-                        className="h-6 px-2 rounded-full bg-white/[0.07] hover:bg-white/[0.11] focus-within:bg-white/[0.16] flex items-center justify-center gap-0.5 cursor-text transition-colors duration-hover ease-spring"
+                        className="h-6 px-2 rounded-full bg-white/[0.07] hover:bg-white/[0.11] focus-within:bg-white/[0.16] flex items-center justify-center gap-0.5 cursor-text transition-colors duration-hover ease-spring apple-input-focus apple-input-on-dark"
                         title="Nhập bất kỳ cỡ chữ nào (không giới hạn) hoặc dùng phím ↑/↓"
                       >
                         <input

@@ -1,31 +1,16 @@
 import { motionTokens } from '../lib/motion';
+import { getEffectiveReducedMotion, subscribeEffectiveReducedMotion } from '@/lib/reducedMotion';
 import { logRecoveredError } from '@/lib/logger';
 
-/**
- * ==============================================================================
- * BUYO - ALWAYS-ON APPLE MOTION HELPER
- * ==============================================================================
- * Animations and spring transitions ALWAYS run at full fidelity regardless of
- * OS/browser `prefers-reduced-motion: reduce` settings. Only an explicit
- * in-app Low-Power Mode (`data-low-power="true"`) reduces effects.
- * ==============================================================================
- */
-
+/** The same effective policy drives CSS, shared hooks, and imperative WAAPI.
+ * Keep animation enabled by default; honor explicit low-power and system opt-in. */
 export function shouldReduceMotion(): boolean {
-  if (typeof document !== 'undefined') {
-    return document.documentElement?.dataset?.lowPower === 'true';
-  }
-  return false;
+  return getEffectiveReducedMotion();
 }
 
 class MotionGuardianAgent {
-  /**
-   * Retained for backward compatibility. Always-on motion is enforced natively
-   * by omitting all `prefers-reduced-motion` media queries and JS checks.
-   */
-  public enforceMotion(): void {
-    // Always-on motion: OS prefers-reduced-motion is intentionally ignored.
-  }
+  /** Compatibility shim; the shared policy is reactive and never patches browser APIs. */
+  public enforceMotion(): void {}
 
   public shouldReduceMotion(): boolean {
     return shouldReduceMotion();
@@ -35,7 +20,7 @@ class MotionGuardianAgent {
 export function triggerLiquidSpringClick(target: HTMLElement | null): void {
   if (!target || shouldReduceMotion()) return;
   try {
-    target.animate(
+    const animation = target.animate(
       [
         { transform: 'scale3d(1, 1, 1)' },
         { transform: 'scale3d(0.952, 0.952, 1)' },
@@ -48,6 +33,14 @@ export function triggerLiquidSpringClick(target: HTMLElement | null): void {
         fill: 'none',
       }
     );
+    // Stop an already-running click pulse when the user changes the setting
+    // or the opted-in system motion preference updates.
+    if (animation?.finished) {
+      const unsubscribe = subscribeEffectiveReducedMotion(() => {
+        if (shouldReduceMotion()) animation.cancel();
+      });
+      void animation.finished.then(unsubscribe, unsubscribe);
+    }
   } catch (err) { logRecoveredError('motionGuardian', err); }
 }
 

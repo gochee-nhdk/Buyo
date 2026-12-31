@@ -1,7 +1,7 @@
 import React, { useRef, useCallback, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
-import { motionTokens } from '@/lib/motion';
+import { motionTokens, useReducedMotion } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
@@ -54,6 +54,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   enterClassName = 'apple-modal-enter',
   exitClassName = 'apple-modal-exit',
 }) => {
+  const reducedMotion = useReducedMotion();
   const resolvedExitMs = typeof exitDurationMs === 'number' ? exitDurationMs : motionTokens.duration.exit;
   const { shouldRender, isExiting, isEntered } = useAnimatedPresence(isOpen, resolvedExitMs + 10);
   const lastChildrenRef = useRef<React.ReactNode | null>(null);
@@ -131,6 +132,19 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
       return;
     }
 
+    if (reducedMotion) {
+      prevFullscreenRef.current = effectiveFullscreen;
+      flipAnimRef.current?.cancel();
+      flipAnimRef.current = null;
+      const currentPanel = dialogPanelRef.current;
+      if (currentPanel) {
+        currentPanel.removeAttribute('data-dialog-flipping');
+        currentPanel.style.willChange = '';
+        lastPanelRectRef.current = currentPanel.getBoundingClientRect();
+      }
+      return;
+    }
+
     if (prevFullscreenRef.current === effectiveFullscreen) {
       return;
     }
@@ -182,9 +196,9 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     flipAnimRef.current = anim;
 
     const handleSettled = () => {
-      if (flipAnimRef.current === anim) {
-        flipAnimRef.current = null;
-      }
+      // A cancellation event from an older FLIP must not clear a newer one.
+      if (flipAnimRef.current !== anim) return;
+      flipAnimRef.current = null;
       const currentPanel = dialogPanelRef.current;
       if (currentPanel) {
         currentPanel.removeAttribute('data-dialog-flipping');
@@ -200,7 +214,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
 
     anim.onfinish = handleSettled;
     anim.oncancel = handleSettled;
-  }, [effectiveFullscreen, isOpen, isEntered, isExiting]);
+  }, [effectiveFullscreen, isOpen, isEntered, isExiting, reducedMotion]);
 
   // Cancel any in-flight FLIP animation and release GPU tile memory on unmount
   useEffect(() => {

@@ -16,6 +16,18 @@ export interface NeuralOcrWorkerResult {
 
 const NEURAL_WORKER_IDLE_MS = 45_000;
 const NEURAL_RECOGNIZE_TIMEOUT_MS = 35_000;
+const NEURAL_COLD_FOREGROUND_BUDGET_MS = 10_000;
+const NEURAL_FAILURE_COOLDOWN_MS = 60_000;
+let runtimeReady = false;
+let failureUntil = 0;
+// The bundled manifest's old "latin" recognition dictionary lacks ă/ơ/ư
+// and most Vietnamese tone combinations. Do not advertise that as a viable
+// Vietnamese engine or spend 35s downloading its incompatible model. A
+// future validated Vietnamese-capable manifest may enable this gate.
+export const NEURAL_VIETNAMESE_MODEL_READY = false;
+export function neuralForegroundBudget(ready: boolean): number {
+  return ready ? NEURAL_RECOGNIZE_TIMEOUT_MS : NEURAL_COLD_FOREGROUND_BUDGET_MS;
+}
 
 let workerInstance: Worker | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -31,6 +43,8 @@ const pendingRequests = new Map<number, PendingRequest>();
 
 export function isNeuralOcrSupported(): boolean {
   return (
+    NEURAL_VIETNAMESE_MODEL_READY &&
+    Date.now() >= failureUntil &&
     typeof window !== 'undefined' &&
     typeof Worker !== 'undefined' &&
     typeof createImageBitmap === 'function' &&
@@ -64,6 +78,15 @@ function getOrCreateWorker(): Worker {
   worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: NeuralOcrWorkerResult; backend?: string; error?: string }>) => {
     const data = event.data;
     if (!data || typeof data.id !== 'number') return;
+    // A late success after a cold foreground timeout still proves the local
+    // runtime is warm. Do not make the next image download models again.
+    if (data.ok) {
+      runtimeReady = true;
+      failureUntil = 0;
+    } else {
+      runtimeReady = false;
+      failureUntil = Date.now() + NEURAL_FAILURE_COOLDOWN_MS;
+    }
     const pending = pendingRequests.get(data.id);
     if (!pending) return;
     pendingRequests.delete(data.id);
@@ -78,6 +101,7 @@ function getOrCreateWorker(): Worker {
   };
 
   worker.onerror = (event: ErrorEvent) => {
+    failureUntil = Date.now() + NEURAL_FAILURE_COOLDOWN_MS;
     const err = new Error(event.message || 'Neural OCR worker crashed');
     for (const [id, pending] of pendingRequests) {
       clearTimeout(pending.timeoutId);
@@ -93,6 +117,7 @@ function getOrCreateWorker(): Worker {
 
 export function terminateNeuralOcrWorker(): void {
   clearIdleTimer();
+  runtimeReady = false;
   if (workerInstance) {
     try {
       workerInstance.terminate();
@@ -111,7 +136,7 @@ export function terminateNeuralOcrWorker(): void {
 let warmupScheduled = false;
 
 export function warmupNeuralOcrWorker(): void {
-  if (!isNeuralOcrSupported() || warmupScheduled) return;
+  if (!isNeuralOcrSupported() || warmupScheduled || runtimeReady || pendingRequests.size > 0) return;
   if (typeof document !== 'undefined' && document.documentElement?.dataset?.lowPower === 'true') {
     return;
   }
@@ -119,7 +144,7 @@ export function warmupNeuralOcrWorker(): void {
   warmupScheduled = true;
   const runWarmup = () => {
     warmupScheduled = false;
-    if (!isNeuralOcrSupported()) return;
+    if (!isNeuralOcrSupported() || runtimeReady || pendingRequests.size > 0) return;
     if (typeof document !== 'undefined' && document.documentElement?.dataset?.lowPower === 'true') {
       return;
     }
@@ -183,7 +208,12 @@ export async function recognizeWithNeuralOcr(
     throw new DOMException('Aborted', 'AbortError');
   }
 
-  const worker = getOrCreateWorker();
+  let worker: Worker;
+  try { worker = getOrCreateWorker(); } catch (err) {
+    bitmap.close();
+    failureUntil = Date.now() + NEURAL_FAILURE_COOLDOWN_MS;
+    throw err;
+  }
   const id = nextRequestId++;
 
   return new Promise<NeuralOcrWorkerResult>((resolve, reject) => {
@@ -210,8 +240,11 @@ export async function recognizeWithNeuralOcr(
       pendingRequests.delete(id);
       signal?.removeEventListener('abort', onAbort);
       scheduleIdleTerminate();
+      // Permit fallback now, without aborting a model initialization which
+      // may complete and make future scans much faster.
+      if (!runtimeReady) failureUntil = Date.now() + NEURAL_FAILURE_COOLDOWN_MS;
       reject(new Error('Neural OCR quá thời gian chờ'));
-    }, NEURAL_RECOGNIZE_TIMEOUT_MS);
+    }, neuralForegroundBudget(runtimeReady));
 
     pendingRequests.set(id, {
       resolve: (val) => {

@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
+import { useReducedMotion } from '@/lib/motion';
 import {
   SFWandAndSparkles,
   SFArrowDownRightAndArrowUpLeft,
@@ -47,6 +48,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
   }) => {
     const formattedDraftHtml = aiDraft ? sanitizeNoteHTML(formatWritingToolResultHtml(aiDraft.result)) : '';
     const effectiveExpanded = Boolean(isDraftExpanded && aiDraft);
+    const reducedMotion = useReducedMotion();
     const panelRef = useRef<HTMLDivElement | null>(null);
     const lastRectRef = useRef<DOMRect | null>(null);
     const prevExpandedRef = useRef(effectiveExpanded);
@@ -83,6 +85,14 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
 
     useLayoutEffect(() => {
       if (typeof window === 'undefined') return;
+      if (reducedMotion) {
+        prevExpandedRef.current = effectiveExpanded;
+        flipAnimRef.current?.cancel();
+        flipAnimRef.current = null;
+        const panel = panelRef.current;
+        if (panel) lastRectRef.current = panel.getBoundingClientRect();
+        return;
+      }
       if (prevExpandedRef.current === effectiveExpanded) return;
       prevExpandedRef.current = effectiveExpanded;
 
@@ -121,9 +131,8 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
       flipAnimRef.current = anim;
 
       const handleSettled = () => {
-        if (flipAnimRef.current === anim) {
-          flipAnimRef.current = null;
-        }
+        if (flipAnimRef.current !== anim) return;
+        flipAnimRef.current = null;
         const currentPanel = panelRef.current;
         if (currentPanel) {
           const settledRect = currentPanel.getBoundingClientRect();
@@ -135,7 +144,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
 
       anim.onfinish = handleSettled;
       anim.oncancel = handleSettled;
-    }, [effectiveExpanded]);
+    }, [effectiveExpanded, reducedMotion]);
 
     useEffect(() => {
       return () => {

@@ -67,6 +67,17 @@ export function hasValidWasmMagicHeader(bytes: Uint8Array): boolean {
   );
 }
 
+/** A model claiming Vietnamese must have the complete alphabet and all
+ * precomposed tone/shape combinations, or all combining marks plus bases. */
+export function supportsVietnameseOcrAlphabet(dict: readonly string[]): boolean {
+  const alphabet = new Set(dict);
+  const required = 'aàáảãạăằắẳẵặâầấẩẫậeèéẻẽẹêềếểễệiìíỉĩịoòóỏõọôồốổỗộơờớởỡợuùúủũụưừứửữựyỳýỷỹỵđ';
+  const allPrecomposed = Array.from(required).every(char => alphabet.has(char) && alphabet.has(char.toLocaleUpperCase('vi')));
+  if (allPrecomposed) return true;
+  const decomposed = Array.from(required.normalize('NFD'));
+  return [...decomposed, ...Array.from(required.toLocaleUpperCase('vi').normalize('NFD'))].every(char => alphabet.has(char));
+}
+
 /**
  * Adaptive confidence gate for Neural OCR lines.
  * Preserves short Vietnamese/numeric tokens (phone numbers, PO codes, clock times like
@@ -756,7 +767,8 @@ export function decodeCtcGreedy(
   logits: Float32Array,
   seqLen: number,
   vocabSize: number,
-  dict: readonly string[]
+  dict: readonly string[],
+  validWidthRatio = 1
 ): CtcDecodeResult {
   if (seqLen <= 0 || vocabSize <= 1 || logits.length < seqLen * vocabSize) {
     return { text: '', confidence: 0, seqLen: Math.max(0, seqLen), tokens: [] };
@@ -793,7 +805,8 @@ export function decodeCtcGreedy(
   let scoreSum = 0;
   let scoreCount = 0;
 
-  for (let t = 0; t < seqLen; t++) {
+  const validSteps = Math.max(1, Math.min(seqLen, Math.ceil(seqLen * Math.min(1, Math.max(0.05, validWidthRatio)))));
+  for (let t = 0; t < validSteps; t++) {
     const offset = t * vocabSize;
     let bestIdx = 0;
     let bestVal = logits[offset];
@@ -864,20 +877,26 @@ export function decodeCtcGreedy(
 export function buildCtcAlignedWords(
   lineBBox: LiveTextBBox,
   decoded: CtcDecodeResult,
-  validWidthRatio: number = 1
+  validWidthRatio: number = 1,
+  cropBBox: LiveTextBBox = lineBBox
 ): LiveTextWord[] {
   const lineW = Math.max(0.001, lineBBox.x1 - lineBBox.x0);
   const clampedRatio = Math.min(1, Math.max(0.05, Number.isFinite(validWidthRatio) ? validWidthRatio : 1));
-  const effectiveSeqLen = Math.max(1, decoded.seqLen * clampedRatio);
+  const effectiveSeqLen = Math.max(1, Math.ceil(decoded.seqLen * clampedRatio));
+  const cropW = Math.max(0.001, cropBBox.x1 - cropBBox.x0);
 
   if (decoded.tokens.length > 0 && decoded.seqLen > 0) {
     let prevX1 = lineBBox.x0;
     return decoded.tokens.map((token, idx) => {
       const rawStart = clamp01(token.startStep / effectiveSeqLen);
       const rawEnd = clamp01(Math.max(token.endStep, token.startStep + 1) / effectiveSeqLen);
-      let x0 = clamp01(lineBBox.x0 + lineW * rawStart);
-      let x1 = clamp01(lineBBox.x0 + lineW * rawEnd);
+      let x0 = Math.max(lineBBox.x0, Math.min(lineBBox.x1, cropBBox.x0 + cropW * rawStart));
+      let x1 = Math.max(lineBBox.x0, Math.min(lineBBox.x1, cropBBox.x0 + cropW * rawEnd));
 
+      if (x1 <= x0) {
+        x0 = clamp01(cropBBox.x0 + cropW * rawStart);
+        x1 = clamp01(cropBBox.x0 + cropW * rawEnd);
+      }
       if (idx > 0 && x0 < prevX1) {
         x0 = Math.min(lineBBox.x1 - 0.001, prevX1);
       }
@@ -929,15 +948,30 @@ export function buildCtcAlignedWords(
  * Determines whether detected OCR lines contain Latin/Vietnamese text that may benefit
  * from non-blocking text-only AI diacritic polish. Skips pure numbers, dates, URLs, and symbols.
  */
+/** Text-only AI cannot recover missing glyphs. Refine only uncertain
+ * letter lines, or likely unaccented Vietnamese, not every English/Latin word. */
+export function shouldPolishOcrLine(line: LiveTextLine): boolean {
+  const text = (line.text || '').trim();
+  if (!text || URL_ONLY_REGEX.test(text) || EMAIL_ONLY_REGEX.test(text) || !LATIN_WORD_REGEX.test(text)) return false;
+  if (typeof line.confidence === 'number' && line.confidence >= 90) return false;
+  if (typeof line.confidence === 'number' && line.confidence < 80) return true;
+  return /\b(?:them|tai khoan|ghi chu|don hang|kiem tra|ngay|giao hang|so luong|ma hang|tong cong|cua hang|viec can lam|thanh toan)\b/i.test(text);
+}
 export function needsVietnameseDiacriticPolish(lines: readonly LiveTextLine[]): boolean {
-  if (!Array.isArray(lines) || lines.length === 0) return false;
-  for (const line of lines) {
-    const text = (line.text || '').trim();
-    if (!text) continue;
-    if (URL_ONLY_REGEX.test(text) || EMAIL_ONLY_REGEX.test(text)) continue;
-    if (LATIN_WORD_REGEX.test(text)) return true;
-  }
-  return false;
+  return Array.isArray(lines) && lines.some(shouldPolishOcrLine);
+}
+
+/** Restrict text-only AI to accent/case polish of the same visible tokens.
+ * Reject paraphrasing, invented names, numbers, URL/punctuation changes, and
+ * word-count changes which would destroy the original word geometry. */
+export function isSafeOcrPolish(original: string, refined: string): boolean {
+  const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLocaleLowerCase('vi').replace(/\s+/g, ' ').trim();
+  if (!original || !refined || fold(original) !== fold(refined)) return false;
+  // Codes/URLs and numeric-containing tokens must be exact, including case.
+  const before = original.trim().split(/\s+/);
+  const after = refined.trim().split(/\s+/);
+  return before.length === after.length && before.every((token, i) =>
+    !/[\d@:/_.-]/.test(token) || token === after[i]);
 }
 
 /**
@@ -956,7 +990,7 @@ export function mergeRefinedTextPreservingBoxes(
     const candidate = refinedTexts[index];
     if (typeof candidate !== 'string') return line;
     const cleanText = candidate.replace(/\s+/g, ' ').trim();
-    if (!cleanText || cleanText === line.text) return line;
+    if (!cleanText || cleanText === line.text || !isSafeOcrPolish(line.text, cleanText)) return line;
 
     // Preserve exact frozen DBNet line.bbox coordinates
     const frozenBBox: LiveTextBBox = {
@@ -982,36 +1016,8 @@ export function mergeRefinedTextPreservingBoxes(
       };
     }
 
-    const totalWeight = tokens.reduce((sum, token) => sum + Math.max(1, token.length), 0) + Math.max(0, tokens.length - 1) * 0.45;
-    const lineWidth = Math.max(0.001, frozenBBox.x1 - frozenBBox.x0);
-
-    let cursor = 0;
-    const words: LiveTextWord[] = tokens.map((token, tokenIdx) => {
-      const weight = Math.max(1, token.length);
-      const startFrac = cursor / Math.max(1, totalWeight);
-      cursor += weight;
-      const endFrac = cursor / Math.max(1, totalWeight);
-      if (tokenIdx < tokens.length - 1) {
-        cursor += 0.45;
-      }
-      return {
-        text: token,
-        bbox: {
-          x0: clamp01(frozenBBox.x0 + lineWidth * startFrac),
-          y0: frozenBBox.y0,
-          x1: clamp01(frozenBBox.x0 + lineWidth * endFrac),
-          y1: frozenBBox.y1,
-        },
-        confidence: line.confidence,
-      };
-    });
-
-    return {
-      ...line,
-      bbox: frozenBBox,
-      text: cleanText,
-      words,
-    };
+    // No trustworthy alignment for a different token count. Keep the source line.
+    return line;
   });
 
   return {
@@ -1020,7 +1026,7 @@ export function mergeRefinedTextPreservingBoxes(
     fullText: updatedLines.map((l) => l.text).join('\n'),
     refined: true,
     hasAccurateBBoxes: rawResult.hasAccurateBBoxes ?? true,
-    bboxCalibrated: rawResult.bboxCalibrated ?? true,
+    bboxCalibrated: rawResult.bboxCalibrated,
     updatedAt: Date.now(),
   };
 }

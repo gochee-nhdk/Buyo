@@ -79,3 +79,6 @@ Buyo/
 - Verify card removal affects only the selected card and does not erase shared content-addressed attachments. Never execute uploaded macros or active SVG for preview.
 
 **QA Google authorization key (AQ):** Kiểm thử Gemini Developer API trước, Vertex Express sau từ chối rõ ràng; khẳng định 429/503/timeout không phát sinh yêu cầu sang endpoint khác. Không dùng khóa thật trong mã, fixture hoặc log.
+
+- Kiểm thử vòng đời Camera/Microphone khi quyền được cấp muộn, đóng/chuyển ghi chú, dừng/hủy và ghi lỗi; kiểm tra khung ảnh đúng tỷ lệ, không lưu ảnh thất bại như thành công. Kiểm tra hiệu ứng xóa chỉ là lớp hiển thị, không ghi vào HTML lưu trữ; kiểm tra trạng thái giảm chuyển động và trường nhập sáng/tối.
+- Kiểm tra OCR trên dữ liệu ảnh tổng hợp tiếng Việt nhiều cột và nền sáng/tối; kiểm tra mã/số, độ đầy đủ, tọa độ vùng chữ, thời gian nguội/ấm, cache theo nội dung và đảm bảo quét mặc định không gọi AI. Chỉ đưa model mới vào luồng ưu tiên khi kiểm tra kích thước, tính toàn vẹn và bảng ký tự đều PASS.

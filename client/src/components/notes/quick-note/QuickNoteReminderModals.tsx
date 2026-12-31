@@ -323,7 +323,7 @@ export const QuickNoteReminderModals: React.FC<QuickNoteReminderModalsProps> = R
                                   value={reminderEmail}
                                   onChange={(e) => setReminderEmail(e.target.value)}
                                   placeholder="Địa chỉ email nhận (VD: ten@congty.com)"
-                                  className="flex-1 px-3 py-2 rounded-[11px] text-[12.5px] bg-white dark:bg-[#1c1c1e] outline-none text-[#1d1d1f] dark:text-white"
+                                  className="flex-1 px-3 py-2 rounded-[11px] text-[12.5px] bg-white dark:bg-[#1c1c1e] outline-none text-[#1d1d1f] dark:text-white apple-input-focus"
                                 />
                                 <button
                                   type="button"
@@ -385,14 +385,14 @@ export const QuickNoteReminderModals: React.FC<QuickNoteReminderModalsProps> = R
                                       value={smtpEmailInput}
                                       onChange={(e) => setSmtpEmailInput(e.target.value)}
                                       placeholder="Email gửi (VD: ten@gmail.com)"
-                                      className="px-2.5 py-1.5 rounded-[10px] text-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] outline-none"
+                                      className="px-2.5 py-1.5 rounded-[10px] text-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] outline-none apple-input-focus"
                                     />
                                     <input
                                       type="password"
                                       value={smtpPassInput}
                                       onChange={(e) => setSmtpPassInput(e.target.value)}
                                       placeholder="Mật khẩu ứng dụng (16 ký tự)"
-                                      className="px-2.5 py-1.5 rounded-[10px] text-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] outline-none"
+                                      className="px-2.5 py-1.5 rounded-[10px] text-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] outline-none apple-input-focus"
                                     />
                                   </div>
                                   <button

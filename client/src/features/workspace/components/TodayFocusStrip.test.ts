@@ -142,3 +142,13 @@ assert.equal(completeChecklistTodoInNote(lockedNote, { lineIndex: 0, text: 'vi�
 assert.equal(completeChecklistTodoInNote({ checklistContent: '- [ ] unrelated task' }, {
   lineIndex: 0, text: 'deleted task'
 }), null, 'Stale row index must not complete a different task');
+
+const duplicateTodos = {
+  checklistContent: '- [ ] Kiểm tra hàng\n- [ ] Kiểm tra hàng',
+  taskReminders: [{id:'task-0',lineIndex:0,taskText:'Kiểm tra hàng',reminderCompleted:false}, {id:'task-1',lineIndex:1,taskText:'Kiểm tra hàng',reminderCompleted:false}],
+};
+const exact = completeChecklistTodoInNote(duplicateTodos,{lineIndex:1,text:'Kiểm tra hàng'});
+assert.equal(exact?.checklistContent, '- [ ] Kiểm tra hàng\n- [x] Kiểm tra hàng');
+assert.equal(exact?.taskReminders?.[0].reminderCompleted, false);
+assert.equal(exact?.taskReminders?.[1].reminderCompleted, true);
+assert.equal(completeChecklistTodoInNote(duplicateTodos, {lineIndex:9,text:'Kiểm tra hàng'}), null);

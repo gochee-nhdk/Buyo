@@ -211,13 +211,15 @@ function runOcrBenchmark(): void {
     })
   );
 
-  // S04: 4K HiDPI Capture (3840x2160) -> 2 Vertical Bands
+  // S04: 4K HiDPI Capture (3840x2160) -> 4 Overlapping Tiles
   metrics.push(
-    measureScenario('S04', '4K HiDPI 3840x2160 Dual-Band Split', () => {
+    measureScenario('S04', '4K HiDPI 3840x2160 Four-Tile Split', () => {
       const tiles = computeSpatialTiles(3840, 2160);
-      assert.strictEqual(tiles.length, 2);
+      assert.strictEqual(tiles.length, 4);
       assert.strictEqual(tiles[0].yEnd, 0.54);
-      assert.strictEqual(tiles[1].yStart, 0.46);
+      assert.strictEqual(tiles[2].yStart, 0.46);
+      assert.strictEqual(tiles[0].xEnd, 0.54);
+      assert.strictEqual(tiles[1].xStart, 0.46);
       return { cer: 0, wer: 0, recall: 1, coverage: 1 };
     })
   );

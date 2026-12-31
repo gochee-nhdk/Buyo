@@ -66,7 +66,7 @@ assert.ok(
 );
 console.log('[PASS] 3. main.tsx stays clean without monkey-patching matchMedia');
 
-// 4. Verify shouldReduceMotion() IGNORES OS prefers-reduced-motion: reduce (Always-On Motion)
+// 4. Verify system preference is opt-in, independent of manual low-power state
 let reducedMotionMatches = true;
 const fakeWindow: any = {
   matchMedia: (q: string) => ({
@@ -87,50 +87,57 @@ const fakeDocument: any = {
 };
 (globalThis as any).window = fakeWindow;
 (globalThis as any).document = fakeDocument;
-
-const { motionGuardian, shouldReduceMotion, triggerLiquidSpringClick } = await import('./motionGuardian');
-motionGuardian.enforceMotion();
-
-assert.strictEqual(
-  shouldReduceMotion(),
-  false,
-  'shouldReduceMotion() must return false even when OS prefers-reduced-motion: reduce is true'
-);
-console.log('[PASS] 4. shouldReduceMotion() ignores OS prefers-reduced-motion: reduce (Always-On Motion)');
-
-// 5. Verify triggerLiquidSpringClick runs even under OS prefers-reduced-motion, and skips only on manual data-low-power="true"
-let animateCalls = 0;
-const fakeButton: any = {
-  animate: () => {
-    animateCalls += 1;
+// Zustand persists UI settings; isolate that side effect from Node storage.
+const storage = new Map<string, string>();
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => { storage.set(key, value); },
+    removeItem: (key: string) => { storage.delete(key); },
   },
-};
+});
 
-// 5a. OS Reduced motion enabled -> MUST STILL ANIMATE (Always-On Motion)
+fakeWindow.localStorage = globalThis.localStorage;
+const { motionGuardian, shouldReduceMotion, triggerLiquidSpringClick } = await import('./motionGuardian');
+const { useUiStore, detectDefaultLowPowerMode } = await import('../stores/ui-store');
+motionGuardian.enforceMotion();
+useUiStore.setState({ lowPowerMode: false, lowPowerModeUserSet: false, respectSystemReducedMotion: false });
+
+assert.strictEqual(shouldReduceMotion(), false, 'OS reduce alone must not change default Buyo animation');
+useUiStore.getState().setRespectSystemReducedMotion(true);
+assert.strictEqual(shouldReduceMotion(), true, 'Explicit OS opt-in must honor a reduced-motion system');
+assert.strictEqual(useUiStore.getState().lowPowerMode, false, 'System opt-in cannot mutate manual low power');
+reducedMotionMatches = false;
+assert.strictEqual(shouldReduceMotion(), false, 'Changing OS preference must update imperative effects');
+console.log('[PASS] 4. Effective motion policy preserves default and honors explicit opt-in');
+
+// 5. Verify WAAPI pulse runs in normal mode, and skips for either reduction path
+let animateCalls = 0;
+const fakeButton: any = { animate: () => { animateCalls += 1; } };
+
 reducedMotionMatches = true;
-fakeDocument.documentElement.dataset = {};
+useUiStore.getState().setRespectSystemReducedMotion(false);
 triggerLiquidSpringClick(fakeButton);
-assert.strictEqual(animateCalls, 1, 'triggerLiquidSpringClick must still animate when OS prefers-reduced-motion: reduce');
-
-// 5b. Manual Low-power mode enabled -> skips animation
+assert.strictEqual(animateCalls, 1, 'Default still animates even with OS reduce');
+useUiStore.getState().setRespectSystemReducedMotion(true);
+triggerLiquidSpringClick(fakeButton);
+assert.strictEqual(animateCalls, 1, 'OS opt-in skips the pulse');
 reducedMotionMatches = false;
-fakeDocument.documentElement.dataset = { lowPower: 'true' };
+useUiStore.getState().setLowPowerMode(true);
 triggerLiquidSpringClick(fakeButton);
-assert.strictEqual(animateCalls, 1, 'triggerLiquidSpringClick skips animation when data-low-power="true"');
-
-// 5c. Normal mode -> animates
-reducedMotionMatches = false;
-fakeDocument.documentElement.dataset = {};
+assert.strictEqual(animateCalls, 1, 'Manual low power also skips the pulse');
+useUiStore.getState().setLowPowerMode(false);
 triggerLiquidSpringClick(fakeButton);
-assert.strictEqual(animateCalls, 2, 'triggerLiquidSpringClick animates in normal mode');
-console.log('[PASS] 5. triggerLiquidSpringClick enforces Always-On Motion regardless of OS reduced-motion');
+assert.strictEqual(animateCalls, 2, 'Normal effective policy animates again');
+useUiStore.getState().setRespectSystemReducedMotion(false);
+console.log('[PASS] 5. triggerLiquidSpringClick uses the shared effective policy');
 
 // 6. Verify detectDefaultLowPowerMode() in ui-store.ts ignores OS prefers-reduced-motion
 Object.defineProperty(globalThis, 'navigator', {
   value: { hardwareConcurrency: 8 },
   configurable: true,
 });
-const { detectDefaultLowPowerMode } = await import('../stores/ui-store');
 
 reducedMotionMatches = false;
 assert.strictEqual(detectDefaultLowPowerMode(), false, '8 cores + normal motion -> lowPowerMode defaults false');
@@ -182,9 +189,10 @@ const useAnimatedPresenceTs = fs.readFileSync(
   'utf8'
 );
 assert.ok(
-  /shouldRender:\s*isOpen\s*\|\|\s*mounted/.test(useAnimatedPresenceTs) &&
-    /shouldReduceMotion\(\)/.test(useAnimatedPresenceTs),
-  'useAnimatedPresence must render on frame 0 (isOpen || mounted) and collapse exit delay under reduced motion'
+  /shouldRender:\s*isOpen\s*\|\|\s*\(mounted\s*&&\s*!reduce\)/.test(useAnimatedPresenceTs) &&
+    /const reduce = useReducedMotion\(\)/.test(useAnimatedPresenceTs) &&
+    /\[isOpen, durationMs, mounted, reduce\]/.test(useAnimatedPresenceTs),
+  'useAnimatedPresence must render on frame 0 and reactively skip exit duration under effective reduced motion'
 );
 
 const stickyHeaderMatch = indexCss.match(/\.sticky-liquid-header\s*\{[^}]*\}/);

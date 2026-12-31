@@ -50,8 +50,7 @@ import { usePOStore } from '@/stores/po-store';
 import { SETTINGS_RESTORED_EVENT } from '@/lib/backupConstants';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
-import { motionTokens } from '@/lib/motion';
-import { shouldReduceMotion } from '@/services/motionGuardian';
+import { motionTokens, useReducedMotion } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import { useSecurityStore } from '@/stores/security-store';
@@ -706,6 +705,7 @@ export const AppShell: React.FC = () => {
     }, 180);
   }, []);
 
+  const reducedMotion = useReducedMotion();
   const sidebarRef = useRef<HTMLElement | null>(null);
   const prevSidebarWidthRef = useRef<number | null>(null);
   const sidebarFlipAnimRef = useRef<Animation | null>(null);
@@ -716,7 +716,12 @@ export const AppShell: React.FC = () => {
     const nextWidth = el.getBoundingClientRect().width;
     const prevWidth = prevSidebarWidthRef.current;
     prevSidebarWidthRef.current = nextWidth;
-    if (!prevWidth || !nextWidth || Math.abs(prevWidth - nextWidth) < 1 || shouldReduceMotion()) {
+    if (reducedMotion) {
+      sidebarFlipAnimRef.current?.cancel();
+      sidebarFlipAnimRef.current = null;
+      return;
+    }
+    if (!prevWidth || !nextWidth || Math.abs(prevWidth - nextWidth) < 1) {
       return;
     }
     if (sidebarFlipAnimRef.current) {
@@ -741,7 +746,7 @@ export const AppShell: React.FC = () => {
     };
     anim.onfinish = clearAnim;
     anim.oncancel = clearAnim;
-  }, [isSidebarCollapsed]);
+  }, [isSidebarCollapsed, reducedMotion]);
 
   useEffect(() => {
     return () => {

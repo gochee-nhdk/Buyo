@@ -1,6 +1,6 @@
 import { BrowserRouter } from 'react-router-dom';
 import toast, { Toaster, resolveValue, useToasterStore } from 'react-hot-toast';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SFCheckmarkCircleFill, SFExclamationmarkCircle, SFInfoCircle, SFArrowClockwise, SFXmark } from 'sf-symbols-lib';
 import { Analytics } from '@vercel/analytics/react';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -25,6 +25,8 @@ import {
   readAppBuildId,
 } from '@/lib/swUpdate';
 import { logRecoveredError } from '@/lib/logger';
+import { useReducedMotion } from '@/lib/motion';
+import { getEffectiveReducedMotion } from '@/lib/reducedMotion';
 
 /**
  * ThemeSync - listens to the store theme, resolves system/auto preference,
@@ -74,7 +76,7 @@ function ThemeSync() {
 
       // Passive theme switch (e.g. system preference or auto-time change)
       if (isCurrentlyDark !== willBeDark) {
-        if (!root.dataset.themeTransition && !useUiStore.getState().lowPowerMode) {
+        if (!root.dataset.themeTransition && !getEffectiveReducedMotion()) {
           root.classList.add('theme-transition');
           if (transitionTimer !== null) window.clearTimeout(transitionTimer);
           transitionTimer = window.setTimeout(() => {
@@ -190,12 +192,16 @@ function WorkspaceDataBootstrap() {
 
 function LowPowerSync() {
   const lowPowerMode = useUiStore((state) => state.lowPowerMode);
+  const reducedMotion = useReducedMotion();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
-    // Always-On 60-120 FPS Motion Policy: only honor explicit in-app lowPowerMode
+    // System motion opt-in affects animation only; hardware low-power remains
+    // an independent switch for other performance features and surface colors.
     root.setAttribute('data-low-power', lowPowerMode ? 'true' : 'false');
-  }, [lowPowerMode]);
+    root.setAttribute('data-reduced-motion', reducedMotion ? 'true' : 'false');
+    if (reducedMotion) root.classList.remove('theme-transition');
+  }, [lowPowerMode, reducedMotion]);
 
   return null;
 }

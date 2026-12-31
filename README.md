@@ -11,7 +11,7 @@
 
 **[Truy cập ứng dụng trực tuyến: https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)**
 
-`React 19 + React Compiler` • `TypeScript 7` • `Vite 8` • `Tailwind CSS 4` • `Zustand 5` • `100% Local-First IndexedDB` • `AES-GCM-256` • `Multi-Provider AI (27 Presets + Custom)` • `Self-Hosted ONNX Neural OCR` • `Pure Webapp / PWA`
+`React 19 + React Compiler` • `TypeScript 7` • `Vite 8` • `Tailwind CSS 4` • `Zustand 5` • `100% Local-First IndexedDB` • `AES-GCM-256` • `Multi-Provider AI (27 Presets + Custom)` • `Local Vietnamese OCR` • `Pure Webapp / PWA`
 
 [Giới thiệu](#-giới-thiệu-dự-án) •
 [Tính năng](#-hệ-sinh-thái-tính-năng) •
@@ -70,20 +70,21 @@
 
 ### 5. Ghi chú nhanh (`Alt + N`) nâng cấp, Talk-to-Text & Việc cần làm
 - **Tách biệt rạch ròi Ảnh vs. Tệp đính kèm:**
-  - Nút **Ảnh** riêng biệt với 2 tùy chọn: **Chọn ảnh từ thiết bị** và **Chụp hình** trực tiếp qua Camera (xử lý và lưu 100% cục bộ trong IndexedDB).
+  - Nút **Ảnh** riêng biệt với 2 tùy chọn: **Chọn ảnh từ thiết bị** và **Chụp hình** trực tiếp qua Camera (khung lớn thích ứng màn hình, giữ đúng tỷ lệ khung hình, xử lý và lưu 100% cục bộ trong IndexedDB; xem lại/chụp lại trước khi lưu).
   - Nút **Đính kèm tệp** riêng biệt cho PDF, Word, Excel, PowerPoint, ZIP... cùng hỗ trợ dán ảnh `Ctrl + V` và kéo-thả trực tiếp.
-- **Chuyển giọng nói thành văn bản (Talk-to-Text):** Hỗ trợ đọc chính tả tiếng Việt (`maxAlternatives = 1`, chống lặp/lộn dấu theo chuẩn NFD) và đa ngôn ngữ với **cơ chế 2 động cơ**:
+- **Chuyển giọng nói thành văn bản (Talk-to-Text):** Hỗ trợ đọc chính tả tiếng Việt (`maxAlternatives = 1`, chống lặp sự kiện theo chỉ số kết quả, giữ các từ được nói lặp lại có chủ ý) và đa ngôn ngữ với **cơ chế 2 động cơ**:
   - **Nhận diện trực tiếp (Web Speech API):** Hiển thị chữ theo thời gian thực; xử lý âm thanh có thể phụ thuộc dịch vụ của trình duyệt/hệ điều hành, tự gợi ý chuyển sang chế độ AI nếu Web Speech gặp lỗi.
   - **Nhận diện AI tốc độ cao (`/api/ai/transcribe-audio`, 64 kbps):** Đọc khóa từ kho mã hóa AES-256-GCM, lọc bỏ đoạn im lặng và gửi âm thanh phi trạng thái (stateless) qua HTTPS tới **Groq (`whisper-large-v3-turbo`)**, **OpenAI (`gpt-4o-mini-transcribe` / `whisper-1`)** hoặc **Google Gemini Flash** với gợi ý thuật ngữ nghiệp vụ tiếng Việt.
+- **Điều khiển giọng nói:** Dừng để hoàn tất nhận dạng, chọn lại ngôn ngữ/chế độ rồi bấm Bắt đầu; Hủy/đóng ghi chú ngắt phiên và không tự mở lại micro. Mỗi đoạn AI tối đa 5 phút hoặc đến giới hạn dung lượng.
 - **8 kiểu nền ghi chú sáng tạo (`NoteBackgroundPicker`):** Tùy biến nhanh giao diện từng ghi chú theo ngữ cảnh công việc và mức độ ưu tiên.
 - **Soạn thảo Rich-Text, Math Notes & Khóa riêng tư:** Hỗ trợ định dạng `B / I / U / S / H1-H3`, checklist tương tác, tự tính toán khi gõ `=` (ví dụ: `150 * 32000 = 4,800,000`) và khóa mã PIN 6 số cho từng ghi chú nhạy cảm.
 
 ### 6. Live Text OCR - Nhận diện & sao chép chữ trên ảnh tức thì
 > [!TIP]
-> Vừa chọn ảnh từ thiết bị, chụp hình từ Camera, dán `Ctrl + V` hay kéo-thả ảnh xong là Buyo tự động bắt đầu quét chữ trên thiết bị bằng mô hình Neural OCR cục bộ. Khi bạn bấm mở ảnh, toàn bộ văn bản đã sẵn sàng để bôi đen liên mạch, nhấp đúp sao chép hoặc chèn trực tiếp vào ghi chú khi quá trình nhận dạng hoàn tất. Độ chính xác và thời gian quét tùy ảnh và thiết bị.
+> Vừa chọn ảnh từ thiết bị, chụp hình từ Camera, dán `Ctrl + V` hay kéo-thả ảnh xong là Buyo tự động bắt đầu quét chữ trên thiết bị bằng OCR cục bộ ưu tiên tiếng Việt. Khi bạn bấm mở ảnh, toàn bộ văn bản đã sẵn sàng để bôi đen liên mạch, nhấp đúp sao chép hoặc chèn trực tiếp vào ghi chú khi quá trình nhận dạng hoàn tất. Độ chính xác và thời gian quét tùy ảnh và thiết bị.
 
-- **Bộ máy Neural OCR cục bộ siêu tốc (Self-Hosted ORT WASM) & cache v18:** Sử dụng `onnxruntime-web` tự lưu trữ tại `/ocr/ort/` (kiểm tra header nhị phân `\0asm`, tự động chọn WebGPU, WASM SIMD đa luồng hoặc WASM đơn luồng) cùng mô hình **PP-OCRv5 DBNet + SVTR/CRNN** chạy hoàn toàn trong Web Worker riêng với **cơ chế quét 2 cực (Dual-Polarity DBNet Recall + gộp IoU)** để bắt trọn cả chữ trắng trên nền tối/ảnh chụp/nút màu lẫn chữ tối trên nền sáng. Bộ mô hình được tải dự phòng đa mirror và lưu vào cache cục bộ tại `CacheStorage` (`buyo-neural-ocr-models-v2`, dự phòng IndexedDB), ánh xạ chuẩn hệ tọa độ DBNet sang không gian padding + bám sát nét chữ (glyph ink snapping) và căn chỉnh khung từ theo **CTC timestep** giúp quét cục bộ nhanh và ưu tiên mở lại nhanh khi cache còn hiệu lực mà không cần tải ảnh lên máy chủ.
-- **Hiệu đính dấu tiếng Việt bất đồng bộ:** Ngay sau khi lớp chữ 1px khóa chặt trên ảnh, nếu bạn có cấu hình bất kỳ khóa AI nào, Buyo gửi **chỉ mảng văn bản JSON (~1-3KB, tuyệt đối không gửi ảnh)** tới `POST /api/ai/refine-ocr-lines` để tinh chỉnh dấu tiếng Việt 1-đối-1 mà vẫn giữ nguyên khung tọa độ DBNet. Tự động dự phòng qua `TextDetector` gốc trình duyệt, AI Vision hoặc Tesseract.js WASM nếu thiết bị không hỗ trợ Web Worker/OffscreenCanvas.
+- **OCR tiếng Việt và tiếng Anh cục bộ (cache v19):** Ưu tiên `Tesseract.js` WASM với mô hình `vie+eng`, quét hai cực nếu ảnh có cả chữ sáng và tối, hiển thị kết quả từng lượt và ghép theo vị trí. `TextDetector` nếu có chỉ cung cấp kết quả xem trước, không thay thế việc quét đầy đủ. Cache dùng nội dung ảnh để tránh vùng chữ bị lệch sau chỉnh ảnh. Luồng Neural OCR `onnxruntime-web` (PP-OCRv5, `/ocr/ort/`) chỉ được bật khi bộ mô hình/từ điển đạt kiểm tra năng lực tiếng Việt; hiện ưu tiên engine đã xác minh.
+- **AI tùy chọn, không tự gửi ảnh hoặc văn bản:** Trong **Bảng văn bản & thực thể**, chọn **Gửi ảnh đến AI** để tìm vùng chữ còn thiếu (tọa độ ước lượng, không ghi đè cache tọa độ cục bộ) hoặc **Gửi chữ sửa dấu** qua `POST /api/ai/refine-ocr-lines` để gửi các dòng chưa chắc chắn, không gửi ảnh. Kết quả phải được đối chiếu trước dùng.
 - **Trải nghiệm Lightbox Apple 2027 tối giản (Icon-Only Studio Dock):** Thanh công cụ nổi dạng viên thuốc 100% biểu tượng gọn gàng (chỉnh sửa ảnh, bật/tắt **Hiện vùng chữ** Spotlight cutout ôm sát nét chữ, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại OCR**, mở **Bảng văn bản & thực thể** kèm huy hiệu đếm số dòng), chấm trạng thái kèm chú giải tốc độ quét (`ms`), nhấp đúp sao chép nhanh và thanh nổi chọn chữ tích hợp **Sao chép**, **Chèn ghi chú** cùng thao tác thông minh cho **URL, Email, SĐT, Mã PO**.
 
 ### 7. AI đa nhà cung cấp (27 Presets + Endpoint tùy chỉnh) & 9 công cụ Writing Tools
@@ -179,6 +180,7 @@ Xem hướng dẫn chi tiết từng bước tại **[`HUONG_DAN_SU_DUNG.md`](./
 ### Bước 2: Làm quen điều hướng 3 mục & bắt đầu tác nghiệp
 - **Bàn làm việc:** Quản lý **Tài khoản**, **Liên kết** và **Danh bạ cửa hàng**; thêm nhanh bằng nút **+ Thêm**, **Dán nhanh** hoặc **Nhập / Xuất Excel**.
 - **Quản lý PO:** Tải hàng loạt PDF/ảnh PO, tạo **Thư mục Dự án PO**, dùng **Chọn tất cả** và kéo-thả nhiều PO vào thư mục dự án, xem chứng từ PDF trực tiếp trên Mobile/Desktop.
+- **Giao diện và chuyển động:** Các thanh thao tác, menu, ô nhập và hiệu ứng xuất hiện/xóa dùng token chuyển động chung. Chế độ máy yếu hoặc tùy chọn giảm chuyển động hệ thống được kích hoạt rõ ràng sẽ giảm hiệu ứng, không thay đổi cài đặt máy yếu của người dùng.
 - **Ghi chú nhanh (`Alt + N`):** Dùng nút **Ảnh** (**Chọn ảnh từ thiết bị** / **Chụp hình**), nút **Đính kèm tệp**, biểu tượng **Micro (Talk-to-Text)** để đọc thành chữ và chọn **Nền ghi chú** (8 kiểu nền).
 
 ### Bước 3: Bật nhóm khóa AI đa nhà cung cấp & Email SMTP thông minh

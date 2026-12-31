@@ -10,7 +10,7 @@ import {
 } from 'sf-symbols-lib';
 import { useShallow } from 'zustand/react/shallow';
 import { useNoteStore } from '@/stores/note-store';
-import { useUiStore } from '@/stores/ui-store';
+import { useReducedMotion } from '@/lib/motion';
 import { noteService } from '@/services/noteService';
 import { SETTINGS_RESTORED_EVENT } from '@/lib/backupConstants';
 import toast from 'react-hot-toast';
@@ -55,11 +55,12 @@ export const TodayFocusStrip: React.FC = React.memo(
     const selectNote = useNoteStore((state) => state.selectNote);
     const loadNotes = useNoteStore((state) => state.loadNotes);
     const updateNote = useNoteStore((state) => state.updateNote);
-    const lowPowerMode = useUiStore((state) => state.lowPowerMode);
+    const reducedMotion = useReducedMotion();
 
     const [quickTaskText, setQuickTaskText] = useState('');
     const [completingPhases, setCompletingPhases] = useState<Record<string, CompletingPhase>>({});
     const timersRef = useRef<Map<string, number[]>>(new Map());
+    const pendingCompletionRef = useRef<Map<string, PendingTodoItem>>(new Map());
     const todoListContainerRef = useRef<HTMLDivElement | null>(null);
     const todoMeasureRef = useRef<HTMLDivElement | null>(null);
     const [visibleTodoCount, setVisibleTodoCount] = useState<number>(MAX_INLINE_TODO_CANDIDATES);
@@ -87,6 +88,7 @@ export const TodayFocusStrip: React.FC = React.memo(
 
     useEffect(() => {
       const timers = timersRef.current;
+      const pending = pendingCompletionRef.current;
       const handleSettingsRestored = () => {
         try {
           setCollapsed(localStorage.getItem(COLLAPSE_STORAGE_KEY) === 'true');
@@ -99,6 +101,7 @@ export const TodayFocusStrip: React.FC = React.memo(
         window.removeEventListener(SETTINGS_RESTORED_EVENT, handleSettingsRestored);
         timers.forEach((ids) => ids.forEach((id) => window.clearTimeout(id)));
         timers.clear();
+        pending.clear();
       };
     }, []);
 
@@ -238,6 +241,7 @@ export const TodayFocusStrip: React.FC = React.memo(
         existingTimers.forEach((id) => window.clearTimeout(id));
         timersRef.current.delete(key);
       }
+      pendingCompletionRef.current.delete(key);
       setCompletingPhases((prev) => {
         if (!prev[key]) return prev;
         const copy = { ...prev };
@@ -271,7 +275,7 @@ export const TodayFocusStrip: React.FC = React.memo(
         const key = stableKey || getTodoItemKey(item);
         if (completingPhases[key]) return;
 
-        if (lowPowerMode) {
+        if (reducedMotion) {
           setCompletingPhases((prev) => ({ ...prev, [key]: 'checking' }));
           void commitTodoCompletion(item, key);
           return;
@@ -284,13 +288,27 @@ export const TodayFocusStrip: React.FC = React.memo(
         }, 190);
 
         const commitTimer = window.setTimeout(() => {
+          pendingCompletionRef.current.delete(key);
           void commitTodoCompletion(item, key);
         }, 360);
 
+        pendingCompletionRef.current.set(key, item);
         timersRef.current.set(key, [exitTimer, commitTimer]);
       },
-      [completingPhases, lowPowerMode, commitTodoCompletion]
+      [completingPhases, reducedMotion, commitTodoCompletion]
     );
+
+    useEffect(() => {
+      if (!reducedMotion) return;
+      // A preference change mid-exit must not make the user wait on visual timers.
+      // Remove the pending entry before invoking the commit to avoid duplicate saves.
+      for (const [key, item] of pendingCompletionRef.current) {
+        pendingCompletionRef.current.delete(key);
+        timersRef.current.get(key)?.forEach((id) => window.clearTimeout(id));
+        timersRef.current.delete(key);
+        void commitTodoCompletion(item, key);
+      }
+    }, [reducedMotion, commitTodoCompletion]);
 
     const handleOpenTodos = useCallback(() => {
       openNote(summary.firstTodoNoteId ?? undefined, 'checklist');
@@ -428,7 +446,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                 onChange={(e) => setQuickTaskText(e.target.value)}
                 placeholder={isTouchOrMobile ? 'Thêm nhanh việc cần làm...' : 'Thêm nhanh việc cần làm... (Enter)'}
                 aria-label="Thêm nhanh việc cần làm"
-                className="flex-1 min-w-0 bg-transparent border-0 !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0 p-0 text-[16px] sm:text-[12.5px] leading-none overflow-hidden text-ellipsis text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#a1a1a6]"
+                className="flex-1 min-w-0 bg-transparent border-0 !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0 p-0 text-[16px] sm:text-[12.5px] leading-normal overflow-hidden text-ellipsis text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#a1a1a6]"
               />
               <button
                 type="submit"
@@ -476,12 +494,12 @@ export const TodayFocusStrip: React.FC = React.memo(
               >
                 {summary.candidatePending.map((task) => (
                   <span
-                    key={`measure-${getTodoItemKey(task)}`}
+                    key={`measure-${task.noteId}-${task.lineIndex}`}
                     data-measure-todo="true"
-                    className="inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-none"
+                    className="inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-[1.4]"
                   >
                     <span className="w-[18px] h-[18px] shrink-0" />
-                    <span className="truncate max-w-[220px] sm:max-w-[260px]">{task.text}</span>
+                    <span className="block min-w-0 truncate leading-[1.4] py-0.5 max-w-[220px] sm:max-w-[260px]">{task.text}</span>
                   </span>
                 ))}
                 <span
@@ -509,12 +527,13 @@ export const TodayFocusStrip: React.FC = React.memo(
                       disabled={isCompleting}
                       aria-busy={isCompleting}
                       onClick={() => handleCompleteInlineTodo(task, key)}
-                      className={`group/task inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-none transition-[transform,background-color,color,opacity] duration-popover ease-spring touch-manipulation ${
+                      className={`group/task inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-[1.4] transition-[transform,background-color,color,opacity] duration-popover ease-spring touch-manipulation ${
                         isCompleting
                           ? 'bg-emerald-500/14 dark:bg-emerald-500/22 text-emerald-700 dark:text-emerald-300 cursor-default'
                           : 'bg-[#eceff5] dark:bg-white/[0.11] hover:bg-emerald-500/14 dark:hover:bg-emerald-500/20 text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[inset_0_0.5px_1px_rgba(15,23,42,0.05)] active:scale-95 cursor-pointer'
                       } ${isExiting ? 'todo-pill-complete-exit pointer-events-none' : ''}`}
-                      title="Bấm để đánh dấu hoàn thành ngay"
+                      title={`${task.text} • Bấm để đánh dấu hoàn thành`}
+                      aria-label={`Đánh dấu hoàn thành: ${task.text}`}
                     >
                       <span className="relative w-[18px] h-[18px] flex items-center justify-center shrink-0">
                         {isCompleting && (
@@ -534,7 +553,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                         </span>
                       </span>
                       <span
-                        className={`truncate max-w-[220px] sm:max-w-[260px] transition-opacity duration-hover ${
+                        className={`block min-w-0 truncate leading-[1.4] py-0.5 max-w-[220px] sm:max-w-[260px] transition-opacity duration-hover ${
                           isCompleting ? 'line-through opacity-75' : ''
                         }`}
                       >

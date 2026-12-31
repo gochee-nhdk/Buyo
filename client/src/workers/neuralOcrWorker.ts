@@ -24,6 +24,7 @@ import {
   mergeDualPolarityBoxes,
   normalizeRecCropPolarity,
   shouldAcceptNeuralLine,
+  supportsVietnameseOcrAlphabet,
   snapDbNetBoxToGlyphInk,
   type CtcDecodeResult,
 } from '../services/neuralOcrPostprocess';
@@ -38,6 +39,7 @@ interface ModelAssetSpec {
   minBytes: number;
   maxBytes: number;
   isText?: boolean;
+  sha256?: string;
 }
 
 const MODEL_CACHE_BUCKET = 'buyo-neural-ocr-models-v2';
@@ -52,13 +54,16 @@ const MODEL_FETCH_TIMEOUT_MS = 25_000;
 const MODEL_ASSETS: Record<ModelAssetSpec['id'], ModelAssetSpec> = {
   det: {
     id: 'det',
-    cacheKey: 'https://buyo.local/ocr-models/v2/det.onnx',
+    cacheKey: 'https://buyo.local/ocr-models/v2/det-v5-mobile.onnx',
     urls: [
-      'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/detection/v5/det.onnx',
-      'https://hf-mirror.com/monkt/paddleocr-onnx/resolve/main/detection/v5/det.onnx',
+      'https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx',
+      'https://hf-mirror.com/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx',
     ],
-    minBytes: 1_000_000,
-    maxBytes: 25_000_000,
+    // Official Apache-2.0 PaddlePaddle mobile detector, 4,826,518 bytes.
+    // Previous server detector was 88,030,804 bytes and always failed this cap.
+    sha256: 'a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d',
+    minBytes: 4_826_518,
+    maxBytes: 4_826_518,
   },
   rec: {
     id: 'rec',
@@ -173,6 +178,15 @@ function validateAssetBytes(spec: ModelAssetSpec, bytes: Uint8Array): boolean {
   return true;
 }
 
+async function validateModelAsset(spec: ModelAssetSpec, buffer: ArrayBuffer): Promise<boolean> {
+  if (!validateAssetBytes(spec, new Uint8Array(buffer))) return false;
+  if (!spec.sha256) return true;
+  if (!self.crypto?.subtle) return false;
+  const digest = await self.crypto.subtle.digest('SHA-256', buffer);
+  const hex = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('');
+  return hex === spec.sha256;
+}
+
 async function verifySelfHostedOrtWasm(): Promise<void> {
   if (ortWasmVerified) return;
   const controller = new AbortController();
@@ -216,7 +230,7 @@ async function fetchFromSingleMirror(
     throw new Error(`Model download failed (${spec.id} from ${url}): HTTP ${res.status}`);
   }
   const buf = await res.arrayBuffer();
-  if (!validateAssetBytes(spec, new Uint8Array(buf))) {
+  if (!await validateModelAsset(spec, buf)) {
     throw new Error(`Model integrity check failed (${spec.id} from ${url}): ${buf.byteLength} bytes`);
   }
   return buf;
@@ -278,7 +292,7 @@ async function fetchCachedModelAsset(spec: ModelAssetSpec): Promise<ArrayBuffer>
       const cached = await cache.match(spec.cacheKey);
       if (cached && cached.ok) {
         const buf = await cached.arrayBuffer();
-        if (validateAssetBytes(spec, new Uint8Array(buf))) {
+        if (await validateModelAsset(spec, buf)) {
           return buf;
         }
         await cache.delete(spec.cacheKey);
@@ -290,7 +304,7 @@ async function fetchCachedModelAsset(spec: ModelAssetSpec): Promise<ArrayBuffer>
 
   // 2. Fallback permanent cache: IndexedDB
   const idbHit = await readIdbAsset(spec.cacheKey);
-  if (idbHit && validateAssetBytes(spec, new Uint8Array(idbHit))) {
+  if (idbHit && await validateModelAsset(spec, idbHit)) {
     return idbHit;
   }
 
@@ -340,11 +354,9 @@ async function initNeuralRuntime(): Promise<RuntimeState> {
       ? Math.min(4, Math.max(1, self.navigator?.hardwareConcurrency || 2))
       : 1;
 
-    const [detBuf, recBuf, dictBuf] = await Promise.all([
-      fetchCachedModelAsset(MODEL_ASSETS.det),
-      fetchCachedModelAsset(MODEL_ASSETS.rec),
-      fetchCachedModelAsset(MODEL_ASSETS.dict),
-    ]);
+    // Validate language support before downloading the heavier detection and
+    // recognition models, not after an incompatible session has been created.
+    const dictBuf = await fetchCachedModelAsset(MODEL_ASSETS.dict);
 
     const dictText = new TextDecoder('utf-8').decode(dictBuf);
     const dict = dictText
@@ -352,9 +364,13 @@ async function initNeuralRuntime(): Promise<RuntimeState> {
       .map((line) => line.replace(/\r$/, ''))
       .filter((line) => line.length > 0);
 
-    if (dict.length < 30) {
-      throw new Error('Neural OCR dictionary is invalid or incomplete');
+    if (dict.length < 30 || !supportsVietnameseOcrAlphabet(dict)) {
+      throw new Error('Neural OCR dictionary does not cover Vietnamese accents; using the Vietnamese local fallback.');
     }
+    const [detBuf, recBuf] = await Promise.all([
+      fetchCachedModelAsset(MODEL_ASSETS.det),
+      fetchCachedModelAsset(MODEL_ASSETS.rec),
+    ]);
 
     const detBytes = new Uint8Array(detBuf);
     const recBytes = new Uint8Array(recBuf);
@@ -585,8 +601,8 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
 
     for (let b = 0; b < batchSize; b++) {
       const slice = allLogits.subarray(b * stride, (b + 1) * stride);
-      const decoded = decodeCtcGreedy(slice, seqLen, vocabSize, dict);
       const validWidthRatio = maxBatchW > 0 ? batch[b].targetW / maxBatchW : 1;
+      const decoded = decodeCtcGreedy(slice, seqLen, vocabSize, dict, validWidthRatio);
       recognizedByIndex.set(batch[b].originalIndex, { decoded, validWidthRatio });
     }
   }
@@ -604,12 +620,16 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
       detSpec.resizedH,
       box.bbox
     );
-    const words = buildCtcAlignedWords(snappedBBox, rec.decoded, rec.validWidthRatio);
+    const words = buildCtcAlignedWords(box.bbox, rec.decoded, rec.validWidthRatio);
+    const alignedBBox = words.reduce((bounds, word) => ({
+      x0: Math.min(bounds.x0, word.bbox.x0), y0: bounds.y0,
+      x1: Math.max(bounds.x1, word.bbox.x1), y1: bounds.y1,
+    }), snappedBBox);
 
     lines.push({
       text: rec.decoded.text,
-      bbox: snappedBBox,
-      words,
+      bbox: alignedBBox,
+      words: words.map(word => ({ ...word, bbox: { ...word.bbox, y0: alignedBBox.y0, y1: alignedBBox.y1 } })),
       confidence: rec.decoded.confidence,
     });
   }

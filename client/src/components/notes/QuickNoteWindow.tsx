@@ -3,7 +3,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { createPortal } from 'react-dom';
 import { buildSafeZaloUrl, cn } from '@/lib/utils';
 import { toSafeHttpHref } from '@/lib/sanitizeHtml';
-import { motionTokens } from '@/lib/motion';
+import { motionTokens, useReducedMotion } from '@/lib/motion';
+import { getMotionScrollBehavior } from '@/lib/reducedMotion';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import {
   SFDocument,
@@ -200,6 +201,7 @@ import { dataUrlToBlob } from './quick-note/documentParsers';
 import type { OfficePreviewResult } from '@/services/officePreview/types';
 import { isOfficePreviewableExtension } from '@/services/officePreview/officeSecurity';
 import { isCurrentFileCard, removeOneFileCard } from './quick-note/fileCardIdentity';
+import { captureNoteMediaVanish, createMediaDeletionGate, persistNoteMediaRemoval, type MediaVanish, type MediaVanishKind } from './quick-note/noteMediaDeletionMotion';
 import { logRecoveredError } from '@/lib/logger';
 
 // Every insertion represents its own occurrence, even for identical image bytes.
@@ -269,6 +271,7 @@ export const QuickNoteWindow: React.FC = () => {
     }))
   );
   const persistedSaveStatus = useNoteStore((state) => activeNoteId ? state.noteSaveStatuses[activeNoteId] ?? 'saved' : 'saved');
+  const reducedMotion = useReducedMotion();
   const windowPresence = useAnimatedPresence(isOpen, motionTokens.duration.exit);
 
   const [noteToDelete, setNoteToDelete] = useState<{ id: string; title: string } | null>(null);
@@ -360,6 +363,26 @@ export const QuickNoteWindow: React.FC = () => {
 
   const editorRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const mediaVanishLayerRef = useRef<HTMLDivElement>(null);
+  const mediaDeletionGate = useRef(createMediaDeletionGate());
+  const mediaVanishRef = useRef<MediaVanish | null>(null);
+  const cancelMediaVanish = useCallback(() => {
+    mediaVanishRef.current?.cancel();
+    mediaVanishRef.current = null;
+  }, []);
+  const prepareMediaVanish = (source: HTMLElement | null, kind: MediaVanishKind) => {
+    cancelMediaVanish();
+    try {
+      const visual = captureNoteMediaVanish(mediaVanishLayerRef.current, editorRef.current, source, kind, () => {
+        mediaVanishRef.current = null;
+      });
+      mediaVanishRef.current = visual;
+      return visual;
+    } catch {
+      // Animation is optional; an unsupported browser must not block deletion.
+      return null;
+    }
+  };
 
   const [isWindowClosing, setIsWindowClosing] = useState(false);
   const closeWindowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -509,8 +532,10 @@ export const QuickNoteWindow: React.FC = () => {
 
   // True GPU-composited FLIP morph when toggling between Compact and Expanded Quick Note window
   useLayoutEffect(() => {
-    if (isMobileScreen) {
+    if (isMobileScreen || reducedMotion) {
       compactMorphPrevRectRef.current = null;
+      compactMorphAnimRef.current?.cancel();
+      compactMorphAnimRef.current = null;
       return;
     }
     const prev = compactMorphPrevRectRef.current;
@@ -531,25 +556,22 @@ export const QuickNoteWindow: React.FC = () => {
     const sx = prev.width / next.width;
     const sy = prev.height / next.height;
 
-    const prevOrigin = el.style.transformOrigin;
-    el.style.transformOrigin = 'top left';
     const anim = el.animate(
       [
-        { transform: `translate3d(${dx}px, ${dy}px, 0) scale3d(${sx}, ${sy}, 1)`, opacity: 0.96 },
-        { transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)', opacity: 1 },
+        { transform: `translate3d(${dx}px, ${dy}px, 0) scale3d(${sx}, ${sy}, 1)`, opacity: 0.96, transformOrigin: 'top left' },
+        { transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)', opacity: 1, transformOrigin: 'top left' },
       ],
       { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
     );
     compactMorphAnimRef.current = anim;
     const cleanup = () => {
-      el.style.transformOrigin = prevOrigin;
       if (compactMorphAnimRef.current === anim) {
         compactMorphAnimRef.current = null;
       }
     };
     anim.onfinish = cleanup;
     anim.oncancel = cleanup;
-  }, [isCompactWindow, isMobileScreen]);
+  }, [isCompactWindow, isMobileScreen, reducedMotion]);
 
   const handleCompactHeaderMouseDown = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('button, input, select, textarea')) return;
@@ -814,6 +836,8 @@ export const QuickNoteWindow: React.FC = () => {
   const dropOverlayPresence = useAnimatedPresence(isDraggingFile, motionTokens.duration.exit);
   const [lightboxImage, setLightboxImage] = useState<NoteImageAttachment | null>(null);
   const lightboxOwnerNoteIdRef = useRef<string | null>(null);
+  const currentLightboxImageIdRef = useRef<string | null>(null);
+  currentLightboxImageIdRef.current = lightboxImage?.id ?? null;
   const lightboxPresence = useAnimatedPresence(Boolean(lightboxImage), 220);
   const lastLightboxImageRef = useRef<NoteImageAttachment | null>(null);
   if (lightboxImage) {
@@ -1140,6 +1164,10 @@ export const QuickNoteWindow: React.FC = () => {
     }
   }, [notes, activeTextNoteId, activeChecklistId, activeNoteId, editorMode]);
   const isNoteLocked = Boolean(activeNote?.isLocked && !unlockedNoteIds.includes(activeNote?.id || ''));
+  useLayoutEffect(() => {
+    // Cancel the inert snapshot on privacy or context changes, never the save.
+    return cancelMediaVanish;
+  }, [activeNoteId, editorMode, isNoteLocked, isOpen, isWindowClosing, isCompactWindow, cancelMediaVanish]);
 
   // ──────── Ultra-fast memoized character count (zero DOM reflow) ────────
   const localCharCount = useMemo(() => {
@@ -1295,8 +1323,14 @@ export const QuickNoteWindow: React.FC = () => {
       });
     }
 
-    // Snapshot clean HTML BEFORE applying transient spring entrance classes
+    // Snapshot clean HTML BEFORE applying transient spring entrance classes.
+    // The new snapshot already includes every pending typed character. An older
+    // debounce must not later overwrite this image/file/voice insertion.
     const updated = targetEl.innerHTML;
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
 
     // Trigger 120fps GPU-only staggered Apple spring entrance on newly inserted attachments
     if (insertedCards.length > 0) {
@@ -1316,26 +1350,28 @@ export const QuickNoteWindow: React.FC = () => {
     setLocalContent(updated);
     localContentRef.current = updated;
     if (!options?.skipSave && activeNoteIdRef.current) {
-      updateNote(activeNoteIdRef.current, { content: updated });
+      void updateNote(activeNoteIdRef.current, { content: updated }).catch(() => {});
     }
     return updated;
   }, [updateNote]);
 
   // ──────── Image, Camera, File & Voice Dictation Handlers ────────
+  const mediaContextRef = useRef({ noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen });
+  mediaContextRef.current = { noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen };
   const handleInsertImageFiles = useCallback(
     async (files: File[]) => {
-      if (!files.length || !activeNote || isNoteLocked) return;
+      if (!files.length || !activeNote || isNoteLocked) return false;
       const targetNoteId = activeNote.id;
       if (editorMode === 'checklist') {
         toast('Chế độ To-do chỉ quản lý việc cần làm, vui lòng chuyển sang Ghi chú để chèn hình ảnh.', { id: 'note-img-mode' });
-        return;
+        return false;
       }
 
       const { validImages, rejectedNames } = partitionImageSelection(files);
       if (rejectedNames.length > 0) {
         toast.error('Nút Chèn ảnh chỉ nhận tệp hình ảnh (PNG, JPG, WebP, HEIC...).', { id: 'note-img-reject' });
       }
-      if (validImages.length === 0) return;
+      if (validImages.length === 0) return false;
 
       try {
         const newAttachments: NoteImageAttachment[] = [];
@@ -1350,15 +1386,24 @@ export const QuickNoteWindow: React.FC = () => {
           combinedHtml += prepared.html;
         }
 
-        if (combinedHtml && activeNoteIdRef.current === targetNoteId) {
+        const context = mediaContextRef.current;
+        if (combinedHtml && activeNoteIdRef.current === targetNoteId && context.noteId === targetNoteId &&
+          context.mode === 'text' && !context.locked && context.isOpen && editorRef.current) {
+          const beforeHtml = editorRef.current.innerHTML;
           const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
           const currentImages = useNoteStore.getState().notes.find((note) => note.id === targetNoteId)?.images || [];
           const nextImages = [...currentImages, ...newAttachments];
 
-          await updateNote(targetNoteId, {
-            content: updatedHtml,
-            images: nextImages,
-          });
+          try {
+            await updateNote(targetNoteId, { content: updatedHtml, images: nextImages });
+          } catch (error) {
+            if (activeNoteIdRef.current === targetNoteId && localContentRef.current === updatedHtml && editorRef.current) {
+              editorRef.current.innerHTML = sanitizeNoteHTML(beforeHtml);
+              setLocalContent(beforeHtml);
+              localContentRef.current = beforeHtml;
+            }
+            throw error;
+          }
 
           triggerPrefetchImagesLiveText(
             newAttachments.map((a) => ({ id: a.id, url: a.url })),
@@ -1367,9 +1412,12 @@ export const QuickNoteWindow: React.FC = () => {
 
           if (originalOnlyNames.length) toast(`Đã lưu tệp gốc (không hiển thị nội tuyến): ${originalOnlyNames.join(', ')}`, { id: 'note-image-original-only', duration: 5000 });
           playAppleChime();
+          return true;
         }
+        return false;
       } catch (err: any) {
         toast.error(err.message || 'Lỗi khi nạp ảnh', { id: 'note-img-process' });
+        return false;
       }
     },
     [activeNote, editorMode, isNoteLocked, insertHtmlIntoEditor, updateNote, triggerPrefetchImagesLiveText]
@@ -1385,12 +1433,23 @@ export const QuickNoteWindow: React.FC = () => {
     }
   };
 
+  const cameraTargetNoteRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isOpen || isNoteLocked || editorMode !== 'text' ||
+      (cameraTargetNoteRef.current && cameraTargetNoteRef.current !== activeNoteId)) {
+      cameraTargetNoteRef.current = null;
+      setShowCameraModal(false);
+    }
+  }, [isOpen, isNoteLocked, editorMode, activeNoteId]);
+
   const handleTriggerCamera = () => {
+    if (!activeNoteIdRef.current || isNoteLocked || editorMode !== 'text') return;
     setShowImagePickerMenu(false);
     const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
     if (isCoarsePointer) {
       cameraInputRef.current?.click();
     } else {
+      cameraTargetNoteRef.current = activeNoteIdRef.current;
       setShowCameraModal(true);
     }
   };
@@ -1436,24 +1495,36 @@ export const QuickNoteWindow: React.FC = () => {
     }
   };
 
+  const [showVoiceHud, setShowVoiceHud] = useState(false);
+  const dictationModeRef = useRef<'text' | 'checklist' | null>(null);
   const dictationTargetNoteIdRef = useRef<string | null>(null);
   const handleVoiceTranscript = useCallback(
     (transcript: string) => {
       const clean = transcript.trim();
-      if (!clean || !activeNoteIdRef.current || isNoteLocked || dictationTargetNoteIdRef.current !== activeNoteIdRef.current) return;
+      if (!clean || !activeNoteIdRef.current || isNoteLocked || dictationTargetNoteIdRef.current !== activeNoteIdRef.current || dictationModeRef.current !== editorMode) return;
       if (editorMode === 'checklist') {
-        const currentLines = (localChecklistRef.current || '')
-          .split('\n')
-          .filter((l) => l.trim().length > 0);
+        const previousChecklist = localChecklistRef.current || '';
+        const currentLines = previousChecklist ? previousChecklist.split('\n') : [];
         const appended = clean
           .split('\n')
           .map((s) => s.trim())
           .filter(Boolean)
           .map((s) => `- [ ] ${s}`);
         const nextChecklist = [...currentLines, ...appended].join('\n');
+        // Supersede the pending typed checklist snapshot with this newer one.
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+          debounceTimerRef.current = null;
+        }
         setLocalChecklist(nextChecklist);
         localChecklistRef.current = nextChecklist;
-        updateNote(activeNoteIdRef.current, { checklistContent: nextChecklist });
+        const targetNoteId = activeNoteIdRef.current;
+        void updateNote(targetNoteId, { checklistContent: nextChecklist }).catch(() => {
+          if (activeNoteIdRef.current === targetNoteId && localChecklistRef.current === nextChecklist) {
+            setLocalChecklist(previousChecklist);
+            localChecklistRef.current = previousChecklist;
+          }
+        });
         return;
       }
       const escapedHtml = clean
@@ -1461,7 +1532,30 @@ export const QuickNoteWindow: React.FC = () => {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/\n/g, '<br />');
-      insertHtmlIntoEditor(`${escapedHtml} `);
+      // Dictation inserts text without replacing an accidentally selected paragraph.
+      if (editorRef.current) {
+        const selection = window.getSelection();
+        if (selection?.rangeCount && editorRef.current.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+          const range = selection.getRangeAt(0).cloneRange();
+          range.collapse(false);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          lastEditorRangeRef.current = range.cloneRange();
+        } else if (lastEditorRangeRef.current && editorRef.current.contains(lastEditorRangeRef.current.commonAncestorContainer)) {
+          lastEditorRangeRef.current.collapse(false);
+        }
+      }
+      if (!editorRef.current) return;
+      const before = localContentRef.current;
+      const targetNoteId = activeNoteIdRef.current;
+      const updated = insertHtmlIntoEditor(`${escapedHtml} `, { skipSave: true });
+      void updateNote(targetNoteId, { content: updated }).catch(() => {
+        if (activeNoteIdRef.current === targetNoteId && localContentRef.current === updated && editorRef.current) {
+          editorRef.current.innerHTML = sanitizeNoteHTML(before);
+          setLocalContent(before);
+          localContentRef.current = before;
+        }
+      });
     },
     [editorMode, isNoteLocked, insertHtmlIntoEditor, updateNote]
   );
@@ -1471,21 +1565,32 @@ export const QuickNoteWindow: React.FC = () => {
     onError: (msg) => toast.error(msg, { id: 'quick-note-voice-err' }),
   });
 
-  const handleVoiceToggle = () => {
+  const handleVoiceStart = () => {
     if (isNoteLocked || !activeNoteIdRef.current) return;
-    if (!voiceDictation.isListening && !voiceDictation.isTranscribingAi) {
-      dictationTargetNoteIdRef.current = activeNoteIdRef.current;
-    }
-    voiceDictation.toggle();
+    dictationTargetNoteIdRef.current = activeNoteIdRef.current;
+    dictationModeRef.current = editorMode;
+    setShowVoiceHud(true);
+    voiceDictation.start();
+  };
+  const handleVoiceCancel = useCallback(() => {
+    dictationTargetNoteIdRef.current = null;
+    dictationModeRef.current = null;
+    voiceDictation.cancel();
+    setShowVoiceHud(false);
+  }, [voiceDictation.cancel]);
+  const handleVoiceToggle = () => {
+    if (voiceDictation.isListening || voiceDictation.isStarting) voiceDictation.stop();
+    else if (!voiceDictation.isStopping && !voiceDictation.isTranscribingAi) handleVoiceStart();
   };
 
-  // Never deliver a delayed transcript into the next or now-locked note.
+  // Note switch, lock, compact, mode change or close invalidate pending mic permissions,
+  // recording callbacks and pending provider results without uploading private audio.
   useEffect(() => {
-    if (!isOpen || isNoteLocked || (dictationTargetNoteIdRef.current && dictationTargetNoteIdRef.current !== activeNoteId)) {
-      dictationTargetNoteIdRef.current = null;
-      if (voiceDictation.isListening) voiceDictation.stop();
+    if (!isOpen || isNoteLocked || isCompactWindow ||
+      (dictationTargetNoteIdRef.current && (dictationTargetNoteIdRef.current !== activeNoteId || dictationModeRef.current !== editorMode))) {
+      handleVoiceCancel();
     }
-  }, [isOpen, activeNoteId, isNoteLocked, voiceDictation]);
+  }, [isOpen, activeNoteId, isNoteLocked, editorMode, isCompactWindow, handleVoiceCancel]);
 
   // Close image picker popover on outside click
   useEffect(() => {
@@ -2241,86 +2346,145 @@ export const QuickNoteWindow: React.FC = () => {
 
   const handleDeleteImage = async (imageId?: string, _imageUrl?: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    if (!activeNote || isNoteLocked || !imageId) return;
+    if (!activeNote || isNoteLocked || !imageId || activeNoteIdRef.current !== activeNote.id) return;
     const targetNoteId = activeNote.id;
-    const sourceHtml = editorRef.current?.innerHTML ?? localContentRef.current ?? activeNote.content ?? '';
-    const doc = new DOMParser().parseFromString(sourceHtml, 'text/html');
-    const images = useNoteStore.getState().notes.find((n) => n.id === targetNoteId)?.images || [];
-    bindNoteImageElements(doc, images);
-    const image = [...doc.querySelectorAll('img')].find((img) => img.getAttribute('data-image-id') === imageId);
-    if (!image) {
-      toast.error('Không tìm thấy đúng ảnh cần xóa. Vui lòng mở lại ghi chú.');
-      return;
-    }
-    const wrapper = image.closest('.apple-img-wrapper') || image;
-    const parent = wrapper.parentElement;
-    wrapper.remove();
-    if (parent?.tagName === 'P' && parent.children.length === 0 && !parent.textContent?.trim()) parent.remove();
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    const updatedHtml = sanitizeNoteHTML(doc.body.innerHTML);
-    const updatedImages = deleteNoteImageById(images, imageId);
-    if (editorRef.current) editorRef.current.innerHTML = sanitizeNoteHTML(updatedHtml);
-    setLocalContent(updatedHtml);
-    localContentRef.current = updatedHtml;
+    const release = mediaDeletionGate.current.enter(targetNoteId);
+    if (!release) return;
+    const editor = editorRef.current;
+    let visual: MediaVanish | null = null;
     try {
-      await updateNote(targetNoteId, { images: updatedImages, content: updatedHtml });
-      if (activeNoteIdRef.current !== targetNoteId) return;
-      setLightboxImage(null);
-      setLightboxZoom(1);
-      playPopSound();
-    } catch {
-      if (activeNoteIdRef.current === targetNoteId && localContentRef.current === updatedHtml) {
-        if (editorRef.current) editorRef.current.innerHTML = sanitizeNoteHTML(sourceHtml);
-        setLocalContent(sourceHtml);
-        localContentRef.current = sourceHtml;
+      const sourceHtml = editor?.innerHTML ?? localContentRef.current ?? activeNote.content ?? '';
+      const doc = new DOMParser().parseFromString(sourceHtml, 'text/html');
+      const images = useNoteStore.getState().notes.find((n) => n.id === targetNoteId)?.images || [];
+      bindNoteImageElements(doc, images);
+      const image = [...doc.querySelectorAll('img')].find((img) => img.getAttribute('data-image-id') === imageId);
+      if (!image) {
+        toast.error('Không tìm thấy đúng ảnh cần xóa. Vui lòng mở lại ghi chú.');
+        return;
       }
+      // Snapshot exactly the live occurrence selected for deletion, never one
+      // with an identical URL. This snapshot is outside the saved note DOM.
+      const liveImage = editor && [...editor.querySelectorAll<HTMLImageElement>('img')]
+        .find((img) => img.getAttribute('data-image-id') === imageId);
+      const liveWrapper = liveImage?.closest<HTMLElement>('.apple-img-wrapper') || liveImage || null;
+      visual = prepareMediaVanish(liveWrapper, 'image');
+      const wrapper = image.closest('.apple-img-wrapper') || image;
+      const parent = wrapper.parentElement;
+      wrapper.remove();
+      if (parent?.tagName === 'P' && parent.children.length === 0 && !parent.textContent?.trim()) parent.remove();
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      const updatedHtml = sanitizeNoteHTML(doc.body.innerHTML);
+      const updatedImages = deleteNoteImageById(images, imageId);
+      if (editor) editor.innerHTML = sanitizeNoteHTML(updatedHtml);
+      setLocalContent(updatedHtml);
+      localContentRef.current = updatedHtml;
+      syncPlaceholderVisibility(updatedHtml);
+      await persistNoteMediaRemoval(
+        () => updateNote(targetNoteId, { images: updatedImages, content: updatedHtml }),
+        visual,
+        () => {
+          if (activeNoteIdRef.current !== targetNoteId) return 0;
+          // A slow save must not dismiss a different image the user navigated to.
+          const closingPreview = lightboxOwnerNoteIdRef.current === targetNoteId && currentLightboxImageIdRef.current === imageId;
+          if (closingPreview) {
+            setShowOcrPanel(false);
+            setLightboxImage(null);
+            setLightboxZoom(1);
+            setLightboxPan({ x: 0, y: 0 });
+          }
+          playPopSound();
+          // Let the lightbox exit, then dissolve the selected note thumbnail.
+          return closingPreview ? motionTokens.duration.modal : 0;
+        },
+        () => {
+          if (activeNoteIdRef.current === targetNoteId && localContentRef.current === updatedHtml) {
+            if (editorRef.current === editor && editor) editor.innerHTML = sanitizeNoteHTML(sourceHtml);
+            setLocalContent(sourceHtml);
+            localContentRef.current = sourceHtml;
+            syncPlaceholderVisibility(sourceHtml);
+          }
+        },
+      );
+    } catch {
+      visual?.cancel();
+    } finally {
+      release();
     }
-
   };
 
   // Delete exactly one card occurrence. Binary attachments are deduplicated across
   // notes: removing a card must not eagerly erase bytes that another note or a
   // concurrent editor might still reference.
-  const removeFileCardOccurrence = async (badge: HTMLElement, noteId: string) => {
+  const removeFileCardOccurrence = async (badge: HTMLElement, noteId: string, closePreview?: () => number): Promise<boolean> => {
     const editor = editorRef.current;
     if (!editor || activeNoteIdRef.current !== noteId || isNoteLocked ||
         !editor.contains(badge) || !badge.classList.contains('apple-file-attachment')) {
       toast.error('Tệp hoặc ghi chú đã thay đổi. Hãy mở lại ghi chú và chọn đúng tệp.');
-      return;
+      return false;
     }
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    const before = editor.innerHTML;
-    if (!removeOneFileCard(editor, badge)) return;
-    const updated = editor.innerHTML;
-    setLocalContent(updated);
-    localContentRef.current = updated;
+    const release = mediaDeletionGate.current.enter(noteId);
+    if (!release) return false;
+    let visual: MediaVanish | null = null;
     try {
-      await updateNote(noteId, { content: updated });
-      playPopSound();
-    } catch {
-      // Retain the original blob, and never replace text edited during the save.
-      if (activeNoteIdRef.current === noteId && editorRef.current === editor && editor.innerHTML === updated) {
-        editor.innerHTML = sanitizeNoteHTML(before);
-        setLocalContent(before);
-        localContentRef.current = before;
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
       }
-      toast.error('Không thể lưu thay đổi xóa tệp; tệp gốc vẫn được giữ lại.');
+      const before = editor.innerHTML;
+      const occurrenceIndex = [...editor.querySelectorAll('.apple-file-attachment')].indexOf(badge);
+      visual = prepareMediaVanish(badge, 'file');
+      if (!removeOneFileCard(editor, badge)) {
+        visual?.cancel();
+        return false;
+      }
+      const updated = editor.innerHTML;
+      setLocalContent(updated);
+      localContentRef.current = updated;
+      syncPlaceholderVisibility(updated);
+      return await persistNoteMediaRemoval(
+        () => updateNote(noteId, { content: updated }),
+        visual,
+        () => {
+          if (activeNoteIdRef.current !== noteId) return 0;
+          playPopSound();
+          return closePreview?.() ?? 0;
+        },
+        () => {
+          // Retain original bytes and never replace text edited during the save.
+          if (activeNoteIdRef.current === noteId && editorRef.current === editor && editor.innerHTML === updated) {
+            editor.innerHTML = sanitizeNoteHTML(before);
+            setLocalContent(before);
+            localContentRef.current = before;
+            syncPlaceholderVisibility(before);
+            // Restore the exact preview occurrence so the failed deletion is retryable.
+            const preview = filePreviewTargetRef.current;
+            const restored = editor.querySelectorAll<HTMLElement>('.apple-file-attachment')[occurrenceIndex];
+            if (preview?.badge === badge && preview.noteId === noteId && restored) preview.badge = restored;
+          }
+          toast.error('Không thể lưu thay đổi xóa tệp; tệp gốc vẫn được giữ lại.');
+        },
+      );
+    } catch {
+      visual?.cancel();
+      return false;
+    } finally {
+      release();
     }
   };
 
   const handleDeleteFileFromPreview = async () => {
     const target = filePreviewTargetRef.current;
-    setFilePreviewModal(null);
-    setIsPreviewFullscreen(false);
-    filePreviewTargetRef.current = null;
     if (!target) return;
-    await removeFileCardOccurrence(target.badge, target.noteId);
+    await removeFileCardOccurrence(target.badge, target.noteId, () => {
+      if (filePreviewTargetRef.current !== target) return 0;
+      setFilePreviewModal(null);
+      setIsPreviewFullscreen(false);
+      filePreviewTargetRef.current = null;
+      return motionTokens.duration.tabContent;
+    });
   };
 
   const handleCopyImage = async (img: NoteImageAttachment) => {
@@ -2599,6 +2763,7 @@ export const QuickNoteWindow: React.FC = () => {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        filePreviewTargetRef.current = null;
         setFilePreviewModal(null);
         setIsPreviewFullscreen(false);
       }
@@ -5743,6 +5908,8 @@ export const QuickNoteWindow: React.FC = () => {
               ) : (
                 /* Seamless Flowing Writing Canvas */
                 <div ref={canvasRef} className="flex-1 flex flex-col min-h-0 relative">
+                  {/* Purely visual deletion snapshots: never part of contenteditable/backup. */}
+                  <div ref={mediaVanishLayerRef} aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none select-none z-30" />
                   {/* Apple AI High-Precision Holographic Text Scanning Engine - Strictly Line-Bound */}
                   {/* Apple Intelligence Refined Scanner (Uniform Merged-Line Highlight & Synchronized GPU Shimmer) */}
                   {writingToolLoading && selectionBounds?.lineRects && selectionBounds.lineRects.length > 0 && (
@@ -6467,7 +6634,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        entitiesStripRef.current?.scrollBy({ left: -180, behavior: 'smooth' });
+                        entitiesStripRef.current?.scrollBy({ left: -180, behavior: getMotionScrollBehavior() });
                       }}
                       className="absolute left-0 z-10 w-6 h-6 rounded-full bg-white dark:bg-[#2c2c2e] shadow-sm inline-flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f5f5f7] dark:hover:bg-[#3a3a3c] active:scale-90 transition-[transform,background-color] duration-hover cursor-pointer"
                       title="Cuộn sang trái"
@@ -6630,7 +6797,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        entitiesStripRef.current?.scrollBy({ left: 180, behavior: 'smooth' });
+                        entitiesStripRef.current?.scrollBy({ left: 180, behavior: getMotionScrollBehavior() });
                       }}
                       className="absolute right-0 z-10 w-6 h-6 rounded-full bg-white dark:bg-[#2c2c2e] shadow-sm inline-flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f5f5f7] dark:hover:bg-[#3a3a3c] active:scale-90 transition-[transform,background-color] duration-hover cursor-pointer"
                       title="Cuộn sang phải"
@@ -6646,6 +6813,12 @@ export const QuickNoteWindow: React.FC = () => {
               {!isCompactWindow && (
                 <ErrorBoundary compact fallbackTitle="Thanh nhập giọng nói gặp sự cố">
                   <QuickNoteVoiceBar
+                    isOpen={showVoiceHud}
+                    isStarting={voiceDictation.isStarting}
+                    isStopping={voiceDictation.isStopping}
+                    errorMessage={voiceDictation.errorMessage}
+                    onStart={handleVoiceStart}
+                    onCancel={handleVoiceCancel}
                     isListening={voiceDictation.isListening}
                     isTranscribingAi={voiceDictation.isTranscribingAi}
                     interimText={voiceDictation.interimText}
@@ -6670,7 +6843,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleVoiceToggle}
-                      disabled={voiceDictation.isTranscribingAi}
+                      disabled={voiceDictation.isTranscribingAi || voiceDictation.isStopping}
                       className={cn(
                         'w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring touch-manipulation cursor-pointer active:scale-90',
                         voiceDictation.isListening
@@ -6806,7 +6979,7 @@ export const QuickNoteWindow: React.FC = () => {
                     {/* 2. Nút Nhập giọng nói (Talk-to-Text tiếng Việt & đa ngôn ngữ) */}
                     <button
                       type="button"
-                      disabled={voiceDictation.isTranscribingAi}
+                      disabled={voiceDictation.isTranscribingAi || voiceDictation.isStopping}
                       onClick={handleVoiceToggle}
                       className={cn(
                         'w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring touch-manipulation cursor-pointer active:scale-90',
@@ -7160,8 +7333,11 @@ export const QuickNoteWindow: React.FC = () => {
           <React.Suspense fallback={null}>
             <QuickNoteCameraModal
               isOpen={showCameraModal}
-              onClose={() => setShowCameraModal(false)}
-              onCapture={(file) => void handleInsertImageFiles([file])}
+              onClose={() => { cameraTargetNoteRef.current = null; setShowCameraModal(false); }}
+              onCapture={async (file) => {
+                if (!cameraTargetNoteRef.current || cameraTargetNoteRef.current !== activeNoteIdRef.current || isNoteLocked || editorMode !== 'text') return false;
+                return handleInsertImageFiles([file]);
+              }}
             />
           </React.Suspense>
         </ErrorBoundary>
@@ -7225,7 +7401,10 @@ export const QuickNoteWindow: React.FC = () => {
                     void preloadImageEditorModal();
                   }}
                   onCopyImage={handleCopyImage}
-                  onDeleteImage={handleDeleteImage}
+                  onDeleteImage={(imageId, imageUrl) => {
+                    if (lightboxOwnerNoteIdRef.current !== activeNoteIdRef.current || currentLightboxImageIdRef.current !== imageId) return;
+                    void handleDeleteImage(imageId, imageUrl);
+                  }}
                   liveTextEnabled={liveTextEnabled}
                   liveTextHighlightAll={liveTextHighlightAll}
                   liveTextRetryToken={liveTextRetryToken}
@@ -7303,6 +7482,7 @@ export const QuickNoteWindow: React.FC = () => {
               previewTextContent={previewTextContent}
               officePreview={officePreview}
               onClose={() => {
+                filePreviewTargetRef.current = null;
                 setFilePreviewModal(null);
                 setIsPreviewFullscreen(false);
               }}

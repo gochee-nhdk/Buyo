@@ -1146,7 +1146,8 @@ async function runTests() {
       quickNoteSrc.includes('document.activeElement.blur()') &&
       imgEditorHeaderSrc.includes('flex flex-col gap-1.5 sm:grid sm:grid-cols-3') &&
       imgEditorModalSrc.includes('useMobileVisualViewport') &&
-      imgEditorModalSrc.includes('isMobileInline ? 190 : 120') &&
+      imgEditorModalSrc.includes('getInlineTextFrameGeometry') &&
+      imgEditorModalSrc.includes('getInlineTextToolbarGeometry') &&
       drawerSrc.includes('useMobileVisualViewport') &&
       dialogSrc.includes('useMobileVisualViewport') &&
       indexCssSrc.includes('bottom: calc(env(safe-area-inset-bottom, 0px) + 16px) !important;') &&
@@ -1184,9 +1185,9 @@ async function runTests() {
       poFolderBarSrc.includes('border-0 shadow-[0_1px_3px_rgba(15,23,42,0.06)]') &&
       !poFolderBarSrc.includes('border-dashed') &&
       quickNoteSrc.includes('(showCameraModal || hasOpenedCameraModal)') &&
-      cameraModalSrc.includes('closeCleanupTimerRef') &&
+      cameraModalSrc.includes('requestEpochRef') && cameraModalSrc.includes('stopStream()') && cameraModalSrc.includes('object-contain') &&
       cameraModalSrc.includes('border-0 shadow-fm-modal'),
-    '17.11 (Buyo 5-Point UI/Motion Polish): Canonical AppleSwitch in POFolderModal, borderless POFolderBar pills without urgent red dot, shortened Tạo PO CTA, and 120fps QuickNoteCameraModal exit animation locked'
+    '17.11 (Buyo 5-Point UI/Motion Polish): Canonical AppleSwitch in POFolderModal, borderless POFolderBar pills without urgent red dot, shortened Tạo PO CTA, and responsive QuickNoteCameraModal viewport and stale-stream cleanup locked'
   );
 
   const toastBaseBlock = indexCssSrc.match(/\.liquid-glass-macos27-toast\s*\{([\s\S]*?)\}/)?.[1] ?? '';

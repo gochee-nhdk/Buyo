@@ -74,7 +74,7 @@ describe('Buyo V7 Master Overhaul Regression Suite', () => {
   });
 
   describe('Phase 2: 60-120 FPS Always-On GPU Motion Unity', () => {
-    it('enforces zero transition-all, zero CSS layout transitions, and zero prefers-reduced-motion blocks', () => {
+    it('enforces zero transition-all, zero CSS layout transitions, and centralized system motion policy', () => {
       const layoutTransOffenders: string[] = [];
       const reducedMotionOffenders: string[] = [];
 
@@ -85,7 +85,7 @@ describe('Buyo V7 Master Overhaul Regression Suite', () => {
         }
         if (
           /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(content) ||
-          /matchMedia\(\s*['"]\(prefers-reduced-motion:\s*reduce\)['"]\s*\)/i.test(content) ||
+          (path.relative(srcDir, file).replace(/\\/g, '/') !== 'lib/reducedMotion.ts' && /matchMedia\(\s*['"]\(prefers-reduced-motion:\s*reduce\)['"]\s*\)/i.test(content)) ||
           /\bmotion-reduce:/.test(content)
         ) {
           reducedMotionOffenders.push(path.relative(srcDir, file));

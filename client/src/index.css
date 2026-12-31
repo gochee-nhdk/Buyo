@@ -1137,29 +1137,43 @@
     0 8px 18px -6px rgba(0, 0, 0, 0.42);
 }
 
-/* 1a-0. Canonical Apple 2027 Recessed Editable Input Well (Light & Dark) */
-.apple-input-recessed {
-  box-shadow:
-    inset 0 1px 2px rgba(15, 23, 42, 0.08),
-    inset 0 0 0 1px rgba(15, 23, 42, 0.09);
+/* 1a-0. Canonical editable field well. The shared focus class also opts in to
+   the idle hairline; callers no longer need to remember two separate classes.
+   Using an inset stroke instead of a physical border preserves existing field
+   height, content box, padding, and icon alignment. The legacy glass-input
+   search class already has a physical 1px border, so do not double its stroke. */
+.apple-input-recessed,
+.apple-input-focus {
+  --fm-field-stroke: rgba(15, 23, 42, 0.09);
+  --fm-field-stroke-hover: rgba(15, 23, 42, 0.14);
+  --fm-field-depth: rgba(15, 23, 42, 0.08);
+  --fm-field-depth-hover: rgba(15, 23, 42, 0.11);
+  --fm-field-invalid-stroke: rgba(255, 59, 48, 0.62);
+  --fm-field-invalid-halo: rgba(255, 59, 48, 0.18);
 }
 
-.apple-input-recessed:hover:not(:focus):not(:focus-within) {
-  box-shadow:
-    inset 0 1px 2px rgba(15, 23, 42, 0.11),
-    inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+/* Image editing and OCR tools stay dark even in the light app theme. */
+.dark .apple-input-recessed,
+.dark .apple-input-focus,
+.apple-input-on-dark {
+  --fm-field-stroke: rgba(255, 255, 255, 0.11);
+  --fm-field-stroke-hover: rgba(255, 255, 255, 0.17);
+  --fm-field-depth: rgba(0, 0, 0, 0.36);
+  --fm-field-depth-hover: rgba(0, 0, 0, 0.42);
+  --fm-field-invalid-stroke: rgba(255, 69, 58, 0.68);
+  --fm-field-invalid-halo: rgba(255, 69, 58, 0.24);
 }
 
-.dark .apple-input-recessed {
-  box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.36),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.11);
+.apple-input-recessed,
+.apple-input-focus:where(:not(.glass-input)) {
+  box-shadow: inset 0 1px 2px var(--fm-field-depth),
+    inset 0 0 0 1px var(--fm-field-stroke);
 }
 
-.dark .apple-input-recessed:hover:not(:focus):not(:focus-within) {
-  box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.42),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.17);
+.apple-input-recessed:hover:where(:not(:focus):not(:focus-within):not(:disabled):not([aria-disabled="true"]):not([aria-expanded="true"])),
+.apple-input-focus:hover:where(:not(.glass-input):not(:focus):not(:focus-within):not(:disabled):not([aria-disabled="true"]):not([aria-expanded="true"])) {
+  box-shadow: inset 0 1px 2px var(--fm-field-depth-hover),
+    inset 0 0 0 1px var(--fm-field-stroke-hover);
 }
 
 /* 1a-1. Canonical Apple 2027 Raised Clickable Chip vs Active Tint (Light & Dark) */
@@ -1207,22 +1221,28 @@
     background-color var(--motion-duration-hover) var(--motion-ease-smooth);
 }
 
+/* An open select/date trigger retains its ring while focus is in the portal. */
 .apple-input-focus:focus,
 .apple-input-focus:focus-within,
-.apple-input-focus:focus-within:hover {
+.apple-input-focus:focus-within:hover,
+.apple-input-focus[aria-expanded="true"]:not(:disabled) {
   box-shadow: var(--fm-focus-ring-shadow);
   outline: none;
   border-color: transparent;
 }
 
-.apple-input-focus[aria-invalid="true"]:focus,
-.apple-input-focus[aria-invalid="true"]:focus-within {
-  box-shadow: 0 0 0 1px rgba(255, 59, 48, 0.62), 0 0 0 4px rgba(255, 59, 48, 0.18);
+/* Keep validation visible at rest; do not replace an error ring with a neutral
+   inset shadow. Focus/open keeps the original wider error halo. */
+.apple-input-focus[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--fm-field-invalid-stroke),
+    0 0 0 2px var(--fm-field-invalid-halo);
 }
 
-.dark .apple-input-focus[aria-invalid="true"]:focus,
-.dark .apple-input-focus[aria-invalid="true"]:focus-within {
-  box-shadow: 0 0 0 1px rgba(255, 69, 58, 0.68), 0 0 0 4px rgba(255, 69, 58, 0.24);
+.apple-input-focus[aria-invalid="true"]:focus,
+.apple-input-focus[aria-invalid="true"]:focus-within,
+.apple-input-focus[aria-invalid="true"][aria-expanded="true"]:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--fm-field-invalid-stroke),
+    0 0 0 4px var(--fm-field-invalid-halo);
 }
 
 /* 1b. Inline Topbar Search Capsule 120fps Spring Slide-Out Width Modifier */
@@ -1369,8 +1389,8 @@
 /* 6. Solid-Surface Apple HIG Input Field (Zero Glass, Zero Alpha Overdraw) */
 .glass-input {
   background: var(--fm-surface-input);
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  box-shadow: inset 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  border: 1px solid var(--fm-field-stroke, rgba(15, 23, 42, 0.09));
+  box-shadow: inset 0 1px 2px 0 var(--fm-field-depth, rgba(15, 23, 42, 0.08));
   color: #1d1d1f;
   caret-color: var(--fm-focus-caret);
   transition:
@@ -1388,8 +1408,8 @@
 
 .dark .glass-input {
   background: var(--fm-surface-input);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 2px 0 rgba(0, 0, 0, 0.36);
+  border: 1px solid var(--fm-field-stroke, rgba(255, 255, 255, 0.11));
+  box-shadow: inset 0 1px 2px 0 var(--fm-field-depth, rgba(0, 0, 0, 0.36));
   color: #ffffff;
   caret-color: var(--fm-focus-caret);
 }
@@ -1400,6 +1420,12 @@
   box-shadow: var(--fm-focus-ring-shadow);
   outline: none;
 }
+
+.glass-input.apple-input-focus:hover:where(:not(:focus):not(:focus-within):not(:disabled):not([aria-disabled="true"])) {
+  border-color: var(--fm-field-stroke-hover);
+  box-shadow: inset 0 1px 2px var(--fm-field-depth-hover);
+}
+
 
 /* 8. Solid-Surface Apple HIG Button Surfaces (Zero Translucent Glass) */
 .glass-btn {
@@ -2402,9 +2428,52 @@
 }
 
 .apple-inline-text-enter {
-  animation: appleInlineTextEnter var(--motion-duration-popover) var(--motion-ease-spring) both;
+  animation: appleInlineTextEnter var(--motion-duration-popover) var(--motion-ease-spring) backwards;
   transform-origin: top left;
   backface-visibility: hidden;
+}
+
+/* Empty editor chrome is independent of the exported annotation typography. */
+.apple-inline-text-input[data-empty="true"] {
+  min-height: var(--inline-placeholder-line, 20px) !important;
+  filter: none !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 !important;
+  text-align: start !important;
+  text-transform: none !important;
+  text-decoration: none !important;
+}
+
+.apple-inline-text-input[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  font: 500 var(--inline-placeholder-font, 14px)/var(--inline-placeholder-line, 20px) system-ui, sans-serif;
+  color: #52657c;
+  background: rgba(255, 255, 255, 0.94);
+  padding-inline: 0.25em;
+  border-radius: 0.25em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  max-width: 100%;
+  width: max-content;
+  pointer-events: none;
+}
+
+@keyframes appleInlineTextExit {
+  from { opacity: 1; transform: scale3d(1, 1, 1); }
+  to { opacity: 0; transform: scale3d(0.94, 0.94, 1); }
+}
+
+.apple-inline-text-exit {
+  animation: appleInlineTextExit var(--motion-duration-exit) var(--motion-ease-exit) both !important;
+  transform-origin: center center;
+  pointer-events: none !important;
+  user-select: none !important;
+}
+.apple-inline-text-exit *, .apple-inline-text-exit *::before {
+  animation: none !important;
+  pointer-events: none !important;
 }
 
 /* Apple Floating Side Inspector Spring Motion (Desktop: slide from right, Mobile: slide from bottom) */
@@ -3138,6 +3207,20 @@ summary:focus-visible,
   }
 }
 
+/* The transient snapshot is in a clipped sibling layer, never in saved HTML. */
+.apple-note-media-vanish-ghost {
+  transition: none !important;
+  transform: none;
+  opacity: 1;
+  user-select: none;
+  pointer-events: none !important;
+}
+.apple-note-media-vanish-ghost .apple-img-delete-btn,
+.apple-note-media-vanish-ghost .apple-file-attachment-actions {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 /* GPU-composited Apple Image Vanish / Dissolve Animation */
 @keyframes appleImageVanish {
   0% {
@@ -3154,10 +3237,10 @@ summary:focus-visible,
   }
 }
 
-.apple-img-wrapper.apple-img-vanishing {
+.apple-img-vanishing {
   pointer-events: none !important;
   transform-origin: center center;
-  animation: appleImageVanish 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  animation: appleImageVanish var(--motion-duration-spatial) var(--motion-ease-exit) var(--note-media-vanish-delay, 0ms) both;
 }
 
 .apple-img-wrapper.apple-img-vanishing .apple-img-delete-btn {
@@ -3185,7 +3268,7 @@ summary:focus-visible,
 .apple-file-attachment.apple-file-vanishing {
   pointer-events: none !important;
   transform-origin: center center;
-  animation: appleFileVanish 240ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  animation: appleFileVanish var(--motion-duration-spatial) var(--motion-ease-exit) var(--note-media-vanish-delay, 0ms) both;
 }
 
 .apple-file-attachment.apple-file-vanishing .apple-file-attachment-actions {
@@ -4772,13 +4855,29 @@ a,
 /* ==========================================================================
    Low-Power Mode ("Chế độ máy yếu") - Disable ALL animations/motion, backdrop-filter & ambient orbs for maximum speed
    ========================================================================== */
+html[data-low-power="true"],
 html[data-low-power="true"] *,
 html[data-low-power="true"] *::before,
-html[data-low-power="true"] *::after {
+html[data-low-power="true"] *::after,
+html[data-reduced-motion="true"],
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
   animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
   scroll-behavior: auto !important;
+}
+
+/* A change to the system preference during a theme iris must also shorten
+   native View Transition pseudo-element animations. */
+html[data-reduced-motion="true"]::view-transition-group(*),
+html[data-reduced-motion="true"]::view-transition-old(*),
+html[data-reduced-motion="true"]::view-transition-new(*) {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
 }
 
 html[data-low-power="true"] .apple-continuous-spin,
@@ -4791,6 +4890,7 @@ html[data-low-power="true"] .animate-spin {
   transform-origin: center center;
 }
 
+html[data-reduced-motion="true"] .ambient-canvas-mesh,
 html[data-low-power="true"] .ambient-canvas-mesh {
   display: none !important;
 }
@@ -4868,6 +4968,26 @@ html.dark[data-low-power="true"] .sticky-liquid-header {
 
 /* Windows High Contrast / Forced Colors accessibility support (MDN Baseline) */
 @media (forced-colors: active) {
+  /* Forced-colors mode may suppress box-shadow entirely. Retain a system
+     color outline without changing layout, including compound field wells. */
+  .apple-input-recessed,
+  .apple-input-focus {
+    outline: 1px solid CanvasText !important;
+    outline-offset: -1px !important;
+  }
+
+  .apple-input-focus:disabled,
+  .apple-input-focus[aria-disabled="true"] {
+    outline-color: GrayText !important;
+  }
+
+  .apple-input-focus:focus,
+  .apple-input-focus:focus-within,
+  .apple-input-focus[aria-expanded="true"]:not(:disabled) {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+
   .fm-primary-pill-surface,
   .fm-tinted-pill-surface,
   .fm-danger-pill-surface,
@@ -5000,6 +5120,7 @@ label {
   animation: appleBadgePop var(--motion-duration-modal) var(--motion-ease-bounce) both;
 }
 
+html[data-reduced-motion="true"] .apple-badge-pop,
 html[data-low-power="true"] .apple-badge-pop {
   animation: none;
 }

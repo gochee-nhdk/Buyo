@@ -13,6 +13,7 @@ import { persistentStorage, StorageStatus } from '@/services/storage/persistentS
 import { autoBackupManager } from '@/services/autoBackupManager';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { useDirectionalTab } from '@/lib/motion';
+import { getMotionScrollBehavior } from '@/lib/reducedMotion';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { BackupTab, type WorkspaceCounts } from './components/BackupTab';
 import { CompanyProfileTab } from './components/CompanyProfileTab';
@@ -71,7 +72,7 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
     const container = tabScrollRef.current;
     if (!container) return;
     const activeBtn = container.querySelector<HTMLElement>('[aria-selected="true"]');
-    activeBtn?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    activeBtn?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: getMotionScrollBehavior() });
   }, [activeTab]);
 
   const handleTabChange = useCallback(

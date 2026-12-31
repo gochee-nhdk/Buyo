@@ -810,7 +810,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                       onChange={(e) => setManagerSearch(e.target.value)}
                       placeholder="Tìm thư mục..."
                       aria-label="Tìm thư mục"
-                      className="w-full h-9 pl-8 pr-3 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border-0 focus:bg-[#ededf0] dark:focus:bg-[#363638] focus-visible:ring-2 focus-visible:ring-[#0071e3]/35 outline-none text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] transition-colors duration-micro"
+                      className="w-full h-9 pl-8 pr-3 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border-0 focus:bg-[#ededf0] dark:focus:bg-[#363638] apple-input-focus outline-none text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] transition-colors duration-micro"
                     />
                   </div>
                 </div>
