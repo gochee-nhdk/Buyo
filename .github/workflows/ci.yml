@@ -54,6 +54,9 @@ jobs:
       - name: Real Browser UX Regression Gate (local built app)
         run: node scripts/browser-smoke.mjs
 
+      - name: Photo Booth synthetic camera regression (desktop and touch)
+        run: node scripts/photo-booth-browser.mjs
+
       - name: Install Gitleaks (pinned and verified)
         run: |
           set -euo pipefail

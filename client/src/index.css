@@ -3800,6 +3800,19 @@ summary:focus-visible,
 .camera-shutter-bounce {
   animation: cameraShutterBounce var(--motion-duration-spatial) var(--motion-ease-spring) both;
 }
+/* Studio cards/countdown use tokenized compositor feedback without animating
+ * the viewfinder layout. The shared motion policy also covers these effects. */
+@keyframes photoBoothRailEnter {
+  from { opacity: .55; transform: translate3d(5px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.photo-booth-rail-enter { animation: photoBoothRailEnter var(--motion-duration-popover) var(--motion-ease-fluid) both; }
+@keyframes photoBoothCountdown {
+  from { opacity: .45; transform: scale3d(.88,.88,1); }
+  to { opacity: 1; transform: scale3d(1,1,1); }
+}
+.photo-booth-countdown { animation: photoBoothCountdown var(--motion-duration-popover) var(--motion-ease-spring) both; }
+
 
 @keyframes appleContinuousSpin {
   from {

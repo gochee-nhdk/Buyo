@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { boothLayout, composePhotoBooth, polishPortrait, runPhotoBooth } from './photoBooth';
+import { boothBounded, boothLayout, composePhotoBooth, polishPortrait, runPhotoBooth } from './photoBooth';
+import { balanceBoothPixels, denoiseBoothPixels, processBoothPixels } from './photoBoothPixels';
+import { BOOTH_LAYOUTS, BOOTH_FRAMES_STYLES, BOOTH_FILMS, applyBoothFilm, boothFilmCss, DEFAULT_BOOTH_DESIGN } from './photoBoothDesign';
 import { CAMERA_MAX_EDGE, CAMERA_MAX_PIXELS } from './cameraCapture';
 
 describe('Photo Booth geometry and cancellation', () => {
@@ -98,5 +100,140 @@ describe('Photo Booth strip encoding', () => {
       expect(close).toHaveBeenCalledOnce();expect(draw).not.toHaveBeenCalled();expect(toBlob).not.toHaveBeenCalled();
       expect(canvas.width).toBe(0);expect(canvas.height).toBe(0);
     } finally {vi.unstubAllGlobals();}
+  });
+});
+
+describe('Studio designs',()=>{
+  it('supports six layouts, nine frames and eleven distinct film choices',()=>{
+    expect(BOOTH_LAYOUTS).toHaveLength(6);expect(BOOTH_FRAMES_STYLES).toHaveLength(9);expect(BOOTH_FILMS).toHaveLength(11);
+    expect(new Set(BOOTH_FILMS.map(f=>boothFilmCss(f.id))).size).toBe(11);
+  });
+  it('fits every frame/layout combination in the safe output geometry in portrait and landscape',()=>{
+    for(const layout of BOOTH_LAYOUTS)for(const frame of BOOTH_FRAMES_STYLES)for(const source of [{width:2560,height:1920},{width:720,height:1280}]){
+      const sizes=Array.from({length:layout.count},()=>source);
+      const result=boothLayout(sizes,{layout:layout.id,frame:frame.id,film:'natural'});
+      expect(result.cells).toHaveLength(layout.count);
+      expect(result.width).toBeLessThanOrEqual(CAMERA_MAX_EDGE);
+      expect(result.height).toBeLessThanOrEqual(CAMERA_MAX_EDGE);
+      expect(result.width*result.height).toBeLessThanOrEqual(CAMERA_MAX_PIXELS);
+      result.cells.forEach((cell,index)=>{
+        expect(cell.left+cell.width).toBeLessThanOrEqual(result.width);
+        expect(cell.top+cell.height+result.footer).toBeLessThanOrEqual(result.height);
+        expect(cell.width).toBeLessThanOrEqual(source.width);
+        for(const other of result.cells.slice(0,index)){
+          expect(cell.left>=other.left+other.width||cell.top>=other.top+other.height||other.left>=cell.left+cell.width||other.top>=cell.top+cell.height).toBe(true);
+        }
+      });
+    }
+  });
+  it('preserves opacity, natural original, and produces a neutral monochrome conversion',()=>{
+    const source=new Uint8ClampedArray([200,140,90,255,10,20,230,0]);
+    const natural=source.slice();applyBoothFilm(natural,'natural');expect(natural).toEqual(source);
+    const mono=source.slice();applyBoothFilm(mono,'mono');expect(mono[0]).toBe(mono[1]);expect(mono[1]).toBe(mono[2]);
+    expect(mono.slice(4)).toEqual(source.slice(4));expect(mono[3]).toBe(255);
+    const warm=source.slice();applyBoothFilm(warm,'golden');expect(warm).not.toEqual(source);expect(warm[3]).toBe(255);
+  });
+  it('uses the same pixel pipeline for worker and supported local fallback',()=>{
+    const pixels=new Uint8ClampedArray([230,120,80,255,1,2,3,0]);
+    const result=processBoothPixels(pixels,{width:2,height:1,portrait:true,sharpen:true,film:'mono'});
+    expect(result.changed).toBe(true);expect(result.sharpened).toBe(false);
+    expect(pixels[0]).toBe(pixels[1]);expect(pixels[1]).toBe(pixels[2]);expect(pixels.slice(4)).toEqual(new Uint8ClampedArray([1,2,3,0]));
+  });
+  it('times out a hung capture and clears the timer',async()=>{
+    vi.useFakeTimers();try{
+      const abort=new AbortController();
+      const pending=boothBounded(new Promise(()=>{}),abort.signal,3000);
+      const rejected=expect(pending).rejects.toThrow('timed out');
+      await vi.advanceTimersByTimeAsync(3000);await rejected;expect(vi.getTimerCount()).toBe(0);
+    }finally{vi.useRealTimers();}
+  });
+  it('takes exactly the chosen count and never more',async()=>{
+    vi.useFakeTimers();try{
+      const shot=vi.fn(async()=>1);
+      const p=runPhotoBooth(new AbortController().signal,shot,()=>{},4);
+      await vi.advanceTimersByTimeAsync(12000);
+      expect(await p).toHaveLength(4);expect(shot).toHaveBeenCalledTimes(4);
+      expect(DEFAULT_BOOTH_DESIGN.layout).toBe('strip-3');
+    }finally{vi.useRealTimers();}
+  });
+});
+
+describe('Edge-preserving shadow noise reduction',()=>{
+  const width=64,height=48;
+  function noisy(){
+    const p=new Uint8ClampedArray(width*height*4);
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      const base=x<width/2?74:180,noise=((Math.imul(x+1,71)^Math.imul(y+3,91))%13)-6;
+      p.set([base+noise,base+noise,base+noise,255],(y*width+x)*4);
+    }return p;
+  }
+  function shadowMse(p:Uint8ClampedArray){
+    let squared=0,n=0;
+    for(let y=2;y<height-2;y++)for(let x=2;x<width/2-2;x++){squared+=(p[(y*width+x)*4]-74)**2;n++;}
+    return squared/n;
+  }
+  it('reduces known synthetic low-light noise without blurring the steep step edge',()=>{
+    const p=noisy(),before=p.slice(),mse0=shadowMse(p);
+    expect(denoiseBoothPixels(p,width,height)).toBe(true);
+    expect(shadowMse(p)).toBeLessThan(mse0*.8);
+    for(let y=1;y<height-1;y++)for(const x of [width/2-1,width/2]){
+      const i=(y*width+x)*4;expect(p.slice(i,i+4)).toEqual(before.slice(i,i+4));
+    }
+  });
+  it('the full sharpen/denoise chain still reduces overall shadow noise',()=>{
+    const p=noisy(),mse0=shadowMse(p);
+    const result=processBoothPixels(p,{width,height,portrait:false,sharpen:true,film:'natural'});
+    expect(result.denoised).toBe(true);
+    expect(shadowMse(p)).toBeLessThan(mse0);
+  });
+  it('leaves flat regions, high-contrast detail and alpha unchanged',()=>{
+    const p=new Uint8ClampedArray(16*16*4);
+    for(let i=0;i<p.length;i+=4)p.set([90,90,90,255],i);
+    p.set([250,250,250,255],(8*16+8)*4);
+    p.set([100,65,155,120],(3*16+3)*4);
+    const before=p.slice();
+    expect(denoiseBoothPixels(p,16,16)).toBe(false);
+    expect(p).toEqual(before);
+  });
+});
+
+it('runs a selected countdown for each exposure without drift from the prior capture',async()=>{
+  vi.useFakeTimers();
+  try{
+    const captures:number[]=[];
+    const p=runPhotoBooth(new AbortController().signal,async()=>{captures.push(Date.now());return captures.length;},()=>{},3,2);
+    await vi.advanceTimersByTimeAsync(1999);expect(captures).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(4001);expect(await p).toEqual([1,2,3]);
+    expect(captures[1]-captures[0]).toBe(2000);expect(captures[2]-captures[1]).toBe(2000);
+  }finally{vi.useRealTimers();}
+});
+
+describe('Subtle automatic scene balance',()=>{
+  it('lifts a genuinely dark frame without raising pure black or changing alpha',()=>{
+    const p=new Uint8ClampedArray(16*16*4);
+    for(let i=0;i<p.length;i+=4)p.set([44,40,37,255],i);
+    p.set([0,0,0,255],0);p.set([20,20,20,120],4);
+    expect(balanceBoothPixels(p,16,16)).toBe(true);
+    expect(p[8]).toBeGreaterThan(44);expect(p[8]).toBeLessThanOrEqual(51);
+    expect(p.slice(0,8)).toEqual(new Uint8ClampedArray([0,0,0,255,20,20,20,120]));
+  });
+  it('leaves correctly exposed neutral or saturated scenes unchanged',()=>{
+    for(const rgb of [[150,150,150,255],[224,94,33,255]]){
+      const p=new Uint8ClampedArray(16*16*4);
+      for(let i=0;i<p.length;i+=4)p.set(rgb,i);
+      const orig=p.slice();expect(balanceBoothPixels(p,16,16)).toBe(false);expect(p).toEqual(orig);
+    }
+  });
+  it('corrects only a limited cast with enough neutral evidence, protecting saturated colors',()=>{
+    const p=new Uint8ClampedArray(16*16*4);
+    for(let i=0;i<256;i++){
+      const v=80+(i%16)*6;
+      p.set([v+8,v,v-8,255],i*4);
+    }
+    p.set([215,89,32,255],0);
+    const prior=p.slice();
+    expect(balanceBoothPixels(p,16,16)).toBe(true);
+    expect(p[4]-p[6]).toBeLessThan(prior[4]-prior[6]);
+    expect(p.slice(0,4)).toEqual(prior.slice(0,4));
   });
 });
