@@ -8,6 +8,9 @@ export const BOOTH_COUNTDOWN_CHOICES = [2,3,5,8,10] as const;
 export type BoothCountdown = typeof BOOTH_COUNTDOWN_CHOICES[number];
 const cancelled = () => new DOMException('Photo Booth cancelled', 'AbortError');
 const check = (signal: AbortSignal) => { if (signal.aborted) throw cancelled(); };
+class BoothOperationTimeoutError extends Error {
+  constructor() { super('Photo Booth operation timed out'); this.name = 'BoothOperationTimeoutError'; }
+}
 
 /** Rejects cancelled or stalled browser tasks immediately and never leaves a
  * pending timer. Optional late-resource disposal closes a bitmap after abort. */
@@ -21,7 +24,7 @@ export function boothBounded<T>(task: Promise<T>, signal: AbortSignal, ms: numbe
     task.then(value=>{if(done){disposeLate?.(value);return;}done=true;clean();resolve(value);},fail);
     if(signal.aborted){abort();return;}
     signal.addEventListener('abort',abort,{once:true});
-    timer=setTimeout(()=>fail(new Error('Photo Booth operation timed out')),ms);
+    timer=setTimeout(()=>fail(new BoothOperationTimeoutError()),ms);
   });
 }
 
@@ -34,22 +37,56 @@ export function boothPause(signal: AbortSignal, milliseconds: number) {
   });
 }
 
-/** A single sequential session; each shot follows a visible configurable countdown. */
+export interface PhotoBoothSessionOptions<T> {
+  /** Previously completed exposures from this same session, in order. */
+  initialFrames?: readonly T[];
+  /** Called after each successful new exposure, with its zero-based index. */
+  onFrame?: (frame: T, index: number) => void;
+  /** Explicit opt-in to a single retry per exposure, after a new countdown.
+   * Never called for cancellation or an unconfirmed operation timeout. */
+  shouldRetry?: (error: unknown, index: number, attempt: number) => boolean;
+}
+
+/** A single sequential session; each shot follows a visible configurable
+ * countdown. Completed exposures survive a later recoverable failure in the
+ * caller's session. No overlapping or speculative captures are performed. */
 export async function runPhotoBooth<T>(signal: AbortSignal, capture: () => Promise<T>,
-  progress: (shot: number, remaining: number) => void, count: number = BOOTH_FRAMES, countdown: BoothCountdown = BOOTH_COUNTDOWN): Promise<T[]> {
+  progress: (shot: number, remaining: number) => void, count: number = BOOTH_FRAMES, countdown: BoothCountdown = BOOTH_COUNTDOWN,
+  options: PhotoBoothSessionOptions<T> = {}): Promise<T[]> {
   if (![3,4,6].includes(count)) throw new Error('Unsupported Photo Booth layout');
   if (!BOOTH_COUNTDOWN_CHOICES.includes(countdown)) throw new Error('Unsupported Photo Booth countdown');
-  const frames: T[] = [];
-  for (let index = 0; index < count; index++) {
-    for (let remaining = countdown; remaining > 0; remaining--) {
+  const frames: T[] = [...(options.initialFrames ?? [])];
+  if (frames.length > count) throw new Error('Photo Booth has too many initial frames');
+  check(signal);
+  for (let index = frames.length; index < count; index++) {
+    let attempt = 1;
+    for (;;) {
+      for (let remaining = countdown; remaining > 0; remaining--) {
+        check(signal);
+        progress(index + 1, remaining);
+        await boothPause(signal, 1000);
+      }
       check(signal);
-      progress(index + 1, remaining);
-      await boothPause(signal, 1000);
+      progress(index + 1, 0);
+      let captured: T;
+      try {
+        check(signal);
+        captured = await boothBounded(capture(), signal, 16000);
+        check(signal);
+      } catch (error) {
+        check(signal);
+        if (attempt === 1 && !(error instanceof BoothOperationTimeoutError) &&
+            !(error instanceof Error && error.name === 'AbortError') &&
+            options.shouldRetry?.(error, index, attempt)) {
+          attempt++;
+          continue;
+        }
+        throw error;
+      }
+      frames.push(captured);
+      options.onFrame?.(captured, index);
+      break;
     }
-    check(signal);
-    progress(index + 1, 0);
-    frames.push(await boothBounded(capture(), signal, 16000));
-    check(signal);
   }
   return frames;
 }

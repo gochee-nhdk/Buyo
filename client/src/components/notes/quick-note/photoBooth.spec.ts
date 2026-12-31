@@ -237,3 +237,45 @@ describe('Subtle automatic scene balance',()=>{
     expect(p.slice(0,4)).toEqual(prior.slice(0,4));
   });
 });
+
+describe('Photo Booth failed-shot recovery',()=>{
+  it('retains each completed exposure, resumes at shot three and never repeats the first two',async()=>{
+    vi.useFakeTimers();try{
+      const retained:number[]=[];const fail=vi.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(2).mockRejectedValueOnce(new Error('frame unavailable'));
+      const progress=vi.fn();
+      const first=runPhotoBooth(new AbortController().signal,fail,progress,6,5,{onFrame:(frame,index)=>{expect(index).toBe(retained.length);retained.push(frame);}});
+      const rejection=expect(first).rejects.toThrow('frame unavailable');
+      await vi.advanceTimersByTimeAsync(15000);await rejection;
+      expect(retained).toEqual([1,2]);expect(fail).toHaveBeenCalledTimes(3);
+      const resume=vi.fn().mockResolvedValueOnce(3).mockResolvedValueOnce(4).mockResolvedValueOnce(5).mockResolvedValueOnce(6);
+      progress.mockClear();
+      const second=runPhotoBooth(new AbortController().signal,resume,progress,6,5,{initialFrames:retained,onFrame:(frame,index)=>{expect(index).toBe(retained.length);retained.push(frame);}});
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(await second).toEqual([1,2,3,4,5,6]);expect(retained).toEqual([1,2,3,4,5,6]);
+      expect(progress.mock.calls[0]).toEqual([3,5]);expect(resume).toHaveBeenCalledTimes(4);
+      expect(vi.getTimerCount()).toBe(0);
+    }finally{vi.useRealTimers();}
+  });
+  it('only retries an explicitly approved error, with a full new countdown and one completed frame',async()=>{
+    vi.useFakeTimers();try{
+      const capture=vi.fn().mockRejectedValueOnce(new Error('frame unavailable')).mockResolvedValueOnce(3);
+      const retry=vi.fn(()=>true),progress=vi.fn(),onFrame=vi.fn();
+      const pending=runPhotoBooth(new AbortController().signal,capture,progress,3,2,{initialFrames:[1,2],shouldRetry:retry,onFrame});
+      await vi.advanceTimersByTimeAsync(2000);expect(capture).toHaveBeenCalledTimes(1);expect(onFrame).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1999);expect(capture).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);expect(await pending).toEqual([1,2,3]);
+      expect(retry).toHaveBeenCalledTimes(1);expect(retry.mock.calls[0][1]).toBe(2);
+      expect(progress.mock.calls).toEqual([[3,2],[3,1],[3,0],[3,2],[3,1],[3,0]]);
+      expect(onFrame).toHaveBeenCalledExactlyOnceWith(3,2);
+    }finally{vi.useRealTimers();}
+  });
+  it('never retries a timed out hardware operation even if the caller asks',async()=>{
+    vi.useFakeTimers();try{
+      const capture=vi.fn(()=>new Promise<number>(()=>{})),retry=vi.fn(()=>true),onFrame=vi.fn();
+      const pending=runPhotoBooth(new AbortController().signal,capture,()=>{},3,2,{shouldRetry:retry,onFrame});
+      const rejection=expect(pending).rejects.toThrow('timed out');
+      await vi.advanceTimersByTimeAsync(18000);await rejection;
+      expect(capture).toHaveBeenCalledOnce();expect(onFrame).not.toHaveBeenCalled();expect(retry).not.toHaveBeenCalled();expect(vi.getTimerCount()).toBe(0);
+    }finally{vi.useRealTimers();}
+  });
+});

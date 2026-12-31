@@ -1,3 +1,4 @@
+import { applyBoothFilm, type BoothFilmId } from './photoBoothDesign';
 /** Bounds are shared by capture and Note insertion. Keeping each axis below
  * 3840px allows the existing safe raster passthrough, avoiding a second encode. */
 export const CAMERA_MAX_EDGE = 3839;
@@ -201,37 +202,151 @@ const toJpegBlob = (canvas: HTMLCanvasElement, quality: number) =>
     }catch(error){settled=true;clearTimeout(timer);reject(error);}
   });
 
-/** Capture only a newly presented live frame. Detect a frozen/paused stream
- * instead of producing several copies of a frame. Older Safari versions use
- * media time with a bounded polling fallback, not a high-frequency render loop. */
-export function waitForFreshCameraFrame(video: HTMLVideoElement, signal: AbortSignal, lastTime = -Infinity, timeoutMs = 2500): Promise<number> {
+type CameraFrameEvidence = {
+  marker: number;
+  mediaTime?: number;
+  presented?: number;
+};
+const lastCameraFrameEvidence = new WeakMap<HTMLVideoElement, CameraFrameEvidence>();
+const finiteFrameValue = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+
+/** Playback counters are optional. Prefer actually presented/decoded frames
+ * when exposed, but don't mistake a zero-only implementation for evidence. */
+function readCameraFrameCount(video: HTMLVideoElement): number | undefined {
+  try {
+    const quality = video.getVideoPlaybackQuality?.();
+    const total = finiteFrameValue(quality?.totalVideoFrames);
+    const dropped = finiteFrameValue(quality?.droppedVideoFrames);
+    if (total !== undefined && dropped !== undefined && total > dropped) return total - dropped;
+  } catch { /* Safari versions may expose a throwing implementation. */ }
+  try {
+    const decoded = finiteFrameValue((video as HTMLVideoElement & { webkitDecodedFrameCount?: number }).webkitDecodedFrameCount);
+    return decoded && decoded > 0 ? decoded : undefined;
+  } catch { return undefined; }
+}
+
+/** Capture only a newly presented live frame. Safari can expose
+ * requestVideoFrameCallback while callbacks stop firing or media timestamps
+ * repeat. Run a delayed bounded fallback even when that API exists. Compare
+ * each clock only against its OWN previous values: video.currentTime and
+ * callback mediaTime may differ in origin/precision on MediaStream elements.
+ * No wall-clock or fabricated frame time is accepted as evidence. */
+export function waitForFreshCameraFrame(video: HTMLVideoElement, signal: AbortSignal, lastTime = -Infinity, timeoutMs = 3500): Promise<number> {
   return new Promise((resolve,reject)=>{
     let done=false, handle:number|null=null, poll:ReturnType<typeof setTimeout>|null=null;
-    const ready=()=>video.readyState>=2 && video.videoWidth>0 && video.videoHeight>0;
-    const cleanup=()=>{clearTimeout(timer);if(poll!==null)clearTimeout(poll);if(handle!==null)video.cancelVideoFrameCallback?.(handle);signal.removeEventListener('abort',abort);};
-    const finish=(time:number)=>{if(done)return;done=true;cleanup();resolve(time);};
+    const prior=lastCameraFrameEvidence.get(video);
+    const previous=Number.isFinite(lastTime) && prior?.marker===lastTime ? prior : undefined;
+    // Explicit -Infinity starts a new camera session and resets evidence.
+    if (!Number.isFinite(lastTime)) lastCameraFrameEvidence.delete(video);
+    let initialClock=finiteFrameValue(video.currentTime);
+    let initialCount=readCameraFrameCount(video);
+    let observedMedia=previous?.mediaTime ?? (previous ? undefined : finiteFrameValue(lastTime));
+    let observedPresented=previous?.presented;
+    let probe: HTMLCanvasElement | null=null, sample: Uint8ClampedArray | undefined;
+    let probeDisabled=false, pollingTicks=0;
+    const probeStart=Date.now()+900;
+    // A tiny optional local pixel probe is the final fallback for WebKit
+    // versions where both counters and media clock can freeze while the live
+    // preview still visibly changes. Keep no full-resolution frame or data URI.
+    const sampleChanged=()=>{
+      if(probeDisabled || typeof document==='undefined')return false;
+      try{
+        if(!probe){probe=document.createElement('canvas');probe.width=16;probe.height=12;}
+        const ctx=probe.getContext('2d',{willReadFrequently:true});
+        if(!ctx){probeDisabled=true;return false;}
+        ctx.drawImage(video,0,0,16,12);
+        const next=ctx.getImageData(0,0,16,12).data;
+        let differences=0;
+        if(sample && sample.length===next.length){
+          for(let i=0;i<next.length;i+=4){
+            if(Math.abs(next[i]-sample[i])+Math.abs(next[i+1]-sample[i+1])+Math.abs(next[i+2]-sample[i+2])>=6)differences++;
+          }
+        }
+        sample=next;
+        // A difference in at least three downsampled pixels is actual visual
+        // evidence rather than a timestamp assertion or single-pixel jitter.
+        return differences>=3;
+      }catch{probeDisabled=true;return false;}
+    };
+    const ready=()=>video.readyState>=2 && video.videoWidth>0 && video.videoHeight>0 && video.paused!==true && video.ended!==true;
+    const cleanup=()=>{
+      clearTimeout(timer);
+      if(poll!==null)clearTimeout(poll);
+      if(handle!==null)try{video.cancelVideoFrameCallback?.(handle);}catch{/* optional browser API */}
+      sample=undefined;
+      if(probe){probe.width=0;probe.height=0;probe=null;}
+      signal.removeEventListener('abort',abort);
+    };
+    const finish=(marker:number)=>{
+      if(done)return;done=true;
+      lastCameraFrameEvidence.set(video,{marker,mediaTime:observedMedia,presented:observedPresented});
+      cleanup();resolve(marker);
+    };
     const fail=(error:unknown)=>{if(done)return;done=true;cleanup();reject(error);};
     const abort=()=>fail(new DOMException('Camera frame cancelled','AbortError'));
     const timer=setTimeout(()=>fail(new Error('Camera video frame timed out')),timeoutMs);
     if(signal.aborted){abort();return;}
     signal.addEventListener('abort',abort,{once:true});
-    const schedule=()=>{
+
+    const pollFrame=()=>{
+      poll=null;
       if(done)return;
-      if(typeof video.requestVideoFrameCallback==='function'){
-        try{
-          handle=video.requestVideoFrameCallback((_now,meta)=>{
-            handle=null;
-            if(ready()&&meta.mediaTime>lastTime)finish(meta.mediaTime);else schedule();
-          });
-        }catch(error){fail(error);}
-      } else {
-        const time=video.currentTime;
-        // Synthetic/mock video elements may not expose a media clock.
-        if(ready()&&(!Number.isFinite(time)||time>lastTime))finish(Number.isFinite(time)?time:Date.now());
-        else poll=setTimeout(schedule,80);
+      const clock=finiteFrameValue(video.currentTime);
+      const count=readCameraFrameCount(video);
+      if(ready()){
+        // An increasing presented/decoded count proves a fresh presentation.
+        if(count!==undefined && initialCount!==undefined && count>initialCount){
+          finish(clock ?? observedMedia ?? count);return;
+        }
+        // If a real counter is available but frozen, do not treat a running
+        // media clock alone as a fresh picture. Without counters, require an
+        // actual positive clock advance since THIS wait began.
+        if(initialCount===undefined && count===undefined && clock!==undefined &&
+          initialClock!==undefined && clock>initialClock){
+          finish(clock);return;
+        }
+        // Probe at most every third poll (~240ms), after ordinary evidence
+        // has had time to arrive. Never sample a paused or unavailable video.
+        if(Date.now()>=probeStart && (pollingTicks++%3)===0 && sampleChanged()){
+          // A marker is opaque to the next wait; pixel evidence is verified
+          // independently of any missing or frozen timestamp.
+          finish(clock ?? observedMedia ?? previous?.marker ?? 0);return;
+        }
       }
+      // A stream clock/counter can legitimately reset on Safari. Wait for
+      // subsequent positive progression rather than using the old origin.
+      if(clock!==undefined && (initialClock===undefined || clock<initialClock))initialClock=clock;
+      if(count!==undefined && (initialCount===undefined || count<initialCount))initialCount=count;
+      poll=setTimeout(pollFrame,80);
     };
-    schedule();
+    const schedule=()=>{
+      if(done || typeof video.requestVideoFrameCallback!=='function')return;
+      try{
+        handle=video.requestVideoFrameCallback((_now,meta)=>{
+          handle=null;
+          if(done)return;
+          const media=finiteFrameValue(meta.mediaTime);
+          const presented=finiteFrameValue(meta.presentedFrames);
+          const mediaAdvanced=media!==undefined && (observedMedia===undefined || media>observedMedia);
+          const presentedAdvanced=presented!==undefined && observedPresented!==undefined && presented>observedPresented;
+          // Record the next baseline even if the stream has reset its clock.
+          // A repeated callback alone is not positive evidence.
+          if(media!==undefined)observedMedia=media;
+          if(presented!==undefined)observedPresented=presented;
+          if(ready() && (mediaAdvanced || presentedAdvanced)){
+            finish(media ?? finiteFrameValue(video.currentTime) ?? presented!);return;
+          }
+          schedule();
+        });
+      }catch{/* callback API can fail on a live Safari stream; polling persists */}
+    };
+    if(typeof video.requestVideoFrameCallback==='function'){
+      schedule();
+      if(!done)poll=setTimeout(pollFrame,350);
+    }else{
+      poll=setTimeout(pollFrame,80);
+    }
   });
 }
 
@@ -244,6 +359,7 @@ async function encodeFrame(
   isCurrent: () => boolean,
   maxPixels?: number,
   maxBytes: number = CAMERA_MAX_BYTES,
+  film: BoothFilmId = 'natural',
 ): Promise<CameraCaptureResult> {
   const size = getBoundedCameraSize(crop.width, crop.height, maxPixels);
   const canvas = document.createElement('canvas');
@@ -272,6 +388,13 @@ async function encodeFrame(
         sharpened = false;
       }
     }
+    const applySelectedFilm = () => {
+      if (film === 'natural') return;
+      const pixels = ctx.getImageData(0, 0, size.width, size.height);
+      applyBoothFilm(pixels.data, film);
+      ctx.putImageData(pixels, 0, 0);
+    };
+    applySelectedFilm();
     isCurrentOrThrow(isCurrent);
     let blob: Blob;
     try {
@@ -281,6 +404,7 @@ async function encodeFrame(
       // Recover an unmodified frame if optional enhancement cannot encode.
       drawOriginal();
       sharpened = false;
+      applySelectedFilm();
       blob = await toJpegBlob(canvas, 0.97);
     }
     isCurrentOrThrow(isCurrent);
@@ -349,9 +473,9 @@ async function takeBoundedStill(plan: StillCameraPlan, settings: CameraPhotoSett
 export async function captureNoteCameraPhoto(
   video: HTMLVideoElement,
   still: StillCameraPlan | null,
-  options: { mirror: boolean; sharpen: boolean; flash: boolean; isCurrent: () => boolean; maxPixels?: number; maxBytes?: number },
+  options: { mirror: boolean; sharpen: boolean; flash: boolean; isCurrent: () => boolean; maxPixels?: number; maxBytes?: number; film?: BoothFilmId },
 ): Promise<CameraCaptureResult> {
-  const { mirror, sharpen, flash, isCurrent, maxPixels, maxBytes = CAMERA_MAX_BYTES } = options;
+  const { mirror, sharpen, flash, isCurrent, maxPixels, maxBytes = CAMERA_MAX_BYTES, film = 'natural' } = options;
   const preview = { width: video.videoWidth, height: video.videoHeight };
   if (video.readyState < 2 || !positive(preview.width) || !positive(preview.height)) throw new Error('Camera not ready');
   isCurrentOrThrow(isCurrent);
@@ -371,12 +495,12 @@ export async function captureNoteCameraPhoto(
       if (!crop) throw new Error('Native still orientation differs from the preview');
       const size = getBoundedCameraSize(crop.width, crop.height, maxPixels);
       const isExact = crop.left === 0 && crop.top === 0 && size.width === bitmap.width && size.height === bitmap.height;
-      if (!mirror && isExact && original.size<=maxBytes && /^(image\/jpeg|image\/png|image\/webp)$/.test(original.type) &&
+      if (film === 'natural' && !mirror && isExact && original.size<=maxBytes && /^(image\/jpeg|image\/png|image\/webp)$/.test(original.type) &&
           (!sharpen || size.width * size.height > CAMERA_SHARPEN_MAX_PIXELS)) {
         return { ...size, blob: original, source: 'still', sharpened: false,
           ...(sharpen ? { notice: 'Ảnh độ phân giải cao được giữ nguyên nét gốc.' } : {}) };
       }
-      return await encodeFrame(bitmap, crop, mirror, sharpen, 'still', isCurrent, maxPixels, maxBytes);
+      return await encodeFrame(bitmap, crop, mirror, sharpen, 'still', isCurrent, maxPixels, maxBytes, film);
     } catch (error) {
       isCurrentOrThrow(isCurrent);
       if (flash) throw error; // No silent unflashed fallback after an armed flash.
@@ -389,6 +513,6 @@ export async function captureNoteCameraPhoto(
   }
   isCurrentOrThrow(isCurrent);
   if (video.readyState < 2) throw new Error('Camera frame unavailable');
-  const result = await encodeFrame(video, { left: 0, top: 0, width: video.videoWidth, height: video.videoHeight }, mirror, sharpen, 'video', isCurrent, maxPixels, maxBytes);
+  const result = await encodeFrame(video, { left: 0, top: 0, width: video.videoWidth, height: video.videoHeight }, mirror, sharpen, 'video', isCurrent, maxPixels, maxBytes, film);
   return stillFailed ? { ...result, notice: ['Không lấy được ảnh tĩnh độ phân giải cao; đã dùng khung camera thực.', result.notice].filter(Boolean).join(' ') } : result;
 }

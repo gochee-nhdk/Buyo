@@ -199,3 +199,101 @@ describe('Fresh frame readiness for Photo Booth',()=>{
     expect(cancel).toHaveBeenCalledWith(7);
   });
 });
+
+describe('Safari-style frame clock recovery',()=>{
+  it('polls a genuinely advancing stream while Safari exposes a silent rVFC callback',async()=>{
+    vi.useFakeTimers();try{
+      const cancel=vi.fn();
+      const video={videoWidth:640,videoHeight:480,readyState:4,currentTime:0.1,requestVideoFrameCallback:()=>17,cancelVideoFrameCallback:cancel} as unknown as HTMLVideoElement;
+      const pending=waitForFreshCameraFrame(video,new AbortController().signal,500);
+      video.currentTime=0.2;
+      await vi.advanceTimersByTimeAsync(350);
+      expect(await pending).toBe(0.2);
+      expect(cancel).toHaveBeenCalledWith(17);
+      expect(vi.getTimerCount()).toBe(0);
+    }finally{vi.useRealTimers();}
+  });
+  it('polls after rVFC throws instead of losing live camera exposures',async()=>{
+    vi.useFakeTimers();try{
+      const video={videoWidth:640,videoHeight:480,readyState:4,currentTime:3,requestVideoFrameCallback:()=>{throw new Error('Safari API failure');}} as unknown as HTMLVideoElement;
+      const pending=waitForFreshCameraFrame(video,new AbortController().signal,3);
+      video.currentTime=3.1;
+      await vi.advanceTimersByTimeAsync(350);
+      expect(await pending).toBe(3.1);expect(vi.getTimerCount()).toBe(0);
+    }finally{vi.useRealTimers();}
+  });
+  it('accepts repeated Safari mediaTime only when actual presentation count advances',async()=>{
+    let cb!:VideoFrameRequestCallback;
+    const video={videoWidth:640,videoHeight:480,readyState:4,currentTime:1,requestVideoFrameCallback:(fn:VideoFrameRequestCallback)=>{cb=fn;return 7;},cancelVideoFrameCallback:vi.fn()} as unknown as HTMLVideoElement;
+    const first=waitForFreshCameraFrame(video,new AbortController().signal);
+    cb(0,{mediaTime:300,presentedFrames:10} as VideoFrameCallbackMetadata);
+    const last=await first;
+    const second=waitForFreshCameraFrame(video,new AbortController().signal,last);
+    let done=false;void second.then(()=>{done=true;});
+    cb(1,{mediaTime:300,presentedFrames:10} as VideoFrameCallbackMetadata);await Promise.resolve();expect(done).toBe(false);
+    cb(2,{mediaTime:300,presentedFrames:11} as VideoFrameCallbackMetadata);
+    expect(await second).toBe(300);
+  });
+  it('does not conflate independent callback and currentTime clocks across exposures',async()=>{
+    vi.useFakeTimers();try{
+      let cb!:VideoFrameRequestCallback;
+      const video={videoWidth:640,videoHeight:480,readyState:4,currentTime:1,requestVideoFrameCallback:(fn:VideoFrameRequestCallback)=>{cb=fn;return 9;},cancelVideoFrameCallback:vi.fn()} as unknown as HTMLVideoElement;
+      const first=waitForFreshCameraFrame(video,new AbortController().signal);
+      cb(0,{mediaTime:300,presentedFrames:10} as VideoFrameCallbackMetadata);
+      const second=waitForFreshCameraFrame(video,new AbortController().signal,await first);
+      video.currentTime=1.5;
+      await vi.advanceTimersByTimeAsync(350);expect(await second).toBe(1.5);
+      const third=waitForFreshCameraFrame(video,new AbortController().signal,1.5);
+      let done=false;void third.then(()=>{done=true;});
+      cb(1,{mediaTime:300,presentedFrames:10} as VideoFrameCallbackMetadata);await Promise.resolve();expect(done).toBe(false);
+      cb(2,{mediaTime:300.2,presentedFrames:11} as VideoFrameCallbackMetadata);
+      expect(await third).toBe(300.2);expect(vi.getTimerCount()).toBe(0);
+    }finally{vi.useRealTimers();}
+  });
+  it('does not manufacture a frame from an advancing clock when a real playback count is frozen',async()=>{
+    vi.useFakeTimers();try{
+      const video={videoWidth:640,videoHeight:480,readyState:4,currentTime:1,getVideoPlaybackQuality:()=>({totalVideoFrames:10,droppedVideoFrames:1})} as unknown as HTMLVideoElement;
+      const pending=waitForFreshCameraFrame(video,new AbortController().signal,1,450);
+      const failure=expect(pending).rejects.toThrow('timed out');
+      video.currentTime=2;
+      await vi.advanceTimersByTimeAsync(450);await failure;expect(vi.getTimerCount()).toBe(0);
+    }finally{vi.useRealTimers();}
+  });
+  it('cannot invent a frame when both video clocks are missing',async()=>{
+    vi.useFakeTimers();try{
+      const video={videoWidth:640,videoHeight:480,readyState:4} as HTMLVideoElement;
+      const pending=waitForFreshCameraFrame(video,new AbortController().signal,-Infinity,400);
+      const failure=expect(pending).rejects.toThrow('timed out');
+      await vi.advanceTimersByTimeAsync(400);await failure;expect(vi.getTimerCount()).toBe(0);
+    }finally{vi.useRealTimers();}
+  });
+});
+
+it('recovers a visibly advancing Safari preview with frozen media clock and counters, but never accepts identical sampled pixels',async()=>{
+  vi.useFakeTimers();try{
+    let sample=20;
+    const getImageData=vi.fn(()=>({data:new Uint8ClampedArray(16*12*4).fill(sample)}));
+    const canvas={width:0,height:0,getContext:()=>({drawImage:vi.fn(),getImageData})};
+    vi.stubGlobal('document',{createElement:()=>canvas});
+    const video={videoWidth:640,videoHeight:480,readyState:4,currentTime:5,requestVideoFrameCallback:()=>7,cancelVideoFrameCallback:vi.fn(),getVideoPlaybackQuality:()=>({totalVideoFrames:10,droppedVideoFrames:0})} as unknown as HTMLVideoElement;
+    const pending=waitForFreshCameraFrame(video,new AbortController().signal,5);
+    let done=false;void pending.then(()=>{done=true;});
+    await vi.advanceTimersByTimeAsync(899);expect(getImageData).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(251);expect(done).toBe(false);expect(getImageData).toHaveBeenCalledTimes(2);
+    sample=40;await vi.advanceTimersByTimeAsync(240);
+    expect(await pending).toBe(5);expect(canvas.width).toBe(0);expect(canvas.height).toBe(0);expect(vi.getTimerCount()).toBe(0);
+  }finally{vi.useRealTimers();vi.unstubAllGlobals();}
+});
+
+it('rejects genuinely frozen camera pixels and disposes the temporary sample buffer', async()=>{
+  vi.useFakeTimers();try{
+    const getImageData=vi.fn(()=>({data:new Uint8ClampedArray(16*12*4).fill(50)}));
+    const canvas={width:0,height:0,getContext:()=>({drawImage:vi.fn(),getImageData})};
+    vi.stubGlobal('document',{createElement:()=>canvas});
+    const video={videoWidth:640,videoHeight:480,readyState:4,currentTime:5,requestVideoFrameCallback:()=>7,cancelVideoFrameCallback:vi.fn()} as unknown as HTMLVideoElement;
+    const pending=waitForFreshCameraFrame(video,new AbortController().signal,5,1600);
+    const failure=expect(pending).rejects.toThrow('timed out');
+    await vi.advanceTimersByTimeAsync(1600);await failure;
+    expect(getImageData).toHaveBeenCalled();expect(canvas.width).toBe(0);expect(canvas.height).toBe(0);expect(vi.getTimerCount()).toBe(0);
+  }finally{vi.useRealTimers();vi.unstubAllGlobals();}
+});
