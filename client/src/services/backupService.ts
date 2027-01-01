@@ -1281,7 +1281,7 @@ async function restoreWorkspaceSnapshot(
       : await idbGetAll<QuickNoteItem>(STORES.NOTES);
     noteService.saveLocalStorageNotesDirect(notes);
     await Promise.all([
-      useNoteStore.getState().loadNotes(),
+      useNoteStore.getState().loadNotes({ refresh: true }),
       usePOStore.getState().loadOrders({ silent: true, refresh: true }),
     ]);
   } catch (err) {
@@ -2501,7 +2501,7 @@ async function importFullBackup(
         noteService.saveLocalStorageNotesDirect(allNotesFromIdb);
         usePOStore.setState({ reminderSettings: getPOReminderSettings() });
         await Promise.all([
-          useNoteStore.getState().loadNotes(),
+          useNoteStore.getState().loadNotes({ refresh: true }),
           usePOStore.getState().loadOrders({ silent: true, refresh: true }),
         ]);
       } catch (err) {

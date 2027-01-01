@@ -234,3 +234,6 @@ Hạn mức trong Cài đặt chỉ là ước tính. Một giao dịch có th�
 **Chuyển động:** Chọn liên tiếp các tab trong Bàn làm việc, Cài đặt, PO, Notes hoặc trình sửa ảnh sẽ tiếp nối chuyển động của chỉ báo đang chạy. Trên màn hình hẹp, tab bị che sẽ tự cuộn ngang trong thanh chọn, không tự cuộn trang dọc. Tùy chọn giảm chuyển động và Chế độ máy yếu bỏ thời gian chờ đóng bảng thu gọn.
 
 **Bộ lọc cột PO:** Nhấn tên cột để sắp xếp, tìm/dán số PO, nhập khoảng số hoặc chọn đầu số. Các tiêu đề nhóm và nhãn khoảng số/ngày có màu chữ chính đồng nhất với form; số gợi ý và số đếm có màu phụ. Cần gạt **Chỉ đơn có ghi chú** bật màu xanh lá và vẫn có thể tắt khi không có kết quả. Nếu không tìm thấy đơn, bảng vẫn giữ bộ lọc để tiếp tục nhập/chỉnh sửa. Với khoảng ngày giao tuỳ chỉnh, chọn ngày đầu rồi ngày cuối; có thể chọn ngược thứ tự. Dùng **Đặt lại bộ lọc cột này** để trả về mặc định, không xóa đơn hàng.
+
+
+- Ghi chú ở nhiều tab tự đồng bộ bản đã lưu; nếu cùng sửa một trường trên bản cũ, app chặn ghi đè và báo bản nháp chưa lưu. Hãy sao chép bản nháp đang hiển thị trước khi tải lại để đối chiếu. Khi mã PIN thay đổi, phiên mở khóa cũ không còn hiệu lực.

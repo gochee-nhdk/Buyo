@@ -11,7 +11,7 @@ import { usePOStore } from '@/stores/po-store';
 import { useSecurityStore } from '@/stores/security-store';
 import { clearWorkspaceDataCache, prefetchWorkspaceData } from '@/features/workspace/hooks/useWorkspaceData';
 import { autoBackupManager } from '@/services/autoBackupManager';
-import { subscribeToPOStorageRefresh } from '@/services/storage/workspaceSync';
+import { subscribeToNoteStorageRefresh, subscribeToPOStorageRefresh } from '@/services/storage/workspaceSync';
 import { warmupBackend } from '@/lib/api';
 import { zIndexTokens } from '@/lib/designTokens';
 import {
@@ -167,6 +167,12 @@ function WorkspaceDataBootstrap() {
       () => cancelled || useSecurityStore.getState().isLocked,
     );
 
+    const stopNoteSync = subscribeToNoteStorageRefresh(
+      window,
+      () => { void loadNotes({ refresh: true, canApply: () => !cancelled && !useSecurityStore.getState().isLocked }).catch(() => {}); },
+      () => cancelled || useSecurityStore.getState().isLocked,
+    );
+
     // Wake up Render stateless proxy early (fire-and-forget)
     warmupBackend();
 
@@ -194,6 +200,7 @@ function WorkspaceDataBootstrap() {
       cancelled = true;
       window.clearTimeout(keyMonitorBootTimer);
       stopPOSync();
+      stopNoteSync();
       stopWatcher?.();
       stopKeyMonitor?.();
     };

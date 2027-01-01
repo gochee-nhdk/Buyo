@@ -163,6 +163,26 @@ async function unsealNotePassword(note: QuickNoteItem): Promise<QuickNoteItem> {
 }
 
 export type NoteLockExpectation = { isLocked: boolean; password?: string };
+/** Expected values from the editor's authoritative base, not the fresh read
+ * inside saveNote. Comparing only explicitly edited fields permits non-conflicting
+ * changes (e.g. title vs body), but never silently replaces a newer same-field edit. */
+export type NoteEditExpectation = Partial<Pick<QuickNoteItem, 'title' | 'content' | 'images' | 'checklistContent' | 'noteType' | 'isLocked' | 'password' | 'taskReminders'>>;
+export class NoteEditConflictError extends Error {
+  constructor() {
+    super('Ghi chú đã thay đổi ở tab khác hoặc sau khi khôi phục. Bản nháp chưa được ghi.');
+    this.name = 'NoteEditConflictError';
+  }
+}
+function equivalentNoteField(key: keyof NoteEditExpectation, expected: unknown, actual: unknown): boolean {
+  if (samePersistedValue(expected, actual)) return true;
+  if (key === 'content') return sanitizeNoteHTML(String(expected ?? '')) === sanitizeNoteHTML(String(actual ?? ''));
+  if (key === 'checklistContent') return String(expected ?? '') === String(actual ?? '');
+  if (key === 'images') return samePersistedValue(expected ?? [], actual ?? []);
+  if (key === 'isLocked') return Boolean(expected) === Boolean(actual);
+  if (key === 'password') return String(expected ?? '') === String(actual ?? '');
+  if (key === 'noteType') return (expected ?? 'note') === (actual ?? 'note');
+  return false;
+}
 
 type NoteMetadataPatch = Pick<Partial<QuickNoteItem>, 'pinned' | 'color' | 'backgroundStyle'>;
 
@@ -224,13 +244,14 @@ export const noteService = {
    * Retrieves all notes, sorted with pinned notes first, then latest updated first.
    * Uses IndexedDB as single source of truth; falls back to encrypted cache ONLY on IDB read failure.
    */
-  async getAllNotes(): Promise<QuickNoteItem[]> {
+  async getAllNotes(authoritative = false): Promise<QuickNoteItem[]> {
     let idbItems: QuickNoteItem[] = [];
     let idbReadSucceeded = false;
     try {
       idbItems = await idbGetAll<QuickNoteItem>(STORES.NOTES);
       idbReadSucceeded = true;
     } catch (err) {
+      if (authoritative) throw err;
       console.warn('IDB note fetch error, falling back to cache:', err);
     }
 
@@ -443,7 +464,7 @@ export const noteService = {
   /**
    * Create or update note with zero-delay auto-save and anti-loss guard
    */
-  async saveNote(data: Partial<QuickNoteItem> & { id?: string }, expectedLock?: NoteLockExpectation, originals: readonly StoredAttachment[] = []): Promise<QuickNoteItem> {
+  async saveNote(data: Partial<QuickNoteItem> & { id?: string }, expectedLock?: NoteLockExpectation, originals: readonly StoredAttachment[] = [], expectedEdit?: NoteEditExpectation): Promise<QuickNoteItem> {
     const isNew = !data.id;
     const id = data.id || generateId();
     return withNoteLock(id, async () => {
@@ -461,6 +482,19 @@ export const noteService = {
         (existing.password ?? '') !== (expectedLock.password ?? '') ||
         (expectedLock.isLocked && !expectedLock.password))) {
       throw Error('Mã PIN hoặc trạng thái khóa đã thay đổi. Vui lòng xác thực lại.');
+    }
+
+    if (expectedEdit && existing) {
+      for (const key of Object.keys(expectedEdit) as (keyof NoteEditExpectation)[]) {
+        if (!equivalentNoteField(key, expectedEdit[key], existing[key])) {
+          // An already-applied identical content/title update is harmless.
+          // Never bypass a changed authorization or compartment boundary.
+          if (key === 'isLocked' || key === 'password' || key === 'noteType' ||
+              !Object.hasOwn(data, key) || !equivalentNoteField(key, data[key], existing[key])) {
+            throw new NoteEditConflictError();
+          }
+        }
+      }
     }
 
     // Preserve existing content on partial updates (when data.content is undefined),

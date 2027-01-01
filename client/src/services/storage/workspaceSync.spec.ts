@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { STORAGE_SYNC_EVENT } from './indexedDb';
-import { subscribeToPOStorageRefresh } from './workspaceSync';
+import { subscribeToNoteStorageRefresh, subscribeToPOStorageRefresh } from './workspaceSync';
 
 describe('cross-tab PO refresh', () => {
   it('coalesces committed PO/restore events and ignores unrelated table/note mutations', () => {
@@ -20,5 +20,20 @@ describe('cross-tab PO refresh', () => {
       locked = false; notify(['po']); stop(); vi.advanceTimersByTime(100); notify(['all']); vi.advanceTimersByTime(100);
       expect(refresh).toHaveBeenCalledOnce();
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('cross-tab Note refresh',()=>{
+  it('coalesces notes/all invalidations; respects lock and cleanup',()=>{
+    vi.useFakeTimers();
+    try{
+      const events=new EventTarget(), refresh=vi.fn();let locked=false;
+      const stop=subscribeToNoteStorageRefresh(events,refresh,()=>locked);
+      const notify=(domains:string[])=>events.dispatchEvent(new CustomEvent(STORAGE_SYNC_EVENT,{detail:{domains}}));
+      notify(['po']);notify(['accounts']);vi.advanceTimersByTime(100);expect(refresh).not.toHaveBeenCalled();
+      notify(['notes']);notify(['all']);vi.advanceTimersByTime(100);expect(refresh).toHaveBeenCalledOnce();
+      locked=true;notify(['notes']);vi.advanceTimersByTime(100);expect(refresh).toHaveBeenCalledOnce();
+      locked=false;notify(['all']);stop();vi.advanceTimersByTime(100);expect(refresh).toHaveBeenCalledOnce();
+    } finally {vi.useRealTimers();}
   });
 });

@@ -76,6 +76,9 @@ describe('Unambiguous Notes list disclosure', () => {
     const notes = renderToStaticMarkup(<QuickNoteSidebar {...baseSidebar} />);
     const tasks = renderToStaticMarkup(<QuickNoteSidebar {...baseSidebar} editorMode="checklist" />);
     expect(notes).toContain('aria-label="Lọc nhanh ghi chú"');
+    expect(notes).toContain('overflow-x-auto overflow-y-hidden touch-pan-x');
+    expect(notes).toContain('flex flex-nowrap w-max min-w-full');
+    expect(notes).toContain('shrink-0 whitespace-nowrap min-h-7');
     for (const label of ['Tất cả', 'Đã ghim', 'Đã khóa', 'Nhắc việc']) {
       expect(notes).toContain('>' + label + '<');
       expect(tasks).toContain('>' + label + '<');
