@@ -39,7 +39,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'group touch-manipulation transform-gpu inline-flex items-center justify-center font-medium transition-[transform,background-color,border-color,color,opacity] duration-micro ease-spring active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c21] disabled:opacity-40 disabled:cursor-not-allowed select-none hover:scale-[1.01] active:scale-[0.98] disabled:hover:scale-100 disabled:active:scale-100 tracking-tight relative overflow-hidden shrink-0 font-sans cursor-pointer';
+      'group touch-manipulation transform-gpu inline-flex items-center justify-center font-medium transition-[transform,background-color,border-color,color,opacity] duration-micro ease-spring active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c21] disabled:opacity-40 disabled:cursor-not-allowed select-none hover:scale-[1.01] active:scale-[0.98] disabled:hover:scale-100 disabled:active:scale-100 relative overflow-hidden shrink-0 font-sans cursor-pointer';
 
     const primarySurface = 'fm-primary-pill-surface text-white rounded-pill font-semibold';
     const secondarySurface = 'liquid-lens-pill text-fm-textPrimary rounded-pill';
@@ -67,10 +67,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     };
 
     const sizes = {
-      sm: 'text-[13px] px-3.5 py-1.5 min-h-[44px] sm:min-h-0 sm:h-8 gap-1.5',
-      md: 'text-[14px] px-4.5 py-2 min-h-[44px] sm:min-h-0 sm:h-9.5 gap-2',
-      lg: 'text-[16px] px-6 py-2.5 h-11 gap-2.5',
-      icon: 'w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-pill',
+      sm: 'text-[0.8125rem] px-3.5 py-1.5 min-h-[44px] sm:min-h-8 [@media(pointer:coarse)]:min-h-11 gap-1.5',
+      md: 'text-[0.875rem] px-4.5 py-2 min-h-[44px] sm:min-h-9.5 [@media(pointer:coarse)]:min-h-11 gap-2',
+      lg: 'text-[1rem] px-6 py-2.5 min-h-11 gap-2.5',
+      icon: 'w-11 h-11 sm:w-9 sm:h-9 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 p-0 rounded-pill',
     };
 
     const contentGaps = {

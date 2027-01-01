@@ -145,7 +145,7 @@ export const AppearanceTab: React.FC = React.memo(() => {
             <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5">
               {respectSystemReducedMotion
                 ? 'Đang tự động giảm chuyển động nếu hệ điều hành bật Reduce Motion.'
-                : 'Mặc định tắt để giữ nguyên toàn bộ hiệu ứng chuyển động mượt mà của Buyo.'}
+                : 'Đã tắt: giữ hiệu ứng Buyo kể cả khi hệ điều hành yêu cầu giảm chuyển động.'}
             </p>
           </div>
           <AppleSwitch

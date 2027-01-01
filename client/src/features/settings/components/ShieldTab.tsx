@@ -1418,6 +1418,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               <p className="text-[11.5px] text-[#86868b] dark:text-[#98989d]">
                 Cập nhật lần cuối: 01/01/2027 • Áp dụng cho toàn bộ người dùng và doanh nghiệp sử dụng Buyo
               </p>
+              <p>Giao diện ưu tiên phông chữ hệ thống hoặc Inter Variable được lưu cùng ứng dụng (SIL OFL 1.1), không tải phông chữ từ CDN bên thứ ba khi sử dụng.</p>
               <p>
                 <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">1. Kiến trúc 100% Local-First:</strong> Toàn bộ dữ liệu tác nghiệp của doanh nghiệp, gồm Links, Tài khoản phần mềm, Danh bạ cửa hàng/chi nhánh, Đơn mua hàng (PO) cùng tệp PDF/ảnh gốc, Thư mục Dự án PO (<code>po_folders</code>), Ghi chú định dạng đầy đủ, Việc cần làm, Hồ sơ doanh nghiệp (Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT) và khóa bí mật (API Key, SMTP), được lưu trực tiếp trong IndexedDB / bộ nhớ cục bộ trên thiết bị của bạn và mã hóa AES-GCM-256 tại thiết bị.
               </p>

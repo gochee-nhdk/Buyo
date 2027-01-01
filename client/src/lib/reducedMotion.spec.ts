@@ -59,6 +59,14 @@ afterEach(() => {
   });
 });
 
+describe('HIG system accessibility default', () => {
+  it('honors Reduce Motion by default without removing the explicit opt-out', () => {
+    expect(useUiStore.getInitialState().respectSystemReducedMotion).toBe(true);
+    expect(resolveReducedMotion({lowPowerMode:false,respectSystemReducedMotion:true},true)).toBe(true);
+    expect(resolveReducedMotion({lowPowerMode:false,respectSystemReducedMotion:false},true)).toBe(false);
+  });
+});
+
 describe('Effective reduced-motion policy', () => {
   it('covers all eight combinations of low-power, system opt-in, and OS preference', () => {
     for (const lowPowerMode of [false, true]) {

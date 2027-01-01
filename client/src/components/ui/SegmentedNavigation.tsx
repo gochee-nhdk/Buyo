@@ -100,7 +100,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
       aria-label={label}
       onKeyDown={handleKeyDown}
       className={cn(
-        'touch-manipulation p-[3px] items-center relative select-none rounded-pill h-[36px] gap-[2px]',
+        'touch-manipulation p-[3px] items-center relative select-none rounded-pill min-h-[36px] h-auto [@media(pointer:coarse)]:min-h-[50px] gap-[2px]',
         forceDark
           ? 'bg-[#2c2c2e]'
           : forceLight ? 'bg-[#e9e9ed]' : 'liquid-glass-segmented-track',
@@ -133,7 +133,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
             data-tab-id={item.id}
             onClick={(event) => { if (!disabled) onChange(item.id, event); }}
             className={cn(
-              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer disabled:cursor-default active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 py-1 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[0.8125rem] leading-snug select-none cursor-pointer disabled:cursor-default active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
               fullWidth ? 'flex-1 min-w-0 justify-center' : 'shrink-0 sm:min-w-[96px]',
               forceDark
                 ? isActive

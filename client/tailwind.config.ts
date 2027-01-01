@@ -13,40 +13,10 @@ export default {
         Array.from({ length: 101 }, (_, i) => [String(i), String(i / 100)])
       ),
       fontFamily: {
-        sans: [
-          '-apple-system',
-          'BlinkMacSystemFont',
-          '"SF Pro Text"',
-          '"SF Pro Display"',
-          '"SF Pro"',
-          '"Segoe UI"',
-          'Roboto',
-          '"Helvetica Neue"',
-          'system-ui',
-          'sans-serif',
-        ],
-        display: [
-          '-apple-system',
-          'BlinkMacSystemFont',
-          '"SF Pro Display"',
-          '"SF Pro Text"',
-          '"SF Pro"',
-          '"Segoe UI"',
-          'Roboto',
-          '"Helvetica Neue"',
-          'system-ui',
-          'sans-serif',
-        ],
-        // Unified Apple HIG typography: enforce SF Pro with tabular-nums for crisp aligned codes & figures.
-        mono: [
-          '-apple-system',
-          'BlinkMacSystemFont',
-          '"SF Pro Text"',
-          '"SF Pro Display"',
-          '"SF Pro"',
-          'system-ui',
-          'sans-serif',
-        ],
+        sans: ['var(--buyo-font-ui)'],
+        display: ['var(--buyo-font-ui)'],
+        // Existing compact codes/figures keep the proportional UI stack with tabular nums.
+        mono: ['var(--buyo-font-ui)'],
       },
       colors: {
         fm: {

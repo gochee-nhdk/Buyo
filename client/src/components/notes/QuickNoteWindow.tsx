@@ -64,7 +64,7 @@ import {
 } from './quick-note/quickNoteMediaValidation';
 import { QuickNoteVoiceBar } from './quick-note/QuickNoteVoiceBar';
 import { useVoiceDictation } from '@/hooks/useVoiceDictation';
-import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
+import { useKeyboardSafeEntrance, useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
 import type { LiveTextStatus } from '@/components/notes/LiveTextOverlay';
 const QuickNoteCameraModal = React.lazy(() =>
   import('./quick-note/QuickNoteCameraModal').then((m) => ({ default: m.QuickNoteCameraModal }))
@@ -470,7 +470,8 @@ export const QuickNoteWindow: React.FC = () => {
   const [isMobileScreen, setIsMobileScreen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
-  const mobileViewport = useMobileVisualViewport(isMobileScreen && isOpen);
+  const mobileViewport = useMobileVisualViewport(isMobileScreen && windowPresence.shouldRender);
+  const keyboardInterruptedEntrance = useKeyboardSafeEntrance(windowPresence.shouldRender, Boolean(mobileViewport?.isKeyboardOpen));
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -5419,9 +5420,9 @@ export const QuickNoteWindow: React.FC = () => {
                     : "shadow-[-4px_-4px_24px_rgba(0,0,0,0.05),-1px_-1px_6px_rgba(0,0,0,0.03),inset_1px_1px_0_rgba(255,255,255,0.9)] dark:shadow-[-6px_-6px_32px_rgba(0,0,0,0.36),-1px_-1px_10px_rgba(0,0,0,0.22),inset_1px_1px_0_rgba(255,255,255,0.12)]"
               ),
           isExiting
-            ? (isMobileScreen ? "apple-bottom-sheet-exit pointer-events-none" : "liquid-droplet-exit pointer-events-none")
+            ? (isMobileScreen ? (mobileViewport?.isKeyboardOpen ? "liquid-backdrop-exit pointer-events-none" : "apple-bottom-sheet-exit pointer-events-none") : "liquid-droplet-exit pointer-events-none")
             : windowPresence.isEntered
-              ? (isMobileScreen ? "apple-bottom-sheet-enter" : "liquid-droplet-enter")
+              ? (isMobileScreen ? (keyboardInterruptedEntrance ? "pointer-events-auto" : "apple-bottom-sheet-enter") : "liquid-droplet-enter")
               : "apple-enter-prepare"
         )}
         onClick={(e) => e.stopPropagation()}
@@ -5659,43 +5660,48 @@ export const QuickNoteWindow: React.FC = () => {
           {/* Apple Window Title Bar */}
           <div
             onMouseDown={handleCompactHeaderMouseDown}
+            data-note-header
+            data-mobile={isMobileScreen ? 'true' : 'false'}
+            data-many-actions={activeNote?.isLocked && unlockedNoteIds.includes(activeNote.id) ? 'true' : 'false'}
             className={cn(
-              "h-12 px-3 sm:px-4 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between shrink-0 bg-white/50 dark:bg-white/[0.02] select-none",
+              "h-12 px-3 sm:px-4 border-b border-black/[0.06] dark:border-white/10 flex items-center gap-2 sm:gap-2.5 shrink-0 bg-white/50 dark:bg-white/[0.02] select-none",
               isCompactWindow ? (isDraggingCompact ? "cursor-apple-grabbing" : "cursor-apple-grab") : "cursor-default"
             )}
             title={isCompactWindow ? "Kéo thả thanh này để di chuyển ghi chú tự do" : "Tab ghi chú chính cố định ở góc dưới phải"}
           >
             {/* Left Controls: Sidebar toggle + Brand + Compose Capsule */}
-            <div className="flex items-center gap-2 sm:gap-2.5">
+            <div data-note-header-leading className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               {!isCompactWindow && !showSidebar && <NoteListDisclosureSlot />}
 
-              <div className="flex items-center gap-2 font-sans">
+              <div data-note-header-brand className="flex items-center gap-2 font-sans">
                 <AppleNotesBadge size={22} />
                 <span className="text-[13px] font-bold text-[#1d1d1f] dark:text-white hidden sm:inline">
                   Notes
                 </span>
               </div>
+            </div>
 
               {/* Apple macOS Fluid Mode Switcher Capsule - synced with project-wide useAppleTabSpring */}
               <QuickNoteModeSwitcher
                 editorMode={editorMode}
                 isCompactWindow={isCompactWindow}
                 onSwitchMode={handleSwitchNoteMode}
+                className="note-header-mode"
               />
 
               {/* Dedicated + Button to create a new note */}
               <button
                 type="button"
                 onClick={() => handleCreateNewNote(editorMode === 'checklist' ? 'checklist' : 'note')}
-                className="w-9 h-9 sm:w-7 sm:h-7 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#0071e3]/15 hover:text-[#0071e3] dark:hover:text-[#2997ff] text-[#76767b] flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-micro ease-spring touch-manipulation cursor-pointer active:scale-90 ml-0.5 shadow-2xs"
+                data-note-header-create
+                className="w-9 h-9 sm:w-7 sm:h-7 shrink-0 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#0071e3]/15 hover:text-[#0071e3] dark:hover:text-[#2997ff] text-[#76767b] flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-micro ease-spring touch-manipulation cursor-pointer active:scale-90 ml-0.5 shadow-2xs"
                 title="Tạo ghi chú / to-do mới (+)"
               >
                 <SFPlus size={14} />
               </button>
-            </div>
 
             {/* Right Window Controls: Thứ tự chuẩn Apple: Khóa -> Phóng to thu nhỏ -> Đóng ngoài cùng (Hình 5) */}
-            <div className="flex items-center gap-1.5 shrink-0 pl-2">
+            <div data-note-header-actions className="flex items-center gap-1.5 shrink-0 pl-2 ml-auto">
               {/* 1. Lock / Password Protection Button */}
               {activeNote && (
                 <div className="flex items-center gap-1">
@@ -5756,7 +5762,7 @@ export const QuickNoteWindow: React.FC = () => {
               )}
 
               {/* 2. Apple Window Mode Toggle: Đổi kích thước cửa sổ nằm kế bên nút đóng (Chỉ trên Desktop) */}
-              <button
+              {!isMobileScreen && <button
                 type="button"
                 onClick={handleToggleCompactMode}
                 className="hidden sm:flex w-7 h-7 rounded-full items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring cursor-pointer active:scale-90"
@@ -5764,7 +5770,7 @@ export const QuickNoteWindow: React.FC = () => {
                 aria-label={isCompactWindow ? 'Mở rộng kích thước cửa sổ' : 'Thu gọn kích thước cửa sổ'}
               >
                 {isCompactWindow ? <SFArrowUpLeftAndArrowDownRight size={13.5} /> : <SFArrowDownRightAndArrowUpLeft size={13.5} />}
-              </button>
+              </button>}
 
               {/* 3. Close window - nút đóng ngoài cùng bên phải */}
               <CloseButton

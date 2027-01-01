@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { motionTokens, useReducedMotion } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
-import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
+import { useKeyboardSafeEntrance, useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
 import { zIndexTokens } from '@/lib/designTokens';
 
 export interface AppleLiquidDialogProps {
@@ -64,6 +64,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   const flipAnimRef = useRef<Animation | null>(null);
 
   const mobileViewport = useMobileVisualViewport(shouldRender);
+  const keyboardInterruptedEntrance = useKeyboardSafeEntrance(shouldRender, Boolean(mobileViewport?.isKeyboardOpen));
 
   const handleClose = useCallback(() => {
     if (isExiting) return;
@@ -132,7 +133,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
       return;
     }
 
-    if (reducedMotion) {
+    if (reducedMotion || mobileViewport?.isKeyboardOpen) {
       prevFullscreenRef.current = effectiveFullscreen;
       flipAnimRef.current?.cancel();
       flipAnimRef.current = null;
@@ -214,7 +215,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
 
     anim.onfinish = handleSettled;
     anim.oncancel = handleSettled;
-  }, [effectiveFullscreen, isOpen, isEntered, isExiting, reducedMotion]);
+  }, [effectiveFullscreen, isOpen, isEntered, isExiting, reducedMotion, mobileViewport?.isKeyboardOpen]);
 
   // Cancel any in-flight FLIP animation and release GPU tile memory on unmount
   useEffect(() => {
@@ -298,9 +299,9 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
               ]
             : 'outline-none overscroll-contain max-h-[calc(100%-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh]',
           isExiting
-            ? `${exitClassName} pointer-events-none`
+            ? `${mobileViewport?.isKeyboardOpen ? 'liquid-backdrop-exit' : exitClassName} pointer-events-none`
             : isEntered
-              ? `${enterClassName} pointer-events-auto`
+              ? (keyboardInterruptedEntrance ? 'pointer-events-auto' : `${enterClassName} pointer-events-auto`)
               : 'apple-enter-prepare',
           containerClassName,
           contentClassName

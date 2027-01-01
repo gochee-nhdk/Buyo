@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface MobileVisualViewportState {
   top: number;
@@ -93,4 +93,14 @@ export function useMobileVisualViewport(enabled: boolean): MobileVisualViewportS
   }, [enabled]);
 
   return enabled ? viewport : null;
+}
+
+/** Once the keyboard constrains an open surface, cancel its spatial
+ * entrance and don't replay it when the keyboard closes. A fresh opening
+ * retains the normal motion; control geometry takes priority during typing. */
+export function useKeyboardSafeEntrance(shouldRender:boolean, keyboardOpen:boolean):boolean {
+  const interrupted = useRef(false);
+  if (!shouldRender) interrupted.current = false;
+  else if (keyboardOpen) interrupted.current = true;
+  return interrupted.current;
 }

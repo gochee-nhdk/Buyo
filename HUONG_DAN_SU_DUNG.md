@@ -1,4 +1,7 @@
 # 📖 Cẩm Nang Sử Dụng Toàn Diện Buyo
+
+**Hiển thị và khả năng tiếp cận:** Buyo ưu tiên font hệ thống trên thiết bị Apple; Windows/Android và nền tảng khác dùng Inter Variable cục bộ (đủ dấu tiếng Việt). Cài đặt giao diện hỗ trợ tăng tương phản theo hệ thống và mặc định tôn trọng Giảm chuyển động ở hồ sơ mới. Tùy chọn đã lưu được giữ nguyên. Phóng to chữ và bố cục có thể khác theo thiết bị/trình duyệt; web không phải giao diện native Apple.
+
 ### Gọn việc trọn nhịp • Thiết Kế Chuẩn Apple HIG • Bảo Mật 100% Local-First (Pure Webapp / PWA)
 
 > Chào mừng bạn đến với **Buyo** - Không gian làm việc cá nhân, trợ lý tác nghiệp và quản lý Đơn mua hàng (PO) nội bộ 100% Local-First, vận hành mượt mà trên Desktop và Mobile (iOS / Android) với điều hướng tinh gọn 3 mục: **Bàn làm việc**, **Quản lý PO** và **Cài đặt**.

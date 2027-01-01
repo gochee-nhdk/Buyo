@@ -104,7 +104,8 @@ export const useUiStore = create<UiState>()(
         }
       },
 
-      respectSystemReducedMotion: false,
+      // Honor OS accessibility by default for new users; persisted explicit choices remain.
+      respectSystemReducedMotion: true,
       setRespectSystemReducedMotion: (enabled) => set({ respectSystemReducedMotion: enabled }),
 
       exportExcelIncludePasswords: false,

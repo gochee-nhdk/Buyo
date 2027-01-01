@@ -1,3 +1,4 @@
+import { UI_FONT_CSS } from '@/lib/typography';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -129,7 +130,7 @@ export function writeDraggedPOs(dt: DataTransfer, poIds: string[]): void {
     ghost.style.borderRadius = '9999px';
     ghost.style.background = '#0071e3';
     ghost.style.color = '#ffffff';
-    ghost.style.fontFamily = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif';
+    ghost.style.fontFamily = UI_FONT_CSS;
     ghost.style.fontSize = '13px';
     ghost.style.fontWeight = '600';
     ghost.style.letterSpacing = '-0.01em';

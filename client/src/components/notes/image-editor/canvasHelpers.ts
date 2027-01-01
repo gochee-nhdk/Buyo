@@ -1,3 +1,4 @@
+import { UI_FONT_STACK } from '@/lib/typography';
 import type {
   Annotation,
   PathAnnotation,
@@ -80,8 +81,7 @@ export function distToSegment(p: Point, v: Point, w: Point): number {
 }
 
 export const MIN_TEXT_BOX_WIDTH = 48;
-const DEFAULT_FONT_FAMILY =
-  '"SF Pro Display", "SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, sans-serif';
+const DEFAULT_FONT_FAMILY = UI_FONT_STACK;
 
 export function getCanvasLogicalSize(canvas: HTMLCanvasElement | null): { w: number; h: number } {
   if (!canvas) return { w: 0, h: 0 };

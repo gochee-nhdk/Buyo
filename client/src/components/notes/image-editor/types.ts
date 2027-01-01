@@ -1,3 +1,4 @@
+import { UI_FONT_STACK } from '@/lib/typography';
 export type AnnotationTool =
   | 'select'
   | 'pen'
@@ -121,9 +122,9 @@ export interface FontFamilyOption {
 
 export const FONT_FAMILIES: FontFamilyOption[] = [
   {
-    label: 'SF Pro',
+    label: 'Hệ thống',
     category: 'Hệ thống',
-    value: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Be Vietnam Pro", sans-serif',
+    value: UI_FONT_STACK,
   },
   {
     label: 'Be Vietnam Pro',
@@ -133,7 +134,7 @@ export const FONT_FAMILIES: FontFamilyOption[] = [
   {
     label: 'Inter',
     category: 'Tối giản',
-    value: '"Inter", "Be Vietnam Pro", -apple-system, sans-serif',
+    value: 'InterVariable, ' + UI_FONT_STACK,
   },
   {
     label: 'Plus Jakarta Sans',

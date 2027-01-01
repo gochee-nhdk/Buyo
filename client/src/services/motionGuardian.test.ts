@@ -335,10 +335,9 @@ assert.ok(
     /--motion-ease-spring:\s*linear\(/.test(indexCss),
   'index.css must progressively enhance --motion-ease-spring with native CSS linear() spring inside @supports'
 );
-const gleamMatch = indexCss.match(/@keyframes\s+appleGlassGleam\s*\{[\s\S]*?\}\s*\}/);
 assert.ok(
-  gleamMatch && !/background-position/.test(gleamMatch[0]) && /translate3d/.test(gleamMatch[0]),
-  'appleGlassGleam must use GPU-only translate3d instead of main-thread background-position repaints'
+  !/apple-toast-shimmer|appleGlassGleam/.test(indexCss),
+  'Unused decorative toast gleam must not ship; live region and meaningful progress effects remain'
 );
 assert.ok(
   /@media\s*\(\s*hover\s*:\s*none\s*\)/.test(indexCss) &&

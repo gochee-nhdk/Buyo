@@ -1,3 +1,4 @@
+import { UI_FONT_STACK } from '@/lib/typography';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
@@ -93,8 +94,7 @@ function computeRenderedImageRect(
   return { left: 0, top: 0, width: 0, height: 0 };
 }
 
-const LIVE_TEXT_FONT_FAMILY =
-  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
+const LIVE_TEXT_FONT_FAMILY = UI_FONT_STACK;
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 

@@ -1,5 +1,8 @@
 # Security Policy - Buyo (2026 Standard)
 
+Phông chữ giao diện dùng font hệ thống hoặc Inter Variable 4.1 (SIL OFL 1.1), tự phục vụ cùng origin; không gọi CDN phông chữ bên thứ ba khi chạy. Các tệp Apple SF Pro không còn trong bản phân phối hiện hành; không khẳng định đã xóa lịch sử Git hay cache của bản cũ.
+
+
 **Buyo** (*Gọn việc trọn nhịp*) operates on a **100% Local-First, Stateless Proxy** architecture: all user data stays in the browser (`IndexedDB` + Web Crypto API), while the Node.js backend (`api/ai/[action].js` and `api/notifications/[action].js` on Vercel, backed by `server/src/app.js` and `server/src/` on Render) acts strictly as a stateless AI and SMTP relay with zero server-side user database.
 
 - **Production Web App:** [https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)

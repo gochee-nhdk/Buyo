@@ -7,10 +7,11 @@ export interface QuickNoteModeSwitcherProps {
   editorMode: 'text' | 'checklist';
   isCompactWindow: boolean;
   onSwitchMode: (mode: 'note' | 'checklist') => void;
+  className?: string;
 }
 
 export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React.memo(
-  ({ editorMode, isCompactWindow, onSwitchMode }) => {
+  ({ editorMode, isCompactWindow, onSwitchMode, className }) => {
     const isChecklistActive = editorMode === 'checklist';
     const activeId = isChecklistActive ? 'checklist' : 'note';
     const trackRef = useRef<HTMLDivElement>(null);
@@ -37,8 +38,9 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
     return (
       <div
         className={cn(
-          'relative p-[3px] rounded-full border-0 bg-[rgba(15,23,42,0.08)] dark:bg-white/[0.09] shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none ml-1 shrink-0 select-none',
-          isCompactWindow ? 'w-[64px]' : 'w-[176px]'
+          'relative p-[3px] [@media(pointer:coarse)]:p-0.5 rounded-full border-0 bg-[rgba(15,23,42,0.08)] dark:bg-white/[0.09] shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none ml-1 shrink-0 select-none',
+          isCompactWindow ? 'w-[64px] [@media(pointer:coarse)]:w-[92px]' : 'w-[176px]',
+          className
         )}
       >
         <div
@@ -46,7 +48,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
           role="tablist"
           aria-label="Chế độ ghi chú"
           onKeyDown={handleKeyDown}
-          className="relative grid grid-cols-2 w-full h-[26px] items-center rounded-full"
+          className="relative grid grid-cols-2 w-full min-h-[26px] [@media(pointer:coarse)]:min-h-11 items-stretch rounded-full"
         >
           <div
             ref={pillRef}
@@ -62,7 +64,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
             data-tab-id="note"
             onClick={() => onSwitchMode('note')}
             className={cn(
-              'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-popover cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+              'group relative z-10 w-full min-h-[26px] [@media(pointer:coarse)]:min-h-11 py-1 flex items-center justify-center gap-1.5 rounded-full text-[0.8125rem] transition-[transform,opacity,background-color,color] duration-popover cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
               !isChecklistActive
                 ? 'text-white font-bold'
                 : 'font-semibold text-[#5c5c63] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
@@ -89,7 +91,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
             data-tab-id="checklist"
             onClick={() => onSwitchMode('checklist')}
             className={cn(
-              'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-popover cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+              'group relative z-10 w-full min-h-[26px] [@media(pointer:coarse)]:min-h-11 py-1 flex items-center justify-center gap-1.5 rounded-full text-[0.8125rem] transition-[transform,opacity,background-color,color] duration-popover cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
               isChecklistActive
                 ? 'text-white font-bold'
                 : 'font-semibold text-[#5c5c63] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'

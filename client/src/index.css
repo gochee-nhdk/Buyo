@@ -2,262 +2,22 @@
 @config "../tailwind.config.ts";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ==========================================================================
-   Apple San Francisco Pro Fonts (SF Pro Text & SF Pro Display)
-   Directly loaded from local San Francisco font assets
-   ========================================================================== */
-
-/* SF Pro Text */
+/* Native system typography on Apple platforms. Inter Variable (OFL 1.1)
+   is a self-hosted, version-pinned fallback for other platforms; no Apple
+   system font redistribution and no external font network at runtime. */
 @font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-Light.otf') format('opentype');
-  font-weight: 300;
+  font-family: InterVariable;
   font-style: normal;
+  font-weight: 100 900;
   font-display: swap;
+  src: url('/fonts/inter-v4.1/InterVariable.woff2') format('woff2');
 }
-
 @font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-Regular.otf') format('opentype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-Medium.otf') format('opentype');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-Semibold.otf') format('opentype');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-Bold.otf') format('opentype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-Heavy.otf') format('opentype');
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* SF Pro Text Italics (authentic Apple italics, zero faux slant) */
-@font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-LightItalic.otf') format('opentype');
-  font-weight: 300;
+  font-family: InterVariable;
   font-style: italic;
+  font-weight: 100 900;
   font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-RegularItalic.otf') format('opentype');
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-MediumItalic.otf') format('opentype');
-  font-weight: 500;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-SemiboldItalic.otf') format('opentype');
-  font-weight: 600;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-BoldItalic.otf') format('opentype');
-  font-weight: 700;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Text';
-  src: url('/fonts/SF-Pro-Text-HeavyItalic.otf') format('opentype');
-  font-weight: 800;
-  font-style: italic;
-  font-display: swap;
-}
-
-/* SF Pro Display */
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-Light.otf') format('opentype');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-Regular.otf') format('opentype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-Medium.otf') format('opentype');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-Semibold.otf') format('opentype');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-Bold.otf') format('opentype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-Heavy.otf') format('opentype');
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-Black.otf') format('opentype');
-  font-weight: 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* SF Pro Display Italics */
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-RegularItalic.otf') format('opentype');
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-MediumItalic.otf') format('opentype');
-  font-weight: 500;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-SemiboldItalic.otf') format('opentype');
-  font-weight: 600;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('/fonts/SF-Pro-Display-BoldItalic.otf') format('opentype');
-  font-weight: 700;
-  font-style: italic;
-  font-display: swap;
-}
-
-/* Universal SF Pro alias */
-@font-face {
-  font-family: 'SF Pro';
-  src: url('/fonts/SF-Pro-Text-Regular.otf') format('opentype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro';
-  src: url('/fonts/SF-Pro-Text-RegularItalic.otf') format('opentype');
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro';
-  src: url('/fonts/SF-Pro-Text-Medium.otf') format('opentype');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro';
-  src: url('/fonts/SF-Pro-Text-MediumItalic.otf') format('opentype');
-  font-weight: 500;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro';
-  src: url('/fonts/SF-Pro-Text-Semibold.otf') format('opentype');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro';
-  src: url('/fonts/SF-Pro-Text-SemiboldItalic.otf') format('opentype');
-  font-weight: 600;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro';
-  src: url('/fonts/SF-Pro-Text-Bold.otf') format('opentype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro';
-  src: url('/fonts/SF-Pro-Text-BoldItalic.otf') format('opentype');
-  font-weight: 700;
-  font-style: italic;
-  font-display: swap;
+  src: url('/fonts/inter-v4.1/InterVariable-Italic.woff2') format('woff2');
 }
 
 @layer base {
@@ -268,6 +28,8 @@
   }
 
   :root {
+    /* Keep this stack synchronized with UI_FONT_STACK for Canvas rendering. */
+    --buyo-font-ui: -apple-system, BlinkMacSystemFont, InterVariable, system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
     /* Unified Apple 2027 ProMotion 120Hz Motion Contract (Snappy Zero-Lag Velocity) */
     --motion-duration-press: 80ms;
     --motion-duration-micro: 120ms;
@@ -540,16 +302,17 @@
     padding: 0;
     overflow: hidden;
     overscroll-behavior: none;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, "Ubuntu", "Cantarell", "Noto Sans", "Helvetica Neue", system-ui, sans-serif;
+    font-family: var(--buyo-font-ui);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-synthesis-weight: none;
     text-rendering: optimizeLegibility;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-optical-sizing: auto;
+    font-kerning: normal;
   }
   body {
     @apply bg-[var(--background)] text-[var(--foreground)] antialiased relative selection:bg-[#0066cc]/20 selection:text-[#0066cc];
-    letter-spacing: -0.011em;
+    letter-spacing: normal;
   }
   button, a, input, select, textarea, [role="button"], [role="tab"], [role="option"], [contenteditable="true"] {
     -webkit-tap-highlight-color: transparent;
@@ -640,9 +403,9 @@
     font-family: inherit;
   }
 
-  /* Enforce unified Apple SF Pro typography across code/kbd/pre & .font-mono */
+  /* Shared UI typography; tabular numerals keep data and shortcut labels aligned. */
   code, kbd, samp, pre {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", system-ui, sans-serif;
+    font-family: var(--buyo-font-ui);
     font-variant-numeric: tabular-nums;
   }
 
@@ -1643,7 +1406,8 @@
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.10);
   border-radius: 9999px;
   padding: 3px;
-  height: 36px;
+  min-height: 36px;
+  height: auto;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -2513,7 +2277,7 @@
 }
 .apple-inline-text-input[data-empty="true"] {
   min-height: var(--inline-placeholder-line, 20px) !important;
-  font: 500 var(--inline-placeholder-font, 14px)/var(--inline-placeholder-line, 20px) system-ui, sans-serif !important;
+  font: 500 var(--inline-placeholder-font, 14px)/var(--inline-placeholder-line, 20px) var(--buyo-font-ui) !important;
   filter: none !important;
   text-shadow: none !important;
   -webkit-text-stroke: 0 !important;
@@ -2527,7 +2291,7 @@
   inset-inline: calc(10px * var(--inline-ui-scale-safe));
   inset-block-start: calc(7px * var(--inline-ui-scale-safe));
   color: rgba(245, 245, 247, 0.78);
-  font: 500 var(--inline-placeholder-font, 14px)/var(--inline-placeholder-line, 20px) system-ui, sans-serif;
+  font: 500 var(--inline-placeholder-font, 14px)/var(--inline-placeholder-line, 20px) var(--buyo-font-ui);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2789,7 +2553,7 @@ tbody td {
     0 12px 32px -8px rgba(15, 23, 42, 0.14),
     0 4px 12px -2px rgba(15, 23, 42, 0.06);
   color: #1d1d1f;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  font-family: var(--buyo-font-ui);
   font-size: 13.5px;
   font-weight: 600;
   letter-spacing: -0.015em;
@@ -2864,43 +2628,6 @@ tbody td {
     0 6px 16px -2px rgba(0, 0, 0, 0.42);
 }
 
-/* Subtle Apple glass fluid specular gleam across the capsule (100% GPU compositor-only transform) */
-.apple-toast-shimmer {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(
-    105deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.25) 35%,
-    rgba(255, 255, 255, 0.4) 40%,
-    transparent 55%
-  );
-  transform: translate3d(-120%, 0, 0);
-  animation: appleGlassGleam 1.1s var(--motion-ease-smooth) 1 both;
-}
-
-.dark .apple-toast-shimmer {
-  background: linear-gradient(
-    105deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.08) 35%,
-    rgba(255, 255, 255, 0.18) 40%,
-    transparent 55%
-  );
-}
-
-/* Glass specular gleam - pure GPU translate3d (zero main-thread repaints) */
-@keyframes appleGlassGleam {
-  0% {
-    transform: translate3d(-120%, 0, 0);
-  }
-  100% {
-    transform: translate3d(120%, 0, 0);
-  }
-}
-
 /* (Apple Notes form reset consolidated into @layer components above) */
 
 /* ==========================================================================
@@ -2911,7 +2638,7 @@ tbody td {
 
 /* 1. TEXT STYLES (Typography Scale) */
 .macos-title-1 {
-  font-family: "SF Pro Display", "SF Pro", -apple-system, sans-serif;
+  font-family: var(--buyo-font-ui);
   font-size: 22px;
   line-height: 1.27;
   font-weight: 700;
@@ -3496,6 +3223,25 @@ summary:focus-visible,
   height: 100dvh;
 }
 
+
+/* Increase Contrast applies to semantic chrome and text roles. Preserve the
+   normal palette by default and let the OS request stronger separation. */
+@media (prefers-contrast: more) {
+  :root {
+    --fm-text-primary: #17171a;
+    --fm-text-secondary: #424245;
+    --fm-text-tertiary: #555558;
+    --fm-border-hairline: rgba(0, 0, 0, 0.35);
+    --fm-border-strong: rgba(0, 0, 0, 0.60);
+  }
+  .dark {
+    --fm-text-primary: #ffffff;
+    --fm-text-secondary: #e5e5ea;
+    --fm-text-tertiary: #c7c7cc;
+    --fm-border-hairline: rgba(255, 255, 255, 0.42);
+    --fm-border-strong: rgba(255, 255, 255, 0.68);
+  }
+}
 
 /* Accessibility: Honor Reduce Transparency */
 @media (prefers-reduced-transparency: reduce) {
@@ -4114,7 +3860,7 @@ summary:focus-visible,
 }
 
 .apple-wt-prose code {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", system-ui, sans-serif;
+  font-family: var(--buyo-font-ui);
   font-variant-numeric: tabular-nums;
   font-size: 13px;
   padding: 0.1em 0.38em;
@@ -4282,7 +4028,7 @@ summary:focus-visible,
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.05),
     0 4px 14px rgba(0, 0, 0, 0.045);
-  font-family: 'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--buyo-font-ui);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-decoration: none;
@@ -4380,7 +4126,7 @@ summary:focus-visible,
   background: rgba(0, 0, 0, 0.22);
   box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
   color: #ffffff;
-  font-family: 'SF Pro Display', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--buyo-font-ui);
   font-size: 7.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -4396,7 +4142,7 @@ summary:focus-visible,
   height: 12px;
   display: block;
   overflow: visible;
-  font-family: 'SF Pro Display', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--buyo-font-ui);
 }
 
 .apple-file-icon.is-compact .apple-file-icon-ribbon {
@@ -4506,10 +4252,10 @@ summary:focus-visible,
   transform: translate3d(0, -1px, 0);
 }
 
-/* Primary filename in crisp Apple SF Pro Text Semibold */
+/* Primary filename: shared UI semibold. */
 .apple-file-attachment-title,
 .apple-file-attachment-meta > span:first-child {
-  font-family: 'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--buyo-font-ui);
   font-weight: 600;
   font-size: 13.5px;
   line-height: 1.32;
@@ -4526,10 +4272,10 @@ summary:focus-visible,
   color: #f5f5f7;
 }
 
-/* Secondary metadata in crisp Apple SF Pro Text Regular + tabular-nums */
+/* Secondary metadata: shared UI regular + tabular-nums. */
 .apple-file-attachment-size,
 .apple-file-attachment-meta > span:last-child {
-  font-family: 'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--buyo-font-ui);
   font-size: 11.5px;
   font-weight: 400;
   line-height: 1.25;
@@ -5280,4 +5026,64 @@ html[data-low-power="true"] .apple-badge-pop {
 .apple-checklist-scroll:focus-visible {
   outline: 2px solid var(--fm-focus-caret, #0071e3);
   outline-offset: -2px;
+}
+
+
+/* Adaptive Notes chrome. Keep one persistent mode selector; move the same
+   element to a second row only when control geometry needs the space.
+   Desktop appearance is unchanged. Mobile actions reserve real 44px boxes
+   instead of allowing the close button to fall outside the viewport. */
+[data-note-header][data-mobile="true"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "leading mode create actions";
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  min-height: 48px;
+}
+[data-note-header][data-mobile="true"] [data-note-header-leading] { grid-area: leading; }
+[data-note-header][data-mobile="true"] [data-note-header-brand] { display: none; }
+[data-note-header][data-mobile="true"] .note-header-mode {
+  grid-area: mode;
+  width: 100%;
+  max-width: 176px;
+  min-width: 0;
+  justify-self: center;
+  margin-left: 0;
+}
+[data-note-header][data-mobile="true"] [data-note-header-create] {
+  grid-area: create;
+  width: 44px;
+  height: 44px;
+  margin-left: 0;
+}
+[data-note-header][data-mobile="true"] [data-note-header-actions] {
+  grid-area: actions;
+  gap: 0;
+  padding-left: 0;
+  margin-left: 0;
+}
+[data-note-header][data-mobile="true"] [data-note-header-actions] > div { gap: 0; }
+[data-note-header][data-mobile="true"] [data-note-header-actions] button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-note-header][data-mobile="true"][data-many-actions="true"] {
+  grid-template-columns: auto minmax(0,1fr) auto;
+  grid-template-areas: "leading create actions" "mode mode mode";
+  row-gap: 4px;
+  padding-bottom: 4px;
+}
+[data-note-header][data-mobile="true"][data-many-actions="true"] [data-note-header-create] { justify-self: start; }
+@media (max-width: 360px) {
+  [data-note-header][data-mobile="true"] {
+    grid-template-columns: auto minmax(0,1fr) auto;
+    grid-template-areas: "leading create actions" "mode mode mode";
+    row-gap: 4px;
+    padding-bottom: 4px;
+  }
+  [data-note-header][data-mobile="true"] [data-note-header-create] { justify-self: start; }
 }
