@@ -98,6 +98,7 @@ jobs:
           BUYO_URL=http://127.0.0.1:4196/ node scripts/backup-binary-links-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-cross-tab-browser.mjs
           BUYO_QA_MOBILE=1 BUYO_URL=http://127.0.0.1:4196/ node scripts/note-cross-tab-browser.mjs
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/note-open-race-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-filter-rail-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/apple-typography-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/apple-accessibility-browser.mjs

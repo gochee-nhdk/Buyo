@@ -467,6 +467,7 @@ export const QuickNoteWindow: React.FC = () => {
     };
   }, []);
 
+  const noteOpening = useNoteStore(s => s.loading || s.resolvingOpen);
   const [isMobileScreen, setIsMobileScreen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
@@ -3381,6 +3382,7 @@ export const QuickNoteWindow: React.FC = () => {
   };
 
   const handleCloseNote = useCallback(() => {
+    useNoteStore.getState().cancelOpenResolution();
     if (writingToolAbortControllerRef.current) {
       writingToolAbortControllerRef.current.abort();
       writingToolAbortControllerRef.current = null;
@@ -7657,6 +7659,11 @@ export const QuickNoteWindow: React.FC = () => {
               )} {/* end !isCompactWindow bottom dock */}
             </div>
             )
+          ) : noteOpening ? (
+            <div role="status" aria-busy="true" className="flex-1 flex items-center justify-center gap-2 text-sm text-fm-textSecondary">
+              <SFArrowClockwise size={16} className="apple-continuous-spin" />
+              Đang tải ghi chú…
+            </div>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-[#76767b]">
               <SFDocument size={40} className="opacity-30 mb-2" />

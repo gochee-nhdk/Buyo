@@ -28,3 +28,29 @@ describe('background creation of a missing note compartment',()=>{
     } finally { spy.mockRestore();useNoteStore.setState(previous); }
   });
 });
+
+describe('note opening with unavailable authoritative data',()=>{
+  it('does not create a record or reopen after a rejected or cancelled read',async()=>{
+    const previous=useNoteStore.getState();
+    const create=vi.fn(async()=>{throw Error('must not create')});
+    const read=vi.fn(async()=>false);
+    try {
+      useNoteStore.setState({notes:[],activeNoteId:null,activeTextNoteId:null,activeChecklistId:null,isOpen:false,loading:false,resolvingOpen:false,createNote:create,loadNotes:read});
+      useNoteStore.getState().openNote();
+      expect(useNoteStore.getState().isOpen).toBe(true);
+      await vi.waitFor(()=>expect(useNoteStore.getState().resolvingOpen).toBe(false));
+      expect(read).toHaveBeenCalledWith(expect.objectContaining({refresh:true}));
+      expect(create).not.toHaveBeenCalled();
+      let release!: (result:boolean)=>void;
+      read.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve}));
+      useNoteStore.getState().openNote();
+      await vi.waitFor(()=>expect(release).toBeTypeOf('function'));
+      useNoteStore.getState().closeNote();
+      release(true);
+      await Promise.resolve();
+      await vi.waitFor(()=>expect(useNoteStore.getState().resolvingOpen).toBe(false));
+      expect(useNoteStore.getState().isOpen).toBe(false);
+      expect(create).not.toHaveBeenCalled();
+    } finally {useNoteStore.getState().closeNote();useNoteStore.setState(previous);}
+  });
+});
