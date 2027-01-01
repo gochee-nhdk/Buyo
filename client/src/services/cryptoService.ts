@@ -17,6 +17,16 @@ export interface EncryptedPackage {
   aadBound?: boolean; // Optional v1.3 AAD authentication marker
 }
 
+/** Authentication failure is retryable, unlike malformed encryption metadata.
+ * Never infer it from localized error messages. Wrong passwords and altered
+ * ciphertext/AAD intentionally share the same error class. */
+export class BackupAuthenticationError extends Error {
+  constructor() {
+    super('Mật khẩu giải mã không chính xác hoặc dữ liệu sao lưu đã bị thay đổi!');
+    this.name = 'BackupAuthenticationError';
+  }
+}
+
 const KDF_ITERATIONS = 600000;
 const MIN_KDF_ITERATIONS = 10000;
 const MAX_KDF_ITERATIONS = 1000000;
@@ -228,7 +238,7 @@ export const cryptoService = {
       const dec = new TextDecoder();
       return dec.decode(decrypted);
     } catch {
-      throw new Error('Mật khẩu giải mã không chính xác hoặc dữ liệu sao lưu đã bị thay đổi!');
+      throw new BackupAuthenticationError();
     }
   },
 

@@ -93,6 +93,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [restoreSecretsOnImport, setRestoreSecretsOnImport] = useState(false);
     const backupFileInputRef = useRef<HTMLInputElement>(null);
     const exportPasswordInputRef = useRef<HTMLInputElement>(null);
+    const importRunningRef = useRef(false);
+    const fileValidationRef = useRef(false);
 
     const [exportPassword, setExportPassword] = useState('');
     const [includeAccountPasswords, setIncludeAccountPasswords] = useState(true);
@@ -429,6 +431,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
 
     const executeImportBackup = useCallback(
       async (parsedBackup: FMBackupFile, password?: string) => {
+        if (importRunningRef.current) return;
+        importRunningRef.current = true;
         setIsImportingBackup(true);
         setImportResult(null);
         setImportProgress('Đang kiểm tra và giải mã file...');
@@ -496,7 +500,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             setPendingEncryptedBackup(null);
             setImportPassword('');
           } else {
-            if (result.errors.some((e) => e.includes('mã hóa') || e.includes('mật khẩu'))) {
+            if (result.passphraseRetry) {
               setPendingEncryptedBackup(parsedBackup);
               setShowPasswordPromptModal(true);
             } else {
@@ -517,6 +521,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           console.error(err);
           toast.error(err?.message || 'Lỗi nghiêm trọng khi nhập dữ liệu.');
         } finally {
+          importRunningRef.current = false;
           setIsImportingBackup(false);
           setImportProgress('');
         }
@@ -528,7 +533,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
       async (e: React.ChangeEvent<HTMLInputElement>) => {
         const inputEl = e.currentTarget;
         const file = inputEl.files?.[0];
-        if (!file) return;
+        if (!file || importRunningRef.current || fileValidationRef.current) return;
 
         if (!isSupportedBackupFilename(file.name)) {
           try {
@@ -539,11 +544,17 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         }
 
         // Show immediate busy feedback while reading and hashing large (20+ MB) backups on mobile
+        fileValidationRef.current = true;
         setIsImportingBackup(true);
         let validation;
         try {
           validation = await backupService.validateBackupFile(file);
+        } catch (err: any) {
+          setIsImportingBackup(false);
+          toast.error(err?.message || 'Không thể xác thực tệp sao lưu.');
+          return;
         } finally {
+          fileValidationRef.current = false;
           try {
             inputEl.value = '';
           } catch (err) { logRecoveredError('BackupTab', err); }
@@ -1520,6 +1531,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         <AppleLiquidDialog
           isOpen={showPasswordPromptModal}
           onClose={() => {
+            if (importRunningRef.current) return;
             setShowPasswordPromptModal(false);
             setPendingEncryptedBackup(null);
             setImportPassword('');
@@ -1531,7 +1543,9 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           contentClassName="relative w-full max-w-[420px] p-5 sm:p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.65),inset_0_1.5px_1px_rgba(255,255,255,0.12)] space-y-4"
         >
           <CloseButton
+            disabled={isImportingBackup}
             onClick={() => {
+              if (importRunningRef.current) return;
               setShowPasswordPromptModal(false);
               setPendingEncryptedBackup(null);
               setImportPassword('');
@@ -1564,9 +1578,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               type={showImportPassword ? 'text' : 'password'}
               placeholder="Nhập mật khẩu giải mã..."
               value={importPassword}
+              disabled={isImportingBackup}
               onChange={(e) => setImportPassword(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && importPassword.trim() && pendingEncryptedBackup) {
+                if (e.key === 'Enter' && !importRunningRef.current && importPassword.trim() && pendingEncryptedBackup) {
                   executeImportBackup(pendingEncryptedBackup, importPassword.trim());
                 }
               }}
@@ -1587,7 +1602,9 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           <div className="flex items-center justify-end gap-2.5 pt-1">
             <button
               type="button"
+              disabled={isImportingBackup}
               onClick={() => {
+                if (importRunningRef.current) return;
                 setShowPasswordPromptModal(false);
                 setPendingEncryptedBackup(null);
                 setImportPassword('');
@@ -1601,7 +1618,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             <Button
               variant="glassProminent"
               size="sm"
-              disabled={!importPassword.trim()}
+              disabled={isImportingBackup || !importPassword.trim()}
+              aria-busy={isImportingBackup}
               onClick={() => {
                 if (pendingEncryptedBackup) {
                   executeImportBackup(pendingEncryptedBackup, importPassword.trim());
@@ -1609,7 +1627,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               }}
               className="h-9 rounded-full px-5 text-[13px] font-semibold"
             >
-              Giải mã &amp; Khôi phục
+              {isImportingBackup ? 'Đang khôi phục…' : 'Giải mã & Khôi phục'}
             </Button>
           </div>
         </AppleLiquidDialog>

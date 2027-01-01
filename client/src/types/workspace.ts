@@ -234,6 +234,8 @@ export interface FMBackupManifest {
   generatedAt: string;
   noteFormattingPreserved: true;
   binaryHashMode?: 'raw-bytes';
+  /** New exporters explicitly distinguish complete binaries from metadata-only snapshots. */
+  binaryCoverage?: { attachments: 'complete' | 'omitted'; poFiles: 'complete' | 'omitted' };
   links: { total: number; favorites: number; categories: string[] };
   accounts: { total: number; favorites: number; withPasswords: number };
   stores: { total: number; favorites: number };
@@ -366,6 +368,8 @@ export interface BackupImportResult {
   companyProfileRestored?: boolean;
   secretsRestored?: boolean;
   verified?: boolean;
+  /** Whether the encrypted import can be retried with another passphrase. */
+  passphraseRetry?: 'required' | 'authentication_failed';
   preRestoreSnapshotId?: string;
   /** Recovery outcome on failed import; absent on a successful import. */
   recoveryStatus?: 'unchanged' | 'restored' | 'failed';

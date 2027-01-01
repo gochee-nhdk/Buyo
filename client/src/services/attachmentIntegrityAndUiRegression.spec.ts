@@ -296,6 +296,95 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     expect(await (await getNoteImageOriginal(newNote.images![0]))?.text()).toBe('BBBB');
   });
 
+  it('rejects incomplete or mismatched full backups, but labels lightweight restores that lack originals', async () => {
+    const blob = new Blob(['source'], { type:'image/png' });
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), b => b.toString(16).padStart(2,'0')).join('');
+    const attachment = { id:'att_img_missing', name:'source.png', type:'image/png', size:blob.size, hash, createdAt:'2027-01-01T00:00:00Z', blob };
+    const image = { id:'img_missing', name:'source.png', url:'data:image/png;base64,AA==', size:1, createdAt:attachment.createdAt, originalAttachmentId:attachment.id, originalSize:blob.size, originalSha256:hash };
+    const n = await noteService.saveNote({title:'Image', images:[image]}, undefined, [attachment]);
+    const generated = await backupService.generateBackupPayload();
+    expect(JSON.parse(generated.payloadStr).manifest.binaryCoverage).toEqual({attachments:'complete', poFiles:'complete'});
+    const light = await backupService.generateBackupPayload({includeAttachments:false,includePOFiles:false});
+    expect(JSON.parse(light.payloadStr).manifest.binaryCoverage).toEqual({attachments:'omitted',poFiles:'omitted'});
+    await idbPut(STORES.ATTACHMENTS, {...attachment, blob:new Blob(['forged'],{type:'image/png'})});
+    await expect(backupService.generateBackupPayload()).rejects.toThrow('Thiếu hoặc không khớp dữ liệu gốc');
+    memStores.get(STORES.ATTACHMENTS)!.delete(attachment.id);
+    await expect(backupService.buildVerifiedBackupEnvelope({includeAccountPasswords:false,includeSecrets:false})).rejects.toThrow('Thiếu hoặc không khớp dữ liệu gốc');
+    // A valid envelope hash and consistent counts are insufficient: the
+    // missing referenced binary is an additional mandatory check.
+    const broken = JSON.parse(generated.payloadStr) as FMBackupPayload;
+    broken.attachments=[];broken.manifest!.attachments={total:0,totalBytes:0};
+    const payload=JSON.stringify(broken);
+    const header={version:FM_BACKUP_VERSION,appName:BUYO_BACKUP_APP_NAME,exportedAt:attachment.createdAt,checksum:await cryptoService.sha256(payload),encrypted:false,totalItems:{...generated.itemCounts,attachments:0}};
+    const envelope:FMBackupFile={header:{...header,headerChecksum:await backupService.computeHeaderChecksum(header)},payload};
+    const rejected=await backupService.importFullBackup(envelope,{conflictStrategy:'replace',restoreSettings:false,skipPreRestoreSnapshot:true});
+    expect(rejected.success).toBe(false);expect(rejected.verified).toBe(false);
+    expect(rejected.errors.join(' ')).toContain('Thiếu hoặc không khớp dữ liệu gốc');
+    expect(await idbGetById<QuickNoteItem>(STORES.NOTES,n.id)).toBeDefined();
+    const partial=await backupService.restoreFromAutoSnapshot({payload:light.payloadStr,checksum:light.checksum,createdAt:attachment.createdAt,counts:light.itemCounts},{conflictStrategy:'replace',restoreSettings:false});
+    expect(partial.success).toBe(true);expect(partial.verified).toBe(false);expect(partial.warnings?.join(' ')).toContain('chưa có trong thiết bị');
+  });
+
+  it('complete export validates missing generic note cards and PO original references, while light export is explicit', async () => {
+    const file = await attachmentService.saveAttachment(new File(['document'],'qa.txt',{type:'text/plain'}),'qa.txt');
+    await noteService.saveNote({title:'Doc',content:generateFileCardHtml(file.id,'qa.txt','txt',file.sizeStr)});
+    await backupService.generateBackupPayload();
+    memStores.get(STORES.ATTACHMENTS)!.delete(file.id);
+    await expect(backupService.generateBackupPayload()).rejects.toThrow('Thiếu hoặc không khớp dữ liệu gốc');
+    const light=await backupService.generateBackupPayload({includeAttachments:false,includePOFiles:false});
+    expect(JSON.parse(light.payloadStr).manifest.binaryCoverage.attachments).toBe('omitted');
+    memStores.get(STORES.NOTES)!.clear();
+    await idbPut(STORES.PURCHASE_ORDERS,{id:'po_qa_missing',poNumber:'990001',items:[],fileRefId:'pofile_missing'});
+    await expect(backupService.generateBackupPayload()).rejects.toThrow('1 liên kết chứng từ PO');
+  });
+
+  it('deduplicates only verified actual bytes; ID collisions cannot substitute a different generic attachment', async () => {
+    const local = await attachmentService.saveAttachment(new File(['AAAA'],'same.txt',{type:'text/plain'}),'same.txt');
+    const original = await idbGetById<StoredAttachment>(STORES.ATTACHMENTS,local.id);
+    await noteService.saveNote({title:'Local file',content:generateFileCardHtml(local.id,'same.txt','txt',local.sizeStr)});
+    const arrived = new Blob(['BBBB'],{type:'text/plain'});
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await arrived.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+    const stamp='2027-01-01T00:00:00Z';
+    const payload=JSON.stringify({links:[],accounts:[],stores:[],activities:[],poOrders:[],poFiles:[],notes:[{id:'note_other',title:'Incoming file',content:generateFileCardHtml(local.id,'same.txt','txt',local.sizeStr),updatedAt:stamp,pinned:false}],attachments:[{id:local.id,name:'same.txt',type:'text/plain',size:4,hash,dataBase64:btoa('BBBB'),createdAt:stamp}]});
+    const header={version:FM_BACKUP_VERSION,appName:BUYO_BACKUP_APP_NAME,exportedAt:stamp,checksum:await cryptoService.sha256(payload),encrypted:false,totalItems:{links:0,accounts:0,stores:0,notes:1,todos:0,attachments:1}};
+    const res=await backupService.importFullBackup({header,payload},{conflictStrategy:'skip',skipPreRestoreSnapshot:true,restoreSettings:false});
+    expect(res.success).toBe(true);
+    const incoming=await idbGetById<QuickNoteItem>(STORES.NOTES,'note_other');
+    const newId=extractAttachmentIdsFromNote(incoming!)[0];
+    expect(newId).not.toBe(local.id);
+    expect(await (await idbGetById<StoredAttachment>(STORES.ATTACHMENTS,newId))!.blob!.text()).toBe('BBBB');
+    expect(await original!.blob!.text()).toBe('AAAA');
+    expect(await (await idbGetById<StoredAttachment>(STORES.ATTACHMENTS,local.id))!.blob!.text()).toBe('AAAA');
+    // A stored hash is not proof that the local blob still matches. Import
+    // a valid source into a separate ID rather than reuse corrupted bytes.
+    await idbPut(STORES.ATTACHMENTS,{...original!,hash,blob:new Blob(['CCCC'],{type:'text/plain'})});
+    const incoming2=JSON.parse(payload);incoming2.notes[0].id='note_other2';const payload2=JSON.stringify(incoming2);
+    const res2=await backupService.importFullBackup({header:{...header,checksum:await cryptoService.sha256(payload2)},payload:payload2},{conflictStrategy:'skip',skipPreRestoreSnapshot:true,restoreSettings:false});
+    expect(res2.success).toBe(true);
+    const id2=extractAttachmentIdsFromNote(await idbGetById<QuickNoteItem>(STORES.NOTES,'note_other2'))[0];
+    expect(id2).not.toBe(local.id);
+    expect(await (await idbGetById<StoredAttachment>(STORES.ATTACHMENTS,id2))!.blob!.text()).toBe('BBBB');
+  });
+
+  it('keeps passphrase retry distinct from invalid encrypted metadata and never writes on wrong password', async () => {
+    const n=await noteService.saveNote({title:'QA encryption',content:'<p>private synthetic</p>'});
+    const passphrase=['qa','synthetic','local'].join('-');
+    const {backupFile}=await backupService.buildVerifiedBackupEnvelope({passphrase,includeAccountPasswords:false,includeSecrets:false});
+    const opts={conflictStrategy:'replace' as const,skipPreRestoreSnapshot:true,restoreSettings:false};
+    const absent=await backupService.importFullBackup(backupFile,opts);
+    expect(absent.passphraseRetry).toBe('required');expect(absent.success).toBe(false);
+    const wrong=await backupService.importFullBackup(backupFile,{...opts,passphrase:'wrong-synthetic'});
+    expect(wrong.passphraseRetry).toBe('authentication_failed');expect(wrong.success).toBe(false);
+    expect((await idbGetById<QuickNoteItem>(STORES.NOTES,n.id))?.content).toBe('<p>private synthetic</p>');
+    const payload=JSON.stringify({algorithm:'invalid'});
+    const {headerChecksum:_old,...oldHeader}=backupFile.header;
+    const header={...oldHeader,checksum:await cryptoService.sha256(payload)};
+    const invalid=await backupService.importFullBackup({header:{...header,headerChecksum:await backupService.computeHeaderChecksum(header)},payload},{...opts,passphrase});
+    expect(invalid.passphraseRetry).toBeUndefined();expect(invalid.success).toBe(false);
+    const correct=await backupService.importFullBackup(backupFile,{...opts,passphrase});
+    expect(correct.success).toBe(true);expect(correct.passphraseRetry).toBeUndefined();
+  });
+
   it('autosave never overwrites from cache, resurrects a deleted note, or clobbers a concurrent PIN update', async () => {
     const note = await noteService.saveNote({title: 'Synthetic original', content: '<p>Original rich body</p>'});
     try {
