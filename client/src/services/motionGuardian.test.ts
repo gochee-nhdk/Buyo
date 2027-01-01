@@ -688,8 +688,8 @@ assert.ok(
   /touch-action:\s*manipulation/.test(indexCss) &&
     /\.buyo-pinch-zoom/.test(indexCss) &&
     /-webkit-text-size-adjust:\s*100%/.test(indexCss) &&
-    /@media\s*\(\s*pointer:\s*coarse\s*\)\s*,\s*\(\s*max-width:\s*1024px\s*\)[\s\S]*?\[contenteditable="true"\][\s\S]*?font-size:\s*16px\s*!important/.test(indexCss),
-  'index.css must enforce unlayered 16px !important mobile anti-zoom and universal touch-action: manipulation with .buyo-pinch-zoom opt-in'
+    /@media\s*\(\s*pointer:\s*coarse\s*\)\s*,\s*\(\s*max-width:\s*1024px\s*\)[\s\S]*?\[contenteditable="true"\][\s\S]*?font-size:\s*max\(16px,\s*1rem\)\s*!important/.test(indexCss),
+  'index.css must enforce unlayered 16px minimum with root-relative scaling for mobile anti-zoom and universal touch-action: manipulation with .buyo-pinch-zoom opt-in'
 );
 assert.ok(
   !/dangerouslySetInnerHTML/.test(lightboxTsx),

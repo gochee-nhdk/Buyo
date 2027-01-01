@@ -9,7 +9,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { measureInitialAssets } from './initial-assets.mjs';
+import { measureInitialAssets, exceedsKiBBudget } from './initial-assets.mjs';
 
 const ROOT = process.cwd();
 const CHECK_ONLY = process.argv.includes('--check-only');
@@ -80,6 +80,7 @@ const checkBundleBudgets = () => {
     return {
       file,
       rawKb: +(raw.length / 1024).toFixed(2),
+      gzipBytes,
       gzipKb: +(gzipBytes / 1024).toFixed(2),
     };
   });
@@ -95,7 +96,7 @@ const checkBundleBudgets = () => {
     const initial = measureInitialAssets(path.dirname(assetsDir));
     const kb = initial.gzipBytes / 1024;
     console.log(`  Initial JS + CSS (distinct HTML references): ${kb.toFixed(2)} KiB gzip, ${initial.assets.length} assets.`);
-    if (kb > BUDGETS.initialAssetsGzipKb) {
+    if (exceedsKiBBudget(initial.gzipBytes, BUDGETS.initialAssetsGzipKb)) {
       violations.push(`Initial JS + CSS ${kb.toFixed(2)} KiB gzip > budget ${BUDGETS.initialAssetsGzipKb} KiB`);
     }
   } catch (error) {
@@ -127,15 +128,15 @@ const checkBundleBudgets = () => {
   const mainJs = stats.find((s) => /^index-.*\.js$/.test(s.file));
   const mainCss = stats.find((s) => /^index-.*\.css$/.test(s.file));
 
-  if (mainJs && mainJs.gzipKb > BUDGETS.mainJsGzipKb) {
-    violations.push(`Main JS (${mainJs.file}) is ${mainJs.gzipKb} KB gzip > budget ${BUDGETS.mainJsGzipKb} KB`);
+  if (mainJs && exceedsKiBBudget(mainJs.gzipBytes, BUDGETS.mainJsGzipKb)) {
+    violations.push(`Main JS (${mainJs.file}) is ${mainJs.gzipBytes} bytes gzip > budget ${BUDGETS.mainJsGzipKb} KB`);
   }
-  if (mainCss && mainCss.gzipKb > BUDGETS.cssGzipKb) {
-    violations.push(`Main CSS (${mainCss.file}) is ${mainCss.gzipKb} KB gzip > budget ${BUDGETS.cssGzipKb} KB`);
+  if (mainCss && exceedsKiBBudget(mainCss.gzipBytes, BUDGETS.cssGzipKb)) {
+    violations.push(`Main CSS (${mainCss.file}) is ${mainCss.gzipBytes} bytes gzip > budget ${BUDGETS.cssGzipKb} KB`);
   }
   for (const s of stats) {
-    if (s.gzipKb > BUDGETS.maxChunkGzipKb) {
-      violations.push(`Chunk ${s.file} is ${s.gzipKb} KB gzip > max budget ${BUDGETS.maxChunkGzipKb} KB`);
+    if (exceedsKiBBudget(s.gzipBytes, BUDGETS.maxChunkGzipKb)) {
+      violations.push(`Chunk ${s.file} is ${s.gzipBytes} bytes gzip > max budget ${BUDGETS.maxChunkGzipKb} KB`);
     }
   }
 

@@ -34,7 +34,7 @@ describe('Buyo V6 Overhaul: Mobile Parity, 60-120fps Motion, Security & Repo Hyg
     const src = readRepo('client', 'src', 'components', 'notes', 'quick-note', 'QuickNoteImageLightbox.tsx');
     const copySection = src.slice(src.indexOf('4. Copy Image'), src.indexOf('5. Download Image'));
     expect(copySection).not.toContain('hidden sm:flex');
-    expect(copySection).toContain('w-11 h-11 sm:w-9 sm:h-9');
+    expect(copySection).toContain('w-[44px] h-[44px] sm:w-9 sm:h-9 [@media(pointer:coarse)]:w-[44px] [@media(pointer:coarse)]:h-[44px]');
   });
 
   it('provides mobile horizontal slide thumbnail strip in PowerPointSlideViewer', () => {

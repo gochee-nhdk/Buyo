@@ -1274,27 +1274,13 @@
 
 .fm-primary-pill-surface:hover:not(:disabled),
 .glass-btn-prominent:hover:not(:disabled) {
-  background: #0077ed;
+  background: #006edb;
   box-shadow: none;
 }
 
 .fm-primary-pill-surface:active:not(:disabled),
 .glass-btn-prominent:active:not(:disabled) {
   background: #0066cc;
-}
-
-.dark .fm-primary-pill-surface,
-.dark .glass-btn-prominent {
-  background: #0a84ff;
-  border: none;
-  color: #ffffff;
-  box-shadow: none;
-}
-
-.dark .fm-primary-pill-surface:hover:not(:disabled),
-.dark .glass-btn-prominent:hover:not(:disabled) {
-  background: #0077ed;
-  box-shadow: none;
 }
 
 .fm-primary-pill-surface:disabled,
@@ -1324,14 +1310,14 @@
 }
 
 .fm-success-pill-surface {
-  background: #059669;
+  background: #047857;
   border: none;
   color: #ffffff;
   box-shadow: none;
 }
 
 .fm-success-pill-surface:hover:not(:disabled) {
-  background: #047857;
+  background: #065f46;
   box-shadow: none;
 }
 
@@ -1367,7 +1353,7 @@
 }
 
 .dark .fm-tinted-pill-surface:hover:not(:disabled) {
-  background: #0a84ff;
+  background: #0071e3;
   color: #ffffff;
   box-shadow: none;
 }
@@ -1923,28 +1909,10 @@
   }
 }
 
-@keyframes applePanelRevealExit {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, -4px, 0) scale3d(0.992, 0.992, 1);
-  }
-}
-
 .apple-panel-reveal-enter {
   transform-origin: top center;
   animation: applePanelRevealEnter var(--motion-duration-popover) var(--motion-ease-spring) both;
   backface-visibility: hidden;
-}
-
-.apple-panel-reveal-exit {
-  transform-origin: top center;
-  animation: applePanelRevealExit var(--motion-duration-exit) var(--motion-ease-exit) forwards;
-  backface-visibility: hidden;
-  pointer-events: none;
 }
 
 /* Unify tailwindcss-animate .animate-in with Apple 2027 60-120fps spring timing in Tailwind v4 */
@@ -2065,39 +2033,6 @@
     backface-visibility: hidden;
     contain: layout style;
   }
-}
-
-/* Native Apple iOS Mobile Drawer Slide Motion (120 FPS Spring Physics) */
-@keyframes appleDrawerSlideIn {
-  0% {
-    transform: translate3d(-100%, 0, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes appleDrawerSlideOut {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-100%, 0, 0);
-  }
-}
-
-.apple-drawer-enter {
-  animation: appleDrawerSlideIn var(--motion-duration-drawer) var(--motion-ease-spring) both;
-  transform: translateZ(0);
-  backface-visibility: hidden;
-  contain: layout style;
-}
-
-.apple-drawer-exit {
-  animation: appleDrawerSlideOut var(--motion-duration-exit) var(--motion-ease-exit) both;
-  transform: translateZ(0);
-  backface-visibility: hidden;
-  contain: layout style;
 }
 
 /* Native Apple Right-Docked Sheet / Inspector Drawer Slide Motion (120 FPS Spring Physics) */
@@ -2639,7 +2574,7 @@ tbody td {
 /* 1. TEXT STYLES (Typography Scale) */
 .macos-title-1 {
   font-family: var(--buyo-font-ui);
-  font-size: 22px;
+  font-size: 1.375rem;
   line-height: 1.27;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -4362,10 +4297,6 @@ summary:focus-visible,
   background-color: #d97706;
   color: #ffffff;
 }
-.dark .apple-status-action.apple-badge-warning:hover:not(:disabled) {
-  background-color: #d97706;
-  color: #ffffff;
-}
 .apple-status-action:active:not(:disabled) { transform: scale(0.97); }
 .apple-status-action:focus-visible { outline: 2px solid rgba(0, 113, 227, 0.5); outline-offset: 2px; }
 .apple-status-action:disabled { cursor: wait; }
@@ -4720,7 +4651,8 @@ a,
 /* Apple HIG & WCAG 2.2 Comfortable Touch Target Ergonomics on Phones & Tablets */
 @media (pointer: coarse) {
   .liquid-glass-segmented-track {
-    height: 42px;
+    height: auto;
+    min-height: 50px;
   }
 
   .apple-file-attachment .apple-file-preview-btn,
@@ -4952,7 +4884,7 @@ label {
   [contenteditable="true"],
   [contenteditable="true"] *:not(h1):not(h2):not(h3):not([contenteditable="false"]):not([contenteditable="false"] *):not(.apple-file-attachment):not(.apple-file-attachment *):not(.apple-img-wrapper):not(.apple-img-wrapper *):not(svg):not(svg *),
   [role="textbox"] {
-    font-size: 16px !important;
+    font-size: max(16px, 1rem) !important;
   }
 }
 
@@ -5033,6 +4965,7 @@ html[data-low-power="true"] .apple-badge-pop {
    element to a second row only when control geometry needs the space.
    Desktop appearance is unchanged. Mobile actions reserve real 44px boxes
    instead of allowing the close button to fall outside the viewport. */
+[data-sidebar-motion-key="note-editor"] { container-type: inline-size; }
 [data-note-header][data-mobile="true"] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -5047,7 +4980,7 @@ html[data-low-power="true"] .apple-badge-pop {
 [data-note-header][data-mobile="true"] .note-header-mode {
   grid-area: mode;
   width: 100%;
-  max-width: 176px;
+  max-width: 11rem;
   min-width: 0;
   justify-self: center;
   margin-left: 0;
@@ -5078,7 +5011,7 @@ html[data-low-power="true"] .apple-badge-pop {
   padding-bottom: 4px;
 }
 [data-note-header][data-mobile="true"][data-many-actions="true"] [data-note-header-create] { justify-self: start; }
-@media (max-width: 360px) {
+@container (max-width: 22.5rem) {
   [data-note-header][data-mobile="true"] {
     grid-template-columns: auto minmax(0,1fr) auto;
     grid-template-areas: "leading create actions" "mode mode mode";
@@ -5086,4 +5019,16 @@ html[data-low-power="true"] .apple-badge-pop {
     padding-bottom: 4px;
   }
   [data-note-header][data-mobile="true"] [data-note-header-create] { justify-self: start; }
+}
+
+@container (max-width: 14rem) {
+  .note-header-mode [role="tab"] { flex-direction: column; flex-wrap: nowrap; }
+}
+[data-note-text-canvas] { overflow-y: auto; overscroll-behavior-y: contain; }
+[data-note-text-canvas] [data-note-editor-surface] { min-height: 128px; }
+@media (pointer: coarse) {
+  [data-note-dock] { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  [data-note-dock] > div { gap: 4px; }
+  [data-note-dock-action] { width: 44px; min-width: 44px; height: 44px; padding: 0; flex-shrink: 0; }
+  [data-note-dock-label] { display: none; }
 }

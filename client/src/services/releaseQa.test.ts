@@ -768,9 +768,11 @@ async function runTests() {
   );
   assert(
     quickNoteSrc.includes('createPortal(') &&
-      quickNoteSrc.includes('fixed z-picker flex flex-wrap justify-center') &&
+      quickNoteSrc.includes('fixed z-quick-note-selection flex flex-wrap justify-center') &&
+      quickNoteSrc.includes('!selectionToolbarBlocked &&') &&
+      quickNoteSrc.includes('selectionToolbarBlockedRef.current') &&
       quickNoteSrc.includes('computeSelectionToolbarGeometry(editorRect, noteRect, viewportRect, selectedLines)'),
-    '13.1: Floating Selection Toolbar renders via createPortal with viewport-fixed coordinates preferring above selection'
+    '13.1: Floating Selection Toolbar uses note-scoped z layer, modal suppression and viewport-fixed geometry'
   );
   assert(
     quickNoteSrc.includes('entitiesStripRef') &&
@@ -874,9 +876,9 @@ async function runTests() {
   );
   assert(
     modeSwitcherSrc.includes('border-0 bg-[rgba(15,23,42,0.08)] dark:bg-white/[0.09]') &&
-      modeSwitcherSrc.includes('bg-[#0071e3] dark:bg-[#0a84ff]') &&
+      modeSwitcherSrc.includes('bg-[#0071e3] dark:bg-[#0071e3]') &&
       modeSwitcherSrc.includes('text-[#5c5c63] dark:text-[#a1a1a6]'),
-    '15.2: QuickNoteModeSwitcher keeps solid blue pill (#0071e3/#0a84ff) with borderless track (border-0) and crisp inactive contrast'
+    '15.2: QuickNoteModeSwitcher keeps contrast-safe solid blue pill (#0071e3 in both themes; white text >=4.5:1) with borderless track (border-0) and crisp inactive contrast'
   );
   assert(
     !quickNoteSrc.includes('showCompactAiMenu') &&
@@ -919,8 +921,10 @@ async function runTests() {
     'utf8'
   );
   assert(
-    appearanceTabSrc.includes('liquid-glass-segmented-track') &&
-      appearanceTabSrc.includes('liquid-lens-pill-active') &&
+    appearanceTabSrc.includes('<SegmentedNavigation') &&
+      appearanceTabSrc.includes('quietInactiveHover') &&
+      segNavSource.includes('liquid-glass-segmented-track') &&
+      segNavSource.includes('liquid-lens-pill-active') &&
       !appearanceTabSrc.includes('text-emerald-700'),
     '16.3: AppearanceTab ThemeSegmentedControl uses unified Apple HIG borderless segmented track and pill without off-brand green'
   );
@@ -950,8 +954,9 @@ async function runTests() {
       segNavSource.includes("'inline-flex w-max shrink-0 self-start'") &&
       segNavSource.includes("'flex w-full max-w-full'") &&
       segNavSource.includes("'flex-1 min-w-0 justify-center'") &&
-      appearanceTabSrc.includes('sm:inline-flex sm:w-fit max-w-full self-start') &&
-      appearanceTabSrc.includes('flex-1 sm:flex-initial') &&
+      appearanceTabSrc.includes('max-w-full overflow-x-auto') &&
+      appearanceTabSrc.includes('relative inline-flex w-max') &&
+      appearanceTabSrc.includes('useHorizontalRail(theme)') &&
       !appearanceTabSrc.includes('backdrop-filter') &&
       !appearanceTabSrc.includes('backdrop-blur') &&
       !appearanceTabSrc.includes('ease-[') &&

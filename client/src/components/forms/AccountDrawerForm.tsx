@@ -176,7 +176,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
               id="account-password"
               type={showPassword ? 'text' : 'password'}
               placeholder="Nhập mật khẩu..."
-              className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] pl-10 pr-10 py-2.5 text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] apple-input-focus tabular-nums"
+              className="w-full min-h-[44px] sm:min-h-0 [@media(pointer:coarse)]:min-h-[44px] text-[max(1rem,16px)] sm:text-[0.84375rem] [@media(pointer:coarse)]:text-[max(1rem,16px)] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] pl-10 pr-10 [@media(pointer:coarse)]:pr-[60px] py-2.5 text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] apple-input-focus tabular-nums"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -184,7 +184,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-2.5 inset-y-0 my-auto w-7 h-7 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring cursor-pointer touch-manipulation"
+              className="absolute right-2.5 inset-y-0 my-auto w-7 h-7 [@media(pointer:coarse)]:w-[44px] [@media(pointer:coarse)]:h-[44px] rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring cursor-pointer touch-manipulation"
               title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >

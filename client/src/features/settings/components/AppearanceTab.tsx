@@ -1,76 +1,32 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { SFSunMaxFill, SFMoonFill, SFPaintpalette,
   SFBoltFill, SFClock, SFDesktopcomputer } from '@/components/ui/AppleIcon';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
-import { useUiStore, resolveTheme } from '@/stores/ui-store';
+import { useUiStore, resolveTheme, type Theme } from '@/stores/ui-store';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
-import { motionTokens, useAppleTabSpring } from '@/lib/motion';
+import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
+import { useHorizontalRail } from '@/components/notes/quick-note/horizontalRail';
 
 export const ThemeSegmentedControl: React.FC = React.memo(() => {
   const theme = useUiStore((s) => s.theme);
-  const themeTrackRef = useRef<HTMLDivElement>(null);
-  const themePillRef = useRef<HTMLDivElement>(null);
-
-  useAppleTabSpring(themeTrackRef, themePillRef, theme, {
-    ...motionTokens.spring,
-    allowDeformation: true,
-    orientation: 'horizontal',
-  });
-
-  const themeOptions: Array<{
-    id: 'light' | 'dark' | 'auto_time' | 'system';
-    label: string;
-    icon: React.ReactNode;
-  }> = [
+  const { railRef, contentRef } = useHorizontalRail(theme);
+  const themeOptions = [
     { id: 'light', label: 'Sáng', icon: <SFSunMaxFill size={13} aria-hidden="true" /> },
     { id: 'dark', label: 'Tối', icon: <SFMoonFill size={13} aria-hidden="true" /> },
     { id: 'auto_time', label: 'Theo giờ', icon: <SFClock size={13} aria-hidden="true" /> },
     { id: 'system', label: 'Hệ thống', icon: <SFDesktopcomputer size={13} aria-hidden="true" /> },
-  ];
-
+  ] as const;
   return (
-    <div
-      ref={themeTrackRef}
-      role="tablist"
-      aria-label="Tùy chọn giao diện hệ thống"
-      className="liquid-glass-segmented-track touch-manipulation p-[3px] flex w-full sm:inline-flex sm:w-fit max-w-full self-start items-center relative select-none"
-    >
-      <div
-        ref={themePillRef}
-        data-layout-id="theme-active-pill"
-        aria-hidden="true"
-        className="absolute inset-y-[3px] left-0 rounded-full pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring"
-      />
-
-      {themeOptions.map((opt) => {
-        const isActive = theme === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            data-tab-id={opt.id}
-            onClick={(e) => toggleThemeWithIris(opt.id, e)}
-            className={`group relative z-10 flex-1 sm:flex-initial min-w-0 sm:min-w-[100px] h-full px-2 sm:px-3.5 rounded-full transition-[color,background-color,transform] duration-hover ease-spring cursor-pointer flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98] select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
-              isActive
-                ? 'font-semibold text-[#0066cc] dark:text-white'
-                : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-            }`}
-          >
-            <span
-              className={`shrink-0 transition-[color,transform] duration-hover ease-spring group-hover:scale-[1.06] ${
-                isActive
-                  ? 'text-[#0071e3] dark:text-[#64b5ff]'
-                  : 'text-[#636366] dark:text-[#9898a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
-              }`}
-            >
-              {opt.icon}
-            </span>
-            <span className="text-[11px] sm:text-[13px] whitespace-nowrap">{opt.label}</span>
-          </button>
-        );
-      })}
+    <div ref={railRef} data-theme-options-rail className="max-w-full overflow-x-auto scrollbar-none touch-pan-x py-1">
+      <div ref={contentRef} className="relative inline-flex w-max">
+        <SegmentedNavigation
+          items={themeOptions}
+          activeId={theme}
+          label="Tùy chọn giao diện hệ thống"
+          quietInactiveHover
+          onChange={(id, event) => toggleThemeWithIris(id as Theme, event)}
+        />
+      </div>
     </div>
   );
 });

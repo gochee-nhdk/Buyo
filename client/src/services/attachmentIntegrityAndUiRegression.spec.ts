@@ -533,6 +533,9 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     expect(appShellSrc).toContain('<AppleNotesBadge');
 
     // Task 3: inlineSearchDropdown z-index above quickNote & drawer, below spotlight
+    expect(zIndexTokens.quickNoteSelection).toBeGreaterThan(zIndexTokens.quickNote);
+    expect(zIndexTokens.quickNoteSelection).toBeLessThan(zIndexTokens.drawer);
+    expect(zIndexTokens.quickNoteSelection).toBeLessThan(zIndexTokens.quickNoteSubmodal);
     expect(zIndexTokens.inlineSearchDropdown).toBeGreaterThan(zIndexTokens.quickNote);
     expect(zIndexTokens.inlineSearchDropdown).toBeGreaterThan(zIndexTokens.drawer);
     expect(zIndexTokens.inlineSearchDropdown).toBeLessThan(zIndexTokens.spotlight);

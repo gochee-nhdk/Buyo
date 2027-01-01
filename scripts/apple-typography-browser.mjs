@@ -90,7 +90,8 @@ try{
     await page.getByRole('button',{name:'Mở hoặc đóng Ghi chú'}).waitFor({timeout:30000});
     await page.waitForFunction(()=>document.documentElement.dataset.reducedMotion==='true');
     const strong=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--fm-border-strong').trim());
-    assert.equal(strong,'rgba(255, 255, 255, 0.68)');
+    const rgba=await page.evaluate(()=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--fm-border-strong').trim();c.fillRect(0,0,1,1);return [...c.getImageData(0,0,1,1).data]});
+    assert.deepEqual(rgba,[255,255,255,173]);
     await page.emulateMedia({contrast:'no-preference'});
     const normal=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--fm-border-strong').trim());
     assert.notEqual(normal,strong);

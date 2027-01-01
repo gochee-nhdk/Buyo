@@ -57,6 +57,17 @@ describe('SegmentedNavigation width & empty-tail invariant', () => {
     }
   });
 
+  it('keeps only the selected theme surface visible while retaining accessible tabs', () => {
+    const html = renderToStaticMarkup(
+      <SegmentedNavigation items={SAMPLE_ITEMS} activeId="dark" label="Giao diện" quietInactiveHover onChange={() => {}} />,
+    );
+    expect(html).not.toContain('hover:bg-black/[0.04]');
+    expect(html).not.toContain('dark:hover:bg-white/[0.06]');
+    expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
+    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(html).toContain('liquid-lens-pill-active');
+  });
+
   it('enforces flex w-full on the track and flex-1 justify-center on every tab button when fullWidth is enabled', () => {
     const html = renderToStaticMarkup(
       <SegmentedNavigation

@@ -9,7 +9,7 @@ import {
 import { noteService, NoteEditConflictError, type NoteEditExpectation, type NoteLockExpectation } from '@/services/noteService';
 import type { StoredAttachment } from '@/services/attachmentService';
 import { migrateLegacyMixedNotes } from '@/services/legacyNoteMigration';
-import { getActiveUserId, isQuotaExceededError, samePersistedValue } from '@/services/storage/indexedDb';
+import { getActiveUserId, getActiveDbName, withExclusiveStorageLock, isQuotaExceededError, samePersistedValue } from '@/services/storage/indexedDb';
 import toast from 'react-hot-toast';
 
 interface NoteStoreState {
@@ -21,6 +21,7 @@ interface NoteStoreState {
   requestedMode: 'text' | 'checklist' | null;
   notes: QuickNoteItem[];
   loading: boolean;
+  resolvingOpen: boolean;
   searchQuery: string;
   noteSaveStatuses: Record<string, "saved" | "dirty" | "saving" | "error">;
   markNoteDirty: (id: string, field?: DraftField) => void;
@@ -28,10 +29,11 @@ interface NoteStoreState {
   hasPendingDraft: (id:string,field:DraftField) => boolean;
 
   // Actions
-  loadNotes: (options?: { refresh?: boolean; canApply?: () => boolean }) => Promise<void>;
+  loadNotes: (options?: { refresh?: boolean; canApply?: () => boolean }) => Promise<boolean>;
   openNote: (id?: string, mode?: 'text' | 'checklist') => void;
   clearRequestedMode: () => void;
   closeNote: () => void;
+  cancelOpenResolution: () => void;
   toggleNote: () => void;
   togglePinned: () => void;
   createNote: (type?: 'note' | 'checklist', initialContent?: string, initialTitle?: string, selectAfterCreate?: boolean) => Promise<QuickNoteItem>;
@@ -55,7 +57,8 @@ const getNotesMigratedKey = (): string => {
   const uid = getActiveUserId();
   return uid ? `${NOTES_MIGRATED_KEY_PREFIX}_${uid}` : NOTES_MIGRATED_KEY_PREFIX;
 };
-let loadNotesPromise: Promise<void> | null = null;
+let loadNotesPromise: Promise<boolean> | null = null;
+let openNoteIntent = 0;
 const noteUpdateRevisions = new Map<string, number>();
 type DraftField = 'title' | 'content' | 'checklistContent';
 const draftBases = new Map<string, Map<DraftField, NoteEditExpectation>>();
@@ -92,6 +95,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   requestedMode: null,
   notes: [],
   loading: false,
+  resolvingOpen: false,
   searchQuery: '',
   noteSaveStatuses: {},
   noteRefreshRevisions: {},
@@ -114,7 +118,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       return get().loadNotes(options);
     }
 
-    if (options?.canApply && !options.canApply()) return;
+    if (options?.canApply && !options.canApply()) return false;
     const revisionAtStart = new Map(noteUpdateRevisions);
     loadNotesPromise = (async () => {
       if (!options?.refresh) set({ loading: true });
@@ -133,7 +137,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
           }
         }
         const incoming = await noteService.getAllNotes(Boolean(options?.refresh));
-        if (options?.canApply && !options.canApply()) return;
+        if (options?.canApply && !options.canApply()) return false;
         const state = get();
         const currentById = new Map(state.notes.map(note => [note.id, note]));
         const externalRevisions: Record<string, number> = {};
@@ -207,9 +211,11 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
           activeChecklistId: nextActiveChecklistId,
           activeNoteId: validActiveNoteId,
         });
+        return true;
       } catch (err) {
         console.error('Failed to load notes:', err);
         set({ loading: false });
+        return false;
       } finally {
         loadNotesPromise = null;
       }
@@ -219,68 +225,86 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   },
 
   openNote: (id?: string, mode?: 'text' | 'checklist') => {
-    const { notes, activeTextNoteId, activeChecklistId, activeNoteId } = get();
+    const intent = ++openNoteIntent;
+    const { notes, activeTextNoteId, activeChecklistId } = get();
     if (id) {
       const target = notes.find((n) => n.id === id);
       const isChecklist = mode ? mode === 'checklist' : target?.noteType === 'checklist';
       set({
-        isOpen: true,
+        isOpen: true, resolvingOpen: false,
         activeNoteId: id,
         activeTextNoteId: isChecklist ? activeTextNoteId : id,
         activeChecklistId: isChecklist ? id : activeChecklistId,
         requestedMode: isChecklist ? 'checklist' : 'text',
       });
-    } else if (mode === 'checklist') {
-      const checklistNotes = notes.filter((n) => n.noteType === 'checklist');
-      const validChecklistId =
-        activeChecklistId && checklistNotes.some((n) => n.id === activeChecklistId)
-          ? activeChecklistId
-          : checklistNotes[0]?.id || null;
-      if (validChecklistId) {
-        set({
-          isOpen: true,
-          activeChecklistId: validChecklistId,
-          activeNoteId: validChecklistId,
-          requestedMode: 'checklist',
-        });
-      } else {
-        void get().createNote('checklist').catch((err) => {
-          console.warn('Auto-create checklist failed:', err);
-        });
-        set({ isOpen: true, requestedMode: 'checklist' });
-      }
-    } else if (notes.length > 0) {
-      const textNotes = notes.filter((n) => n.noteType !== 'checklist');
-      const checklistNotes = notes.filter((n) => n.noteType === 'checklist');
-      const validTextId = (activeTextNoteId && textNotes.some((n) => n.id === activeTextNoteId)) ? activeTextNoteId : textNotes[0]?.id || null;
-      const validChecklistId = (activeChecklistId && checklistNotes.some((n) => n.id === activeChecklistId)) ? activeChecklistId : checklistNotes[0]?.id || null;
-      set({
-        isOpen: true,
-        activeTextNoteId: validTextId,
-        activeChecklistId: validChecklistId,
-        activeNoteId: activeNoteId || validTextId || validChecklistId,
-        ...(mode ? { requestedMode: mode } : {}),
-      });
-    } else {
-      // If no notes exist, auto-create one
-      void get().createNote('note').catch((err) => {
-        console.warn('Auto-create note failed:', err);
-      });
-      set({ isOpen: true, ...(mode ? { requestedMode: mode } : {}) });
+      return;
     }
+
+    const selectExisting = () => {
+      const current = get();
+      const textNotes = current.notes.filter(n => n.noteType !== 'checklist');
+      const checklistNotes = current.notes.filter(n => n.noteType === 'checklist');
+      const textId = textNotes.some(n => n.id === current.activeTextNoteId)
+        ? current.activeTextNoteId : textNotes[0]?.id ?? null;
+      const taskId = checklistNotes.some(n => n.id === current.activeChecklistId)
+        ? current.activeChecklistId : checklistNotes[0]?.id ?? null;
+      const anyId = current.notes.some(n => n.id === current.activeNoteId)
+        ? current.activeNoteId : textId || taskId;
+      const targetId = mode === 'checklist' ? taskId : mode === 'text' ? textId : anyId;
+      if (!targetId) return false;
+      set({ isOpen: true, resolvingOpen: false, activeNoteId: targetId,
+        activeTextNoteId: textId, activeChecklistId: taskId, ...(mode ? { requestedMode: mode } : {}) });
+      return true;
+    };
+    if (selectExisting()) return;
+
+    // Empty in-memory state during startup is not evidence that IndexedDB
+    // is empty. Open immediately, but wait for an authoritative successful
+    // read before creating a default note. The newest open/close intent wins.
+    set({ isOpen: true, resolvingOpen: true, ...(mode ? { requestedMode: mode } : {}) });
+    const dbName = getActiveDbName();
+    const stillCurrent = () => intent === openNoteIntent && get().isOpen && getActiveDbName() === dbName;
+    void (async () => {
+      try {
+        await withExclusiveStorageLock('buyo-note-auto-open:' + dbName, async () => {
+          if (!stillCurrent()) return;
+          const loaded = await get().loadNotes({ refresh: true, canApply: stillCurrent });
+          if (!stillCurrent()) return;
+          if (!loaded) {
+            toast.error('Không thể đọc ghi chú đã lưu. Chưa tạo ghi chú mới.');
+            return;
+          }
+          if (selectExisting()) return;
+          const newNote = await get().createNote(mode === 'checklist' ? 'checklist' : 'note', undefined, undefined, false);
+          if (!stillCurrent()) return;
+          const checklist = newNote.noteType === 'checklist';
+          set({ activeNoteId: newNote.id,
+            ...(checklist ? {activeChecklistId:newNote.id} : {activeTextNoteId:newNote.id}),
+            requestedMode: checklist ? 'checklist' : 'text' });
+        });
+      } catch (err) {
+        console.warn('Auto-create note failed:', err);
+        if (stillCurrent()) toast.error('Không thể tạo ghi chú. Vui lòng thử lại.');
+      } finally {
+        if (intent === openNoteIntent) set({ resolvingOpen: false });
+      }
+    })();
   },
 
   clearRequestedMode: () => {
     set({ requestedMode: null });
   },
 
+  cancelOpenResolution: () => { ++openNoteIntent; set({resolvingOpen:false}); },
+
   closeNote: () => {
-    set({ isOpen: false });
+    ++openNoteIntent;
+    set({ isOpen: false, resolvingOpen: false });
   },
 
   toggleNote: () => {
     if (get().isOpen) {
-      set({ isOpen: false });
+      get().closeNote();
     } else {
       get().openNote();
     }
@@ -292,6 +316,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   },
 
   createNote: async (type: 'note' | 'checklist' = 'note', initialContent?: string, initialTitle?: string, selectAfterCreate = true) => {
+    if (selectAfterCreate) { ++openNoteIntent; set({resolvingOpen:false}); }
     const isChecklist = type === 'checklist';
     const defaultChecklist = isChecklist ? (initialContent ?? '') : '';
     const defaultContent = isChecklist ? '<p><br></p>' : (initialContent ?? '');
@@ -324,6 +349,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   },
 
   selectNote: (id: string) => {
+    ++openNoteIntent; set({resolvingOpen:false});
     const { notes } = get();
     const target = notes.find((n) => n.id === id);
     const isChecklist = target?.noteType === 'checklist';

@@ -467,6 +467,7 @@ export const QuickNoteWindow: React.FC = () => {
     };
   }, []);
 
+  const noteOpening = useNoteStore(s => s.loading || s.resolvingOpen);
   const [isMobileScreen, setIsMobileScreen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
@@ -834,7 +835,6 @@ export const QuickNoteWindow: React.FC = () => {
   const editorHydration = useRef(new NoteEditorHydrationCache());
   const editorDomCache = useRef(new NoteEditorDomCache());
   const creatingNewNoteRef = useRef(false);
-  const pendingModeCreateRef = useRef(new Set<'note' | 'checklist'>());
   const lastEditorRangeRef = useRef<Range | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1077,6 +1077,41 @@ export const QuickNoteWindow: React.FC = () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [showFloatingAiMenu]);
+  // The floating toolbar belongs to an active note selection, not to the
+  // global picker layer. Suppress it before a child surface can mount, and
+  // stop selection/resize callbacks from recreating a stale portal.
+  const selectionToolbarBlocked = Boolean(
+    showCameraModal || imagePickerPresence.shouldRender || lightboxPresence.shouldRender ||
+    isEditingImage || filePreviewModal || showReminderModal || todoReminderTarget ||
+    showLockConfigModal || showLockRemoveModal || showCustomTemplateModal ||
+    noteToDelete || showSmtpConfig || showTemplatesMenu || showZaloMenu ||
+    (showSidebar && isMobileScreen && !isCompactWindow)
+  );
+  const selectionToolbarBlockedRef = useRef(selectionToolbarBlocked);
+  selectionToolbarBlockedRef.current = selectionToolbarBlocked;
+  useLayoutEffect(() => {
+    if (!selectionToolbarBlocked) return;
+    setSelectionState(null);
+    setToolbarCoords(null);
+    setShowFloatingAiMenu(false);
+    setShowFloatingColorMenu(false);
+    if (!writingToolLoadingRef.current && !aiDraftRef.current) setSelectionBounds(null);
+    const editor = editorRef.current;
+    if (!editor) return;
+    const selection = window.getSelection();
+    if (selection?.rangeCount && !selection.isCollapsed &&
+        editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)) {
+      // Keep the insertion point at the end of the selected text, never
+      // replace a paragraph just because the user opened the camera.
+      const range = selection.getRangeAt(0).cloneRange();
+      range.collapse(false);
+      lastEditorRangeRef.current = range;
+      selection.removeAllRanges();
+    } else if (lastEditorRangeRef.current && editor.contains(lastEditorRangeRef.current.commonAncestorContainer)) {
+      lastEditorRangeRef.current.collapse(false);
+    }
+  }, [selectionToolbarBlocked]);
+
   const [mathAnimatedRowIndex, setMathAnimatedRowIndex] = useState<number | null>(null);
 
   // Auto-close Text Color pickers & Smart Entity popover on outside click or Escape
@@ -2056,19 +2091,12 @@ export const QuickNoteWindow: React.FC = () => {
     if (targetId) {
       selectNote(targetId);
     } else {
-      // Creating a missing mode is asynchronous; keep it independent of the
-      // old record and let the normal selection effect hydrate the new ID.
+      // A missing in-memory compartment may already exist on disk while
+      // startup hydration is pending. Share the authoritative open path and
+      // its latest-intent/cross-tab creation guard, rather than creating a
+      // second default here. Reversing mode cancels the pending open intent.
       activeNoteIdRef.current = null;
-      if (pendingModeCreateRef.current.has(targetMode)) return;
-      pendingModeCreateRef.current.add(targetMode);
-      try {
-        const created = await createNote(targetMode, undefined, undefined, false);
-        if (useNoteStore.getState().isOpen && modeIntentRef.current === (isTargetChecklist ? 'checklist' : 'text')) selectNote(created.id);
-      } catch {
-        toast.error('Chưa tạo được ghi chú. Bạn có thể thử lại.');
-      } finally {
-        pendingModeCreateRef.current.delete(targetMode);
-      }
+      useNoteStore.getState().openNote(undefined, modeIntentRef.current);
     }
   };
 
@@ -2238,7 +2266,15 @@ export const QuickNoteWindow: React.FC = () => {
 
 
   const handleEditorSelect = useCallback(() => {
-    if (!editorRef.current || !canvasRef.current) return;
+    if (selectionToolbarBlockedRef.current || !editorRef.current || !canvasRef.current) return;
+    // A document selection can survive focus moving into a modal. Never
+    // resurrect the formatting portal for an inactive editor.
+    const focused = document.activeElement;
+    if (!editorRef.current.contains(focused) && !floatingSelectionToolbarRef.current?.contains(focused)) {
+      setSelectionState(null); setToolbarCoords(null);
+      setShowFloatingAiMenu(false); setShowFloatingColorMenu(false);
+      return;
+    }
     const sel = window.getSelection();
     const isInsideEditor = Boolean(
       sel && sel.rangeCount > 0 && sel.anchorNode && sel.focusNode && editorRef.current.contains(sel.anchorNode) && editorRef.current.contains(sel.focusNode)
@@ -2333,7 +2369,7 @@ export const QuickNoteWindow: React.FC = () => {
   // Recompute once per frame, including editor-only resize/scroll and mobile
   // visualViewport movement; never use a stale document Range as a fixed anchor.
   useEffect(() => {
-    if (!isOpen || isWindowClosing || editorMode !== 'text' || isNoteLocked || isDraggingCompact || isResizing) return;
+    if (!isOpen || isWindowClosing || editorMode !== 'text' || isNoteLocked || isDraggingCompact || isResizing || selectionToolbarBlocked) return;
     let frame: number | null = null;
     const handleReposition = (event?: Event) => {
       if (event?.target instanceof Node && floatingSelectionToolbarRef.current?.contains(event.target)) return;
@@ -2344,6 +2380,7 @@ export const QuickNoteWindow: React.FC = () => {
     if (editorRef.current) observer?.observe(editorRef.current);
     if (windowRef.current) observer?.observe(windowRef.current);
     document.addEventListener('selectionchange', handleReposition);
+    document.addEventListener('focusin', handleReposition);
     window.addEventListener('scroll', handleReposition, { capture: true, passive: true });
     window.addEventListener('resize', handleReposition, { passive: true });
     const vv = window.visualViewport;
@@ -2353,12 +2390,13 @@ export const QuickNoteWindow: React.FC = () => {
       if (frame !== null) window.cancelAnimationFrame(frame);
       observer?.disconnect();
       document.removeEventListener('selectionchange', handleReposition);
+      document.removeEventListener('focusin', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
       window.removeEventListener('resize', handleReposition);
       vv?.removeEventListener('scroll', handleReposition);
       vv?.removeEventListener('resize', handleReposition);
     };
-  }, [isOpen, isWindowClosing, editorMode, isNoteLocked, isDraggingCompact, isResizing, activeNoteId, handleEditorSelect]);
+  }, [isOpen, isWindowClosing, editorMode, isNoteLocked, isDraggingCompact, isResizing, activeNoteId, selectionToolbarBlocked, handleEditorSelect]);
 
 
 
@@ -3381,6 +3419,7 @@ export const QuickNoteWindow: React.FC = () => {
   };
 
   const handleCloseNote = useCallback(() => {
+    useNoteStore.getState().cancelOpenResolution();
     if (writingToolAbortControllerRef.current) {
       writingToolAbortControllerRef.current.abort();
       writingToolAbortControllerRef.current = null;
@@ -5800,6 +5839,7 @@ export const QuickNoteWindow: React.FC = () => {
             ) : (
             <div
               ref={editorMode === 'checklist' ? checklistCanvasRef : undefined}
+              data-note-text-canvas={editorMode === 'text' && !isCompactWindow ? '' : undefined}
               role={editorMode === 'checklist' && checklistScrollWholeCanvas ? 'region' : undefined}
               aria-label={editorMode === 'checklist' && checklistScrollWholeCanvas ? 'Danh sách việc cần làm' : undefined}
               tabIndex={editorMode === 'checklist' && checklistScrollWholeCanvas ? 0 : undefined}
@@ -5813,7 +5853,7 @@ export const QuickNoteWindow: React.FC = () => {
                 editorMode === 'checklist' && checklistScrollWholeCanvas ? 'apple-checklist-scroll apple-thin-scrollbar fm-scroll-stable' : 'overflow-hidden',
                 COLOR_MAP[activeNote.color || 'amber']?.canvasBg || 'bg-white dark:bg-[#1c1c1e]',
                 getNoteBackgroundClassName(activeNote.backgroundStyle),
-                isCompactWindow ? "apple-note-canvas-compact pt-3.5 pb-2.5 px-4" : "p-5 sm:p-6"
+                isCompactWindow ? "apple-note-canvas-compact pt-3.5 pb-2.5 px-4" : "p-5 sm:p-6 [@media(pointer:coarse)]:p-[20px]"
               )}
             >
               {/* Title input - Apple macOS 27 Title 1 Typography */}
@@ -5822,9 +5862,10 @@ export const QuickNoteWindow: React.FC = () => {
                   type="text"
                   value={localTitle}
                   onChange={handleTitleChange}
+                  aria-label={editorMode === 'checklist' ? 'Tiêu đề danh sách To-do' : 'Tiêu đề ghi chú'}
                   placeholder={editorMode === 'checklist' ? 'Tiêu đề danh sách to-do...' : 'Tiêu đề ghi chú...'}
                   style={{ border: 'none', outline: 'none', boxShadow: 'none' }}
-                  className="w-full macos-title-1 font-bold text-[#1d1d1f] dark:text-[#f5f5f7] bg-transparent !border-0 !border-none !outline-none !shadow-none !ring-0 focus:!ring-0 focus:!outline-none focus:!border-none placeholder:text-[#86868b]/40 tracking-tight p-0 selection:bg-amber-500/20 selection:text-amber-800 dark:selection:text-amber-200"
+                  className="w-full macos-title-1 font-bold text-[#1d1d1f] dark:text-[#f5f5f7] bg-transparent !border-0 !border-none !outline-none !shadow-none !ring-0 focus:!ring-0 focus:!outline-none focus:!border-none placeholder:text-[#6e6e73] dark:placeholder:text-[#a1a1a6] tracking-tight p-0 selection:bg-amber-500/20 selection:text-amber-800 dark:selection:text-amber-200"
                 />
               </div>
 
@@ -6331,7 +6372,7 @@ export const QuickNoteWindow: React.FC = () => {
                 </div>
               ) : (
                 /* Seamless Flowing Writing Canvas */
-                <div ref={canvasRef} className="flex-1 flex flex-col min-h-0 relative">
+                <div ref={canvasRef} data-note-editor-surface className="flex-1 flex flex-col min-h-0 relative">
                   {/* Geometry anchor for viewport deletion snapshots, never part of contenteditable/backup. */}
                   <div ref={mediaVanishLayerRef} aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none select-none z-30" />
                   {/* Apple AI High-Precision Holographic Text Scanning Engine - Strictly Line-Bound */}
@@ -6389,7 +6430,8 @@ export const QuickNoteWindow: React.FC = () => {
                           ? undefined
                           : 'none',
                     }}
-                    className="absolute top-0 left-0 text-[#86868b]/50 dark:text-[#636366]/60 text-[14.5px] pointer-events-none select-none"
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 max-h-full overflow-hidden text-[#6e6e73] dark:text-[#a1a1a6] text-[max(0.90625rem,16px)] pointer-events-none select-none"
                   >
                     Gõ ghi chú, kế hoạch thu mua, thông tin cần nhớ... (Phím tắt Alt + N)
                   </div>
@@ -6397,6 +6439,7 @@ export const QuickNoteWindow: React.FC = () => {
                   {/* Main ContentEditable Editor */}
                   <div
                     ref={editorRef}
+                    role="textbox" aria-multiline="true" aria-label="Nội dung ghi chú"
                     contentEditable
                     suppressContentEditableWarning
                     spellCheck={false}
@@ -6416,7 +6459,7 @@ export const QuickNoteWindow: React.FC = () => {
                     onPaste={handleEditorPaste}
                     onBlur={syncSmartEntitiesInEditor}
                     onClick={handleEditorClick}
-                    className="flex-1 w-full bg-transparent border-0 outline-none shadow-none ring-0 focus:ring-0 focus:outline-none focus:border-none font-sans text-[14.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] p-0 pr-1 selection:bg-purple-500/25 selection:text-[#1d1d1f] dark:selection:text-white overflow-y-auto overscroll-y-contain touch-pan-y min-h-0 [&_h1]:text-[22px] sm:[&_h1]:text-[24px] [&_h1]:font-bold [&_h1_*]:font-bold [&_h1]:text-[#1d1d1f] dark:[&_h1]:text-white [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:leading-tight [&_h2]:text-[18px] sm:[&_h2]:text-[19px] [&_h2]:font-semibold [&_h2_*]:font-semibold [&_h2]:text-[#1d1d1f] dark:[&_h2]:text-white [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h2]:leading-snug [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3_*]:font-semibold [&_h3]:text-[#1d1d1f] dark:[&_h3]:text-white [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:leading-snug [&_p]:my-1.5 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:list-outside [&_ul]:pl-6 [&_ul]:my-2 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:list-outside [&_ol]:pl-6 [&_ol]:my-2 [&_ol]:space-y-1 [&_li]:pl-0.5 [&_li]:leading-relaxed [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#0071e3]/50 dark:[&_blockquote]:border-[#2997ff]/50 [&_blockquote]:pl-3.5 [&_blockquote]:py-1 [&_blockquote]:my-2.5 [&_blockquote]:text-[#515154] dark:[&_blockquote]:text-[#aeaeb2] [&_blockquote]:italic [&_blockquote]:bg-black/[0.02] dark:[&_blockquote]:bg-white/[0.03] [&_blockquote]:rounded-r-lg [&_code]:font-mono [&_code]:text-[13px] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-black/[0.06] dark:[&_code]:bg-white/[0.1] [&_code]:text-[#1d1d1f] dark:[&_code]:text-[#f5f5f7] [&_pre]:my-2.5 [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:bg-[#f2f2f7] dark:[&_pre]:bg-[#1c1c1e] [&_pre]:border [&_pre]:border-black/[0.06] dark:[&_pre]:border-white/[0.08] [&_pre]:overflow-x-auto [&_pre_code]:bg-transparent dark:[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[12.5px] [&_pre_code]:leading-relaxed [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:my-2.5 [&_table]:text-[13.5px] [&_th]:border [&_th]:border-black/10 dark:[&_th]:border-white/15 [&_th]:bg-black/[0.04] dark:[&_th]:bg-white/[0.06] [&_th]:px-3 [&_th]:py-1.5 [&_th]:font-semibold [&_th]:text-left [&_th]:whitespace-nowrap [&_td]:border [&_td]:border-black/10 dark:[&_td]:border-white/15 [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-black/10 dark:[&_hr]:border-white/15 [&_a]:text-[#0071e3] dark:[&_a]:text-[#2997ff] [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:opacity-80 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline [&_s]:line-through [&_del]:line-through [&_img]:!max-w-[320px] [&_img]:!max-h-[220px] [&_img]:!w-auto [&_img]:!h-auto [&_img]:object-contain [&_img]:rounded-xl [&_img]:cursor-zoom-in [&_.apple-img-wrapper]:my-1.5 [&_.apple-img-wrapper_img]:!m-0 [&_.apple-img-wrapper_img]:!p-0 [&_.apple-img-wrapper_img]:!border-0 [&_.apple-img-wrapper_img]:!shadow-none [&_.apple-img-wrapper_img]:!block cursor-text apple-thin-scrollbar"
+                    className="flex-1 w-full bg-transparent border-0 outline-none shadow-none ring-0 focus:ring-0 focus:outline-none focus:border-none font-sans text-[0.90625rem] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] p-0 pr-1 selection:bg-purple-500/25 selection:text-[#1d1d1f] dark:selection:text-white overflow-y-auto overscroll-y-contain touch-pan-y min-h-0 [&_h1]:text-[22px] sm:[&_h1]:text-[24px] [&_h1]:font-bold [&_h1_*]:font-bold [&_h1]:text-[#1d1d1f] dark:[&_h1]:text-white [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:leading-tight [&_h2]:text-[18px] sm:[&_h2]:text-[19px] [&_h2]:font-semibold [&_h2_*]:font-semibold [&_h2]:text-[#1d1d1f] dark:[&_h2]:text-white [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h2]:leading-snug [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3_*]:font-semibold [&_h3]:text-[#1d1d1f] dark:[&_h3]:text-white [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:leading-snug [&_p]:my-1.5 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:list-outside [&_ul]:pl-6 [&_ul]:my-2 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:list-outside [&_ol]:pl-6 [&_ol]:my-2 [&_ol]:space-y-1 [&_li]:pl-0.5 [&_li]:leading-relaxed [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#0071e3]/50 dark:[&_blockquote]:border-[#2997ff]/50 [&_blockquote]:pl-3.5 [&_blockquote]:py-1 [&_blockquote]:my-2.5 [&_blockquote]:text-[#515154] dark:[&_blockquote]:text-[#aeaeb2] [&_blockquote]:italic [&_blockquote]:bg-black/[0.02] dark:[&_blockquote]:bg-white/[0.03] [&_blockquote]:rounded-r-lg [&_code]:font-mono [&_code]:text-[13px] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-black/[0.06] dark:[&_code]:bg-white/[0.1] [&_code]:text-[#1d1d1f] dark:[&_code]:text-[#f5f5f7] [&_pre]:my-2.5 [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:bg-[#f2f2f7] dark:[&_pre]:bg-[#1c1c1e] [&_pre]:border [&_pre]:border-black/[0.06] dark:[&_pre]:border-white/[0.08] [&_pre]:overflow-x-auto [&_pre_code]:bg-transparent dark:[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[12.5px] [&_pre_code]:leading-relaxed [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:my-2.5 [&_table]:text-[13.5px] [&_th]:border [&_th]:border-black/10 dark:[&_th]:border-white/15 [&_th]:bg-black/[0.04] dark:[&_th]:bg-white/[0.06] [&_th]:px-3 [&_th]:py-1.5 [&_th]:font-semibold [&_th]:text-left [&_th]:whitespace-nowrap [&_td]:border [&_td]:border-black/10 dark:[&_td]:border-white/15 [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-black/10 dark:[&_hr]:border-white/15 [&_a]:text-[#0071e3] dark:[&_a]:text-[#2997ff] [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:opacity-80 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline [&_s]:line-through [&_del]:line-through [&_img]:!max-w-[320px] [&_img]:!max-h-[220px] [&_img]:!w-auto [&_img]:!h-auto [&_img]:object-contain [&_img]:rounded-xl [&_img]:cursor-zoom-in [&_.apple-img-wrapper]:my-1.5 [&_.apple-img-wrapper_img]:!m-0 [&_.apple-img-wrapper_img]:!p-0 [&_.apple-img-wrapper_img]:!border-0 [&_.apple-img-wrapper_img]:!shadow-none [&_.apple-img-wrapper_img]:!block cursor-text apple-thin-scrollbar"
                     style={{
                       border: 'none',
                       outline: 'none',
@@ -6525,7 +6568,7 @@ export const QuickNoteWindow: React.FC = () => {
                   )}
 
                   {/* ──────────────── Apple Liquid Glass Floating Selection Toolbar (Portal Viewport-Fixed Above Selection) ──────────────── */}
-                  {isOpen && !isWindowClosing && selectionState && toolbarCoords && !isNoteLocked && !isDraggingCompact && !isResizing && !writingToolLoading && !aiDraft && typeof document !== 'undefined' && createPortal(
+                  {isOpen && !isWindowClosing && selectionState && toolbarCoords && !isNoteLocked && !isDraggingCompact && !isResizing && !selectionToolbarBlocked && !writingToolLoading && !aiDraft && typeof document !== 'undefined' && createPortal(
                     <div
                       ref={floatingSelectionToolbarRef}
                       role="toolbar"
@@ -6538,7 +6581,7 @@ export const QuickNoteWindow: React.FC = () => {
                         height: `${toolbarCoords.height}px`,
                         transform: 'translateX(-50%)',
                       }}
-                      className="fixed z-picker flex flex-wrap justify-center content-center items-center gap-1 p-1 rounded-[20px] bg-white dark:bg-[#1c1c1e] shadow-[0_20px_50px_rgba(0,0,0,0.22),inset_0_1px_1.5px_rgba(255,255,255,0.95)] select-none apple-floating-toolbar-enter"
+                      className="fixed z-quick-note-selection flex flex-wrap justify-center content-center items-center gap-1 p-1 rounded-[20px] bg-white dark:bg-[#1c1c1e] shadow-[0_20px_50px_rgba(0,0,0,0.22),inset_0_1px_1.5px_rgba(255,255,255,0.95)] select-none apple-floating-toolbar-enter"
                     >
                       {/* Basic Typography Formatting Buttons */}
                       <div className="flex items-center gap-0.5 pr-1 border-r border-black/[0.08] dark:border-white/10">
@@ -7263,7 +7306,7 @@ export const QuickNoteWindow: React.FC = () => {
 
               {/* Bottom Quick Tools Bar - Apple Liquid Glass Dock - ẨN trong compact mode */}
               {!isCompactWindow && (
-              <div className="pt-3 border-t border-black/[0.07] dark:border-white/[0.09] flex items-center justify-between gap-2 shrink-0">
+              <div data-note-dock className="pt-3 border-t border-black/[0.07] dark:border-white/[0.09] flex items-center justify-between gap-2 shrink-0">
                 {/* Left: Content Insertion & Voice Dictation */}
                 {editorMode === 'checklist' ? (
                   <div className="flex items-center gap-2 text-[12px] text-[#636366] dark:text-[#a1a1a6] font-medium select-none pl-1">
@@ -7278,7 +7321,7 @@ export const QuickNoteWindow: React.FC = () => {
                           : cn(NOTE_CANVAS_ELEVATED_SURFACE, 'hover:scale-105 text-[#0071e3] dark:text-[#2997ff]')
                       )}
                       title={voiceDictation.isListening ? 'Dừng nhập giọng nói' : 'Nhập việc cần làm bằng giọng nói (Tiếng Việt & đa ngôn ngữ)'}
-                      aria-label={voiceDictation.isListening ? 'Dừng nhập giọng nói' : 'Nhập giọng nói'}
+                      data-note-dock-action aria-label={voiceDictation.isListening ? 'Dừng nhập giọng nói' : 'Nhập giọng nói'}
                       aria-pressed={voiceDictation.isListening}
                     >
                       {voiceDictation.isListening ? <SFMicrophoneFill size={15} /> : <SFMicrophone size={15} />}
@@ -7367,7 +7410,7 @@ export const QuickNoteWindow: React.FC = () => {
                           showImagePickerMenu ? 'bg-[#0071e3]/15 dark:bg-[#2997ff]/20' : NOTE_CANVAS_ELEVATED_SURFACE
                         )}
                         title="Chèn ảnh (chọn từ thiết bị hoặc chụp hình)"
-                        aria-label="Chèn ảnh"
+                        data-note-dock-action aria-label="Chèn ảnh"
                         aria-expanded={showImagePickerMenu}
                       >
                         <SFPhotoBadgePlus size={18} />
@@ -7415,7 +7458,7 @@ export const QuickNoteWindow: React.FC = () => {
                           : cn(NOTE_CANVAS_ELEVATED_SURFACE, 'hover:scale-105 text-[#0071e3] dark:text-[#2997ff]')
                       )}
                       title={voiceDictation.isListening ? 'Dừng nhập giọng nói' : 'Nhập giọng nói (Tiếng Việt & đa ngôn ngữ)'}
-                      aria-label={voiceDictation.isListening ? 'Dừng nhập giọng nói' : 'Nhập giọng nói'}
+                      data-note-dock-action aria-label={voiceDictation.isListening ? 'Dừng nhập giọng nói' : 'Nhập giọng nói'}
                       aria-pressed={voiceDictation.isListening}
                     >
                       {voiceDictation.isListening ? <SFMicrophoneFill size={15.5} /> : <SFMicrophone size={15.5} />}
@@ -7430,7 +7473,7 @@ export const QuickNoteWindow: React.FC = () => {
                         NOTE_CANVAS_ELEVATED_SURFACE
                       )}
                       title="Đính kèm file tài liệu (PDF, Word, Excel, ZIP, Text...)"
-                      aria-label="Đính kèm file"
+                      data-note-dock-action aria-label="Đính kèm file"
                     >
                       <SFPaperclip size={15.5} />
                     </button>
@@ -7458,11 +7501,11 @@ export const QuickNoteWindow: React.FC = () => {
                         : 'text-[#48484a] dark:text-[#d1d1d6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.12]'
                     }`}
                     title={editorMode === 'checklist' ? 'Chọn mẫu To-do công việc hoặc tự tạo mẫu' : 'Chọn mẫu ghi chú công việc hoặc tự tạo mẫu'}
-                    aria-label="Mẫu ghi chú và To-do"
+                    data-note-dock-action aria-label="Mẫu ghi chú và To-do"
                     aria-expanded={showTemplatesMenu}
                   >
                     <SFListBulletClipboard size={13.5} className="text-[#0066cc] dark:text-[#2997ff]" />
-                    <span className="hidden sm:inline">Mẫu</span>
+                    <span data-note-dock-label className="hidden sm:inline">Mẫu</span>
                   </button>
 
                   {templatesPresence.shouldRender && (() => {
@@ -7570,7 +7613,7 @@ export const QuickNoteWindow: React.FC = () => {
                         : 'text-[#0066cc] dark:text-[#2997ff] hover:bg-black/[0.05] dark:hover:bg-white/[0.12]'
                     }`}
                     title={copiedZalo ? 'Đã sao chép tin nhắn chuẩn Zalo!' : 'Sao chép tin nhắn chuẩn Zalo công việc'}
-                    aria-label="Sao chép tin nhắn chuẩn Zalo"
+                    data-note-dock-action aria-label="Sao chép tin nhắn chuẩn Zalo"
                     aria-expanded={showZaloMenu}
                   >
                     {copiedZalo ? (
@@ -7626,7 +7669,7 @@ export const QuickNoteWindow: React.FC = () => {
                         : 'text-[#48484a] dark:text-[#d1d1d6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.12]'
                     }`}
                     title={copied ? 'Đã sao chép nội dung!' : 'Sao chép toàn bộ nội dung ghi chú'}
-                    aria-label="Sao chép nội dung"
+                    data-note-dock-action aria-label="Sao chép nội dung"
                   >
                     {copied ? (
                       <SFCheckmark size={15} className="text-[#34c759] animate-in zoom-in-75 duration-hover" />
@@ -7644,7 +7687,7 @@ export const QuickNoteWindow: React.FC = () => {
                     }}
                     className="w-8 h-8 rounded-full flex items-center justify-center text-[#48484a] dark:text-[#d1d1d6] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/15 hover:scale-105 transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring touch-manipulation cursor-pointer active:scale-90"
                     title="Xóa ghi chú này"
-                    aria-label="Xóa ghi chú"
+                    data-note-dock-action aria-label="Xóa ghi chú"
                   >
                     <SFTrash size={15} />
                   </button>
@@ -7653,6 +7696,11 @@ export const QuickNoteWindow: React.FC = () => {
               )} {/* end !isCompactWindow bottom dock */}
             </div>
             )
+          ) : noteOpening ? (
+            <div role="status" aria-busy="true" className="flex-1 flex items-center justify-center gap-2 text-sm text-fm-textSecondary">
+              <SFArrowClockwise size={16} className="apple-continuous-spin" />
+              Đang tải ghi chú…
+            </div>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-[#76767b]">
               <SFDocument size={40} className="opacity-30 mb-2" />

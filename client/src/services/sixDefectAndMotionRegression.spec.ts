@@ -209,7 +209,7 @@ describe('Six UI/OCR/Brand-Logo Defects and 60-120fps Motion Regression Suite', 
       expect(src).not.toContain('SFDocumentBadgePlus');
       expect(src).not.toContain('SFArrowClockwise');
       expect(src).not.toContain('SFPhoto');
-      expect(src).toContain('w-11 h-11 sm:w-9 sm:h-9');
+      expect(src).toContain('w-[44px] h-[44px] sm:w-9 sm:h-9 [@media(pointer:coarse)]:w-[44px] [@media(pointer:coarse)]:h-[44px]');
     });
   });
 
