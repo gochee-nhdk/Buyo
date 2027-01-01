@@ -197,6 +197,8 @@ export async function sha256HexFromBytes(bytes: ArrayBuffer | Uint8Array): Promi
  * Mathematical Reconciliation Gate (+/-1 VND tolerance for VAT rounding).
  * Flags missing critical fields or arithmetic mismatches without blocking import.
  */
+export const PO_ZERO_TOTAL_REVIEW_NOTE = 'Tổng tiền hàng bằng 0 ₫ - cần kiểm tra lại chứng từ gốc (hàng khuyến mãi hoặc quét sót số tiền)';
+
 export function reconcilePurchaseOrder(
   record: Omit<PurchaseOrderRecord, 'id' | 'createdAt' | 'updatedAt' | 'fileRefId'>
 ): { needsReview: boolean; discrepancyNotes: string[]; confidence: number } {
@@ -238,7 +240,7 @@ export function reconcilePurchaseOrder(
   }
 
   if (record.items.length > 0 && record.grandTotal <= 0) {
-    notes.push('Tổng tiền hàng bằng 0 ₫ - cần kiểm tra lại chứng từ gốc (hàng khuyến mãi hoặc quét sót số tiền)');
+    notes.push(PO_ZERO_TOTAL_REVIEW_NOTE);
     penalty += 0.35;
   }
 

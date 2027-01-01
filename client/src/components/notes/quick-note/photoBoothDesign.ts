@@ -51,7 +51,7 @@ export type BoothFrameId = typeof BOOTH_FRAMES_STYLES[number]['id'];
 export type BoothFrameStyle = typeof BOOTH_FRAMES_STYLES[number];
 
 import type { BoothFilmId } from './photoBoothFilm';
-export { BOOTH_FILMS, BOOTH_FILM_FAMILIES, getBoothFilm, boothFilmCss, applyBoothFilm } from './photoBoothFilm';
+export { BOOTH_FILMS, BOOTH_FILM_FAMILIES, getBoothFilm, boothFilmCss, applyBoothFilm, gradeBoothPalette, getBoothFilmDescription } from './photoBoothFilm';
 export type { BoothFilm, BoothFilmId, BoothFilmFamily } from './photoBoothFilm';
 
 export interface BoothDesign { layout: BoothLayoutId; frame: BoothFrameId; film: BoothFilmId; }
@@ -107,6 +107,55 @@ export function drawBoothFrame(ctx: CanvasRenderingContext2D, style: BoothFrameS
         ctx.beginPath();ctx.moveTo(x,margin*.09);ctx.lineTo(x+step*.48,margin*.09);ctx.lineTo(x+step*.1,margin*.34);ctx.lineTo(x-step*.38,margin*.34);ctx.closePath();ctx.fill();
         ctx.beginPath();ctx.moveTo(x,height-margin*.09);ctx.lineTo(x+step*.48,height-margin*.09);ctx.lineTo(x+step*.1,height-margin*.34);ctx.lineTo(x-step*.38,height-margin*.34);ctx.closePath();ctx.fill();
       }
+    }
+    // Each family earns a distinct paper treatment, not merely a new
+    // background color. Keep detail inside the perimeter so nothing covers
+    // photos or their actual aspect ratio, and bound repetition on long strips.
+    const railStop=Math.max(margin*1.4,height-margin-footer-margin*.3);
+    const railStep=Math.max(3,unit*1.18);
+    const railPattern=(draw:(x:number,y:number,index:number,side:number)=>void)=>{
+      for(let i=0,y=margin*1.35;y<railStop&&i<72;i++,y+=railStep){
+        draw(margin*.22,y,i,1);draw(width-margin*.22,y,i,-1);
+      }
+    };
+    if(['hearts','bows','petals','daisies','lace'].includes(motif)){
+      ctx.globalAlpha=.45;ctx.strokeStyle=b;ctx.lineWidth=Math.max(.6,unit*.04);
+      railPattern((x,y,_i,side)=>{
+        ctx.beginPath();ctx.moveTo(x,y-railStep*.44);
+        ctx.bezierCurveTo(x+side*margin*.36,y-railStep*.22,x+side*margin*.36,y+railStep*.22,x,y+railStep*.44);ctx.stroke();
+      });
+      ctx.globalAlpha=1;
+    }else if(motif==='stars'||motif==='moon'){
+      ctx.globalAlpha=.62;
+      railPattern((x,y,i,side)=>{
+        ctx.fillStyle=i%3===0?a:b;
+        dot(x+side*margin*(i%3===0?.29:.12),y+(i%2?unit*.16:-unit*.16),Math.max(.7,unit*(i%3===0?.09:.05)));
+      });
+      ctx.globalAlpha=1;
+    }else if(['leaves','waves','sun','clouds'].includes(motif)){
+      ctx.globalAlpha=.42;ctx.lineWidth=Math.max(.6,unit*.055);ctx.strokeStyle=b;
+      railPattern((x,y,i,side)=>{
+        ctx.beginPath();ctx.moveTo(x,y);
+        ctx.bezierCurveTo(x+side*margin*.55,y-railStep*.36,x+side*margin*.16,y-railStep*.6,x+side*margin*.34,y-railStep*.96);ctx.stroke();
+        if(motif==='leaves'&&i%2===0){ctx.fillStyle=b;ctx.beginPath();ctx.ellipse(x+side*margin*.26,y,unit*.065,unit*.18,side*.55,0,Math.PI*2);ctx.fill();}
+      });
+      ctx.globalAlpha=1;
+    }else if(motif==='diamonds'||motif==='confetti'||motif==='neon'){
+      ctx.globalAlpha=.72;
+      railPattern((x,y,i,side)=>{
+        ctx.fillStyle=i%2?a:b;
+        const w=margin*.16,h=unit*(i%3===0?.40:.19);
+        ctx.fillRect(x+side*margin*.03-w/2,y-h/2,w,h);
+      });
+      ctx.globalAlpha=1;
+    }else if(motif==='deco'||motif==='porcelain'||motif==='notebook'){
+      ctx.strokeStyle=b;ctx.lineWidth=Math.max(.6,unit*.035);ctx.globalAlpha=.58;
+      railPattern((x,y,i,side)=>{
+        const depth=margin*(i%3===0?.18:.09);
+        line(x,y,x+side*depth,y);
+        if(i%3===0)dot(x+side*depth,y,Math.max(.5,unit*.045));
+      });
+      ctx.globalAlpha=1;
     }
     const mark=(x:number,y:number,rotation=0)=>{
       ctx.save();
@@ -197,33 +246,106 @@ export function drawBoothFrame(ctx: CanvasRenderingContext2D, style: BoothFrameS
       }
     }
     if(footer>0){
-      const center=height-margin-footer*.5;
-      const titleSize=Math.max(5,Math.min(footer*.38,width*.033));
-      const isPrint=['deco','lines','postage','notebook','porcelain'].includes(motif);
-      const isColor=['neon','sun','diamonds','waves','clouds'].includes(motif);
-      ctx.textBaseline='middle';
-      if(isColor&&footer>=10){
-        // A restrained tinted footer ribbons the photographs together. This
-        // is a frame-only color band, never an effect on the source pixels.
-        ctx.globalAlpha=.13;ctx.fillStyle=b;
-        ctx.fillRect(margin*1.15,height-margin-footer*.89,width-margin*2.3,footer*.72);
-        ctx.globalAlpha=1;
+      // A print-like footer has its own protected composition region. Fit
+      // text by actual font measurement, never horizontal squeezing or
+      // overlapping side ornamentation. This same typography is drawn into
+      // the JPEG, including in portrait and extremely wide strips.
+      const bottom=height-margin, top=bottom-footer;
+      const innerLeft=margin*1.16,innerRight=width-innerLeft;
+      const innerWidth=innerRight-innerLeft;
+      const yTitle=top+footer*.40,ySub=top+footer*.77;
+      const isPrint=['deco','lines','postage','notebook','porcelain','lace'].includes(motif);
+      const isRomance=['hearts','bows','petals','daisies','lace'].includes(motif);
+      const isNight=['stars','moon','neon'].includes(motif);
+      const isOrganic=['leaves','clouds','waves','sun'].includes(motif);
+      const isGraphic=['confetti','diamonds'].includes(motif);
+      const sideRoom=innerWidth>footer*3.1?Math.min(innerWidth*.16,footer*.68):innerWidth*.075;
+      const contentWidth=Math.max(1,innerWidth-sideRoom*2);
+      const cx=width/2;
+      const drawText=(text:string,y:number,pixels:number,weight:string,family:string,limit:number)=>{
+        let size=Math.max(1,pixels);
+        ctx.font=`${weight} ${size}px ${family}`;
+        // Some non-browser test and thumbnail canvases have no measurement
+        // API. A conservative fallback preserves fitting in those contexts.
+        const measured=typeof ctx.measureText==='function'?ctx.measureText(text).width:text.length*size*.65;
+        if(measured>limit){size*=limit/measured;ctx.font=`${weight} ${size}px ${family}`;}
+        ctx.fillText(text,cx,y);
+      };
+      const block=(x:number,y:number,w:number,h:number,alpha:number,color:string)=>{
+        if(w<=0||h<=0)return;
+        ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fillRect(x,y,w,h);ctx.globalAlpha=1;
+      };
+      ctx.textBaseline='middle';ctx.textAlign='center';
+      ctx.globalAlpha=1;ctx.lineWidth=Math.max(.6,unit*.035);
+      if(motif==='film'){
+        // Contact-sheet footer, with a label plate between perforated edges.
+        block(innerLeft,top+footer*.11,innerWidth,footer*.76,.17,b);
+        ctx.strokeStyle=a;
+        line(innerLeft,top+footer*.11,innerRight,top+footer*.11);
+        line(innerLeft,bottom-footer*.13,innerRight,bottom-footer*.13);
+        const tick=Math.max(.8,footer*.015);
+        const span=Math.min(sideRoom*.55,footer*.34);
+        for(let i=0;i<5;i++){
+          const dx=innerLeft+sideRoom*.22+span*i/5;
+          block(dx,top+footer*.24,tick,footer*.16,.85,a);
+          block(width-dx-tick,top+footer*.61,tick,footer*.16,.85,a);
+        }
+      }else if(isNight){
+        // A miniature constellation and fine luminous rule; no blur or
+        // shadow filter touching the photography.
+        block(innerLeft,top+footer*.13,innerWidth,footer*.73,.10,b);
+        ctx.strokeStyle=b;line(innerLeft+sideRoom*.2,top+footer*.12,innerRight-sideRoom*.2,top+footer*.12);
+        const r=Math.min(sideRoom*.32,footer*.12);
+        if(r>0){ctx.fillStyle=b;star(innerLeft+sideRoom*.50,yTitle,r);star(innerRight-sideRoom*.50,yTitle,r);ctx.fillStyle=a;
+          dot(innerLeft+sideRoom*.72,ySub,r*.20);dot(innerRight-sideRoom*.72,ySub,r*.20);}
+      }else if(isRomance){
+        // Repeated filigree scallops only in the lower strip, with fine
+        // flourishes framing the centered type on both sides.
+        const scallop=Math.max(2,Math.min(footer*.23,innerWidth/8));
+        ctx.strokeStyle=b;
+        for(let i=0,x=innerLeft+scallop/2;x<innerRight-scallop/3&&i<36;i++,x+=scallop){
+          ctx.beginPath();ctx.arc(x,bottom-footer*.03,scallop*.40,Math.PI,0);ctx.stroke();
+        }
+        if(sideRoom>unit*1.45){mark(innerLeft+sideRoom*.50,yTitle,-.23);mark(innerRight-sideRoom*.50,yTitle,.23);}
+      }else if(isOrganic){
+        ctx.strokeStyle=b;
+        const cy=top+footer*.09,amp=footer*.065;
+        ctx.beginPath();ctx.moveTo(innerLeft,cy);ctx.bezierCurveTo(innerLeft+innerWidth*.22,cy+amp,innerLeft+innerWidth*.28,cy-amp,cx,cy);
+        ctx.bezierCurveTo(innerRight-innerWidth*.28,cy+amp,innerRight-innerWidth*.22,cy-amp,innerRight,cy);ctx.stroke();
+        block(innerLeft,bottom-footer*.11,innerWidth,footer*.06,.26,b);
+        if(sideRoom>unit*1.45){mark(innerLeft+sideRoom*.50,yTitle,-.38);mark(innerRight-sideRoom*.50,yTitle,.38);}
+      }else if(isGraphic){
+        // Graphic design family: inset color blocks of different sizes,
+        // balanced with the negative space surrounding the title.
+        const bar=Math.min(sideRoom*.50,footer*.24);
+        block(innerLeft,top+footer*.14,bar,footer*.70,.75,b);
+        block(innerLeft+bar*1.25,top+footer*.14,bar*.46,footer*.32,.7,a);
+        block(innerRight-bar,top+footer*.14,bar,footer*.70,.75,b);
+        block(innerRight-bar*1.70,top+footer*.52,bar*.46,footer*.32,.7,a);
+        ctx.strokeStyle=b;line(innerLeft+sideRoom,top+footer*.10,innerRight-sideRoom,top+footer*.10);
+      }else{
+        // Editorial, art deco, postcard, notebook and porcelain use
+        // fine double printing rules instead of generic corner stickers.
+        ctx.strokeStyle=b;line(innerLeft,top+footer*.13,innerRight,top+footer*.13);
+        ctx.strokeStyle=a;
+        line(innerLeft,bottom-footer*.10,innerRight,bottom-footer*.10);
+        if(motif==='deco'||motif==='porcelain')line(innerLeft,bottom-footer*.16,innerRight,bottom-footer*.16);
+        if(sideRoom>unit*1.45){
+          mark(innerLeft+sideRoom*.50,yTitle,0);mark(innerRight-sideRoom*.50,yTitle,Math.PI);
+        }
       }
+      const subtitle=motif==='film'?'BUYOBOOTH  /  CONTACT PRINT':
+        isNight?'MEMORIES  /  AFTERGLOW':isRomance?'A LITTLE KEEPSAKE':
+        isOrganic?'MOMENTS IN BLOOM':isGraphic?'INSTANT  /  MEMORY':
+        motif==='postage'?'BUYOBOOTH  /  POSTCARD':motif==='notebook'?'PHOTO JOURNAL': 'BUYOBOOTH  /  STUDIO PRINT';
+      const textFamily=isPrint||isRomance?'Georgia, serif':'system-ui, sans-serif';
+      const showSubtitle=footer>=24&&innerWidth>=70;
       ctx.fillStyle=a;
-      ctx.font=`600 ${titleSize}px ${isPrint?'Georgia, serif':'system-ui, sans-serif'}`;
-      ctx.textAlign='center';
-      const titleMax=Math.max(1,width-margin*3);
-      ctx.fillText(style.caption,width/2,center,titleMax);
-      ctx.strokeStyle=b;ctx.lineWidth=Math.max(.6,unit*.045);
-      const rule=Math.min(width*.11,margin*1.1), fy=height-margin-footer*.13;
-      line(width/2-rule/2,fy,width/2+rule/2,fy);
-      if(motif==='lines'||motif==='deco'||motif==='porcelain'){
-        ctx.strokeStyle=a;line(width/2-rule*.31,fy+unit*.09,width/2+rule*.31,fy+unit*.09);
-      }
-      const side=Math.min(width*.15,margin*1.8);
-      if(width>margin*8){
-        if(isColor||motif==='stars'||motif==='moon'){ctx.fillStyle=b;star(margin*1.7,center,Math.min(footer*.12,unit*.17));star(width-margin*1.7,center,Math.min(footer*.12,unit*.17));}
-        else {line(margin*1.3,center,margin*1.3+side*.5,center);line(width-margin*1.3-side*.5,center,width-margin*1.3,center);}
+      drawText(style.caption,showSubtitle?yTitle:top+footer*.47,Math.min(footer*(showSubtitle?.40:.51),width*.10),
+        isPrint?'600':isRomance?'bold':'700',textFamily,contentWidth*.92);
+      if(showSubtitle){
+        ctx.fillStyle=a;
+        drawText(subtitle,ySub,Math.min(footer*.19,width*.038),'500','system-ui, sans-serif',contentWidth*.88);
       }
     }
   } finally { ctx.restore(); }

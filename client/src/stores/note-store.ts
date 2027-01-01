@@ -7,6 +7,7 @@ import {
   resolveNoteBackgroundStyle,
 } from '@/types/workspace';
 import { noteService, type NoteLockExpectation } from '@/services/noteService';
+import type { StoredAttachment } from '@/services/attachmentService';
 import { migrateLegacyMixedNotes } from '@/services/legacyNoteMigration';
 import { getActiveUserId, isQuotaExceededError } from '@/services/storage/indexedDb';
 import toast from 'react-hot-toast';
@@ -33,7 +34,7 @@ interface NoteStoreState {
   togglePinned: () => void;
   createNote: (type?: 'note' | 'checklist', initialContent?: string, initialTitle?: string, selectAfterCreate?: boolean) => Promise<QuickNoteItem>;
   selectNote: (id: string) => void;
-  updateNote: (id: string, fields: Partial<QuickNoteItem>, expectedLock?: NoteLockExpectation) => Promise<void>;
+  updateNote: (id: string, fields: Partial<QuickNoteItem>, expectedLock?: NoteLockExpectation, originals?: readonly StoredAttachment[]) => Promise<void>;
   updateActiveNote: (fields: Partial<QuickNoteItem>) => Promise<void>;
   deleteNote: (id: string) => Promise<void>;
   togglePinNote: (id: string) => Promise<void>;
@@ -262,11 +263,11 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     }));
   },
 
-  updateNote: async (id: string, fields: Partial<QuickNoteItem>, expectedLock?: NoteLockExpectation) => {
+  updateNote: async (id: string, fields: Partial<QuickNoteItem>, expectedLock?: NoteLockExpectation, originals?: readonly StoredAttachment[]) => {
     const { notes } = get();
     const current = notes.find((n) => n.id === id);
     if (!current) {
-      if (expectedLock) throw Error('Ghi chú không còn tồn tại.');
+      if (expectedLock || originals?.length) throw Error('Ghi chú không còn tồn tại.');
       return;
     }
 
@@ -291,7 +292,9 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     };
 
     set((state) => ({
-      notes: state.notes.map((n) => (n.id === id ? optimistic : n)),
+      // Do not expose an original reference to another draft before its Blob
+      // and note record are committed together.
+      notes: originals?.length ? state.notes : state.notes.map((n) => (n.id === id ? optimistic : n)),
       noteSaveStatuses: { ...state.noteSaveStatuses, [id]: 'saving' },
     }));
 
@@ -300,7 +303,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       const updated = await noteService.saveNote({
         ...sanitizedFields,
         id,
-      }, expectedLock);
+      }, expectedLock, originals);
 
       // Revision guard: ignore stale resolution if a newer updateNote for this ID started
       if (noteUpdateRevisions.get(id) !== revision) {

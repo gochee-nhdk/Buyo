@@ -76,10 +76,17 @@ vi.mock('./localSecretVault', async (importOriginal) => {
 vi.mock('./poParser', async () => ({
   parsePOFile: async (file: File, _stage: unknown, options: { sourceHash: string }) => ({
     record: {
-      ...parsedPO(file.name.includes('revision') ? [poItem(20, 'SKU-B', 12), poItem(10, 'SKU-A', 10)] : [poItem(1, 'SKU-A', 10), poItem(2, 'SKU-B', 10)]),
+      ...parsedPO(file.name.includes('blank') ? [] : file.name.includes('revision') ? [poItem(20, 'SKU-B', 12), poItem(10, 'SKU-A', 10)] : [poItem(1, 'SKU-A', 10), poItem(2, 'SKU-B', 10)]),
+      ...(file.name.includes('free') ? {
+        items: [poItem(1, 'SKU-FREE', 2)].map(item => ({ ...item, unitPriceBeforeVat: 0, unitPriceAfterDiscount: 0, lineTotalBeforeVat: 0 })),
+        subtotalBeforeVat: 0, subtotalAfterDiscount: 0, grandTotal: 0, needsReview: true,
+        discrepancyNotes: ['Tổng tiền hàng bằng 0 ₫ - cần kiểm tra lại chứng từ gốc (hàng khuyến mãi hoặc quét sót số tiền)'],
+      } : {}),
+      ...(file.name.includes('truncated') ? { needsReview: true, discrepancyNotes: ['Thiếu dữ liệu'], deliveryDate: '' } : {}),
       sourceHash: options.sourceHash,
       sourceFileName: file.name,
     },
+    poNumberFromContent: !file.name.includes('filename-only'),
     rawTextLength: 30,
     pageCount: 1,
     elapsedMs: 1,
@@ -447,6 +454,45 @@ describe('PO edit, revision, and atomic storage integrity', () => {
     expect(failed).toMatchObject({ created: 0, updated: 0, errors: 1 });
     expect((await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, initial.id))?.fileRefId).toBe(current?.fileRefId);
     expect(await idbGetAll(STORES.PO_FILES)).toHaveLength(1);
+  });
+
+  it('refuses blank, truncated or filename-only revisions without losing records and original files', async () => {
+    const first = new File(['original bytes'], 'original.pdf', { type: 'application/pdf' });
+    expect((await poService.importPOFiles([first])).created).toBe(1);
+    const [before] = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+    for (const name of ['blank.pdf', 'truncated.pdf', 'filename-only.pdf']) {
+      expect(await poService.importPOFiles([new File([name], name, { type: 'application/pdf' })])).toEqual({ created: 0, updated: 0, duplicates: 0, errors: 1 });
+      expect(await idbGetById(STORES.PURCHASE_ORDERS, before.id)).toEqual(before);
+      const files = await idbGetAll<StoredPOFile>(STORES.PO_FILES);
+      expect(files.map(file => file.id)).toEqual([before.fileRefId]);
+      expect(files[0].hash).toBe(before.sourceHash);
+    }
+  });
+
+  it('allows legitimate free-only orders and re-imports while requiring review for a paid PO zeroing', async () => {
+    expect((await poService.importPOFiles([new File(['free1'], 'free.pdf')])).created).toBe(1);
+    const [first] = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+    expect(first.grandTotal).toBe(0);
+    expect(first.needsReview).toBe(true);
+    expect((await poService.importPOFiles([new File(['free2'], 'free-revision.pdf')])).updated).toBe(1);
+    expect((await poService.importPOFiles([new File(['paid'], 'paid-revision.pdf')])).updated).toBe(1);
+    const paid = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, first.id);
+    expect(paid!.grandTotal).toBeGreaterThan(0);
+    expect((await poService.importPOFiles([new File(['free3'], 'free-revision.pdf')])).errors).toBe(1);
+    expect(await idbGetById(STORES.PURCHASE_ORDERS, first.id)).toEqual(paid);
+  });
+
+  it('keeps exactly one active import batch and clears stale failures on retry', async () => {
+    const state = usePOStore.getState();
+    usePOStore.setState({ orders: [], activeFolderId: 'all', isUploading: false, uploadQueue: [] });
+    const first = state.uploadFiles([new File(['blank'], 'blank.pdf', { type: 'application/pdf' })]);
+    expect(usePOStore.getState().isUploading).toBe(true);
+    await expect(state.uploadFiles([new File(['other'], 'other.pdf')])).rejects.toThrow('Đang nhập PO');
+    expect(await first).toMatchObject({ errors: 1 });
+    expect(usePOStore.getState().uploadQueue.map(q => q.status)).toEqual(['error']);
+    expect(await state.uploadFiles([new File(['new'], 'new.pdf')])).toMatchObject({ created: 1, errors: 0 });
+    expect(usePOStore.getState().uploadQueue.map(q => q.status)).toEqual(['done']);
+    expect(usePOStore.getState().isUploading).toBe(false);
   });
 
   it('uses targeted reads and rejects stale undo without overwriting a later move',async()=>{

@@ -117,6 +117,8 @@ export interface POParseTextToken {
 
 export interface POParseResult {
   record: Omit<PurchaseOrderRecord, 'id' | 'createdAt' | 'updatedAt' | 'fileRefId'>;
+  /** True only when the PO number was extracted from the document, not its filename. */
+  poNumberFromContent: boolean;
   rawTextLength: number;
   pageCount: number;
   elapsedMs: number;

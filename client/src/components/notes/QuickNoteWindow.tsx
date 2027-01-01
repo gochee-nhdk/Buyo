@@ -52,7 +52,6 @@ import { useNoteStore } from '@/stores/note-store';
 import { QuickNoteItem, NoteImageAttachment } from '@/types/workspace';
 import { reminderService, playAppleChime } from '@/services/reminderService';
 import {
-  compressImageFile,
   copyImageToClipboard,
   InlineImageUnsupportedError,
 } from '@/services/noteImageService';
@@ -64,7 +63,6 @@ import {
   isImageFile,
 } from './quick-note/quickNoteMediaValidation';
 import { QuickNoteVoiceBar } from './quick-note/QuickNoteVoiceBar';
-import { CAMERA_MAX_EDGE } from './quick-note/cameraCapture';
 import { useVoiceDictation } from '@/hooks/useVoiceDictation';
 import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
 import type { LiveTextStatus } from '@/components/notes/LiveTextOverlay';
@@ -146,7 +144,8 @@ const triggerPrefetchImagesLiveText = (
     .then((m) => m.prefetchImagesLiveText(images, options))
     .catch(() => {});
 };
-import { attachmentService } from '@/services/attachmentService';
+import { attachmentService, type StoredAttachment } from '@/services/attachmentService';
+import { prepareNoteImageRepresentation } from '@/services/noteImageOriginal';
 import { CloseButton } from '@/components/ui/close-button';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
@@ -212,23 +211,13 @@ import { logRecoveredError } from '@/lib/logger';
 const prepareNoteImage = async (
   file: File,
   fallbackName: string,
-  cameraQuality = false,
-): Promise<{ image?: NoteImageAttachment; html: string; originalOnly: boolean }> => {
+): Promise<{ image?: NoteImageAttachment; original?: StoredAttachment; html: string; originalOnly: boolean }> => {
   const name = file.name || fallbackName;
   try {
-    // Modal output is already bounded and passes through byte-for-byte after
-    // decoding. Native camera fallback gets the same high-quality target.
-    const { dataUrl, size } = cameraQuality
-      ? await compressImageFile(file, CAMERA_MAX_EDGE, CAMERA_MAX_EDGE, 0.97)
-      : await compressImageFile(file);
-    const image: NoteImageAttachment = {
-      id: 'img_' + crypto.randomUUID(),
-      url: dataUrl,
-      name,
-      size,
-      createdAt: new Date().toISOString(),
-    };
-    return { image, html: generateInlineImageHtml(dataUrl, name, image.id), originalOnly: false };
+    // Keep all regular camera/BuyoBooth/import paths on the same HD preview
+    // contract; their full delivered file remains the source of downloads.
+    const { image, original } = await prepareNoteImageRepresentation(file, name, 'img_' + crypto.randomUUID());
+    return { image, original, html: generateInlineImageHtml(image.url, name, image.id), originalOnly: false };
   } catch (err) {
     if (!(err instanceof InlineImageUnsupportedError)) throw err;
     const { id, sizeStr } = await attachmentService.saveAttachment(file, name);
@@ -1585,8 +1574,39 @@ export const QuickNoteWindow: React.FC = () => {
   // ──────── Image, Camera, File & Voice Dictation Handlers ────────
   const mediaContextRef = useRef({ noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen });
   mediaContextRef.current = { noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen };
+  const rollbackImageInsertion = (noteId: string, beforeHtml: string, insertedHtml: string, inserted: NoteImageAttachment[]) => {
+    const editor = editorRef.current;
+    if (activeNoteIdRef.current !== noteId || !editor) return;
+    const records = useNoteStore.getState().notes.find(note => note.id === noteId)?.images ?? [];
+    const normalize = (html: string) => sanitizeNoteHTML(ensureHtml(html, [...records, ...inserted]));
+    let restored: string;
+    if (normalize(localContentRef.current) === normalize(insertedHtml)) {
+      restored = sanitizeNoteHTML(beforeHtml);
+    } else {
+      // Hydration can normalize HTML during a slow write. Remove only the
+      // exact staged occurrences, keeping unrelated typing and existing media.
+      const ids = new Set(inserted.map(image => image.id));
+      const doc = new DOMParser().parseFromString(editor.innerHTML, 'text/html');
+      for (const image of doc.querySelectorAll('img[data-image-id]')) {
+        if (!ids.has(image.getAttribute('data-image-id') || '')) continue;
+        const node = image.closest('.apple-img-wrapper') || image;
+        const parent = node.parentElement;
+        node.remove();
+        if (parent?.tagName === 'P' && !parent.textContent?.trim() && !parent.children.length) parent.remove();
+      }
+      restored = sanitizeNoteHTML(doc.body.innerHTML);
+    }
+    const hadPending = Boolean(debounceTimerRef.current);
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = null;
+    editor.innerHTML = sanitizeNoteHTML(restored);
+    setLocalContent(restored);
+    localContentRef.current = restored;
+    syncPlaceholderVisibility(restored);
+    if (hadPending && restored !== normalize(beforeHtml)) void updateNote(noteId, { content: restored }).catch(() => {});
+  };
   const handleInsertImageFiles = useCallback(
-    async (files: File[], cameraQuality = false) => {
+    async (files: File[]) => {
       if (!files.length || !activeNote || isNoteLocked) return false;
       const targetNoteId = activeNote.id;
       if (editorMode === 'checklist') {
@@ -1602,13 +1622,15 @@ export const QuickNoteWindow: React.FC = () => {
 
       try {
         const newAttachments: NoteImageAttachment[] = [];
+          const originals: StoredAttachment[] = [];
         let combinedHtml = '';
 
         const originalOnlyNames: string[] = [];
         for (let i = 0; i < validImages.length; i += 1) {
           const file = validImages[i];
-          const prepared = await prepareNoteImage(file, `Anh_${i + 1}.jpg`, cameraQuality);
+          const prepared = await prepareNoteImage(file, `Anh_${i + 1}.jpg`);
           if (prepared.image) newAttachments.push(prepared.image);
+          if (prepared.original) originals.push(prepared.original);
           if (prepared.originalOnly) originalOnlyNames.push(file.name);
           combinedHtml += prepared.html;
         }
@@ -1622,13 +1644,9 @@ export const QuickNoteWindow: React.FC = () => {
           const nextImages = [...currentImages, ...newAttachments];
 
           try {
-            await updateNote(targetNoteId, { content: updatedHtml, images: nextImages });
+            await updateNote(targetNoteId, { content: updatedHtml, images: nextImages }, undefined, originals);
           } catch (error) {
-            if (activeNoteIdRef.current === targetNoteId && localContentRef.current === updatedHtml && editorRef.current) {
-              editorRef.current.innerHTML = sanitizeNoteHTML(beforeHtml);
-              setLocalContent(beforeHtml);
-              localContentRef.current = beforeHtml;
-            }
+            rollbackImageInsertion(targetNoteId, beforeHtml, updatedHtml, newAttachments);
             throw error;
           }
 
@@ -1694,7 +1712,7 @@ export const QuickNoteWindow: React.FC = () => {
         toast.error('Ghi chú đã thay đổi. Ảnh camera chưa được chèn để tránh lưu nhầm.');
         return;
       }
-      await handleInsertImageFiles(files, true);
+      await handleInsertImageFiles(files);
     } finally {
       if (cameraInputRef.current) cameraInputRef.current.value = '';
     }
@@ -1742,7 +1760,7 @@ export const QuickNoteWindow: React.FC = () => {
         combinedHtml += generateFileCardHtml(id, file.name, ext, sizeStr);
       }
 
-      if (combinedHtml && activeNoteIdRef.current === targetNoteId) {
+      if (combinedHtml && activeNoteIdRef.current === targetNoteId && !mediaContextRef.current.locked && mediaContextRef.current.isOpen && mediaContextRef.current.mode === 'text') {
         const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
         await updateNote(targetNoteId, { content: updatedHtml });
         playAppleChime();
@@ -2775,7 +2793,7 @@ export const QuickNoteWindow: React.FC = () => {
     }
   };
 
-  const handleSaveEditedImage = async (editedDataUrl: string, name: string, size: number) => {
+  const handleSaveEditedImage = async (editedDataUrl: string, name: string) => {
     if (!activeNote || isNoteLocked || activeNoteIdRef.current !== lightboxOwnerNoteIdRef.current) {
       throw new Error('Ghi chú đã thay đổi. Vui lòng mở lại ảnh.');
     }
@@ -2783,6 +2801,12 @@ export const QuickNoteWindow: React.FC = () => {
     if (!currentActiveImg || !isRenderableNoteImageUrl(editedDataUrl)) throw new Error('Ảnh không còn khả dụng.');
     const targetNoteId = activeNote.id;
     const oldId = currentActiveImg.id;
+    const editedBlob = await dataUrlToBlob(editedDataUrl);
+    const prepared = await prepareNoteImageRepresentation(editedBlob, name, oldId, currentActiveImg.createdAt);
+    if (activeNoteIdRef.current !== targetNoteId || mediaContextRef.current.locked ||
+        !mediaContextRef.current.isOpen || currentLightboxImageIdRef.current !== oldId) {
+      throw new Error('Ghi chú hoặc ảnh đã thay đổi. Vui lòng mở lại ảnh.');
+    }
     const images = useNoteStore.getState().notes.find((n) => n.id === targetNoteId)?.images || [];
     const currentHtml = editorRef.current?.innerHTML ?? localContentRef.current ?? activeNote.content ?? '';
     const doc = new DOMParser().parseFromString(currentHtml, 'text/html');
@@ -2792,10 +2816,9 @@ export const QuickNoteWindow: React.FC = () => {
 
     // A URL is content, not identity: identical uploads remain independently
     // editable. Only this occurrence ID changes, never every matching src.
-    targetImage.setAttribute('src', editedDataUrl);
+    targetImage.setAttribute('src', prepared.image.url);
     targetImage.setAttribute('alt', name);
-    const oldRecord = noteImageById(images, oldId) || currentActiveImg;
-    const updatedImage = { ...oldRecord, id: oldId, url: editedDataUrl, name, size };
+    const updatedImage = prepared.image;
     const updatedImages = updateNoteImageById(images, updatedImage);
     const updatedHtml = sanitizeNoteHTML(doc.body.innerHTML);
     if (debounceTimerRef.current) {
@@ -2806,7 +2829,7 @@ export const QuickNoteWindow: React.FC = () => {
     setLocalContent(updatedHtml);
     localContentRef.current = updatedHtml;
     try {
-      await updateNote(targetNoteId, { images: updatedImages, content: updatedHtml });
+      await updateNote(targetNoteId, { images: updatedImages, content: updatedHtml }, undefined, prepared.original ? [prepared.original] : []);
     } catch (err) {
       if (activeNoteIdRef.current === targetNoteId && localContentRef.current === updatedHtml) {
         if (editorRef.current) editorRef.current.innerHTML = sanitizeNoteHTML(currentHtml);
@@ -2912,22 +2935,27 @@ export const QuickNoteWindow: React.FC = () => {
         e.preventDefault();
         try {
           const newAttachments: NoteImageAttachment[] = [];
+          const originals: StoredAttachment[] = [];
           let combinedHtml = '';
           const originalOnlyNames: string[] = [];
           for (const f of imageFiles) {
             const prepared = await prepareNoteImage(f, 'Anh_dan.jpg');
             if (prepared.image) newAttachments.push(prepared.image);
+            if (prepared.original) originals.push(prepared.original);
             if (prepared.originalOnly) originalOnlyNames.push(f.name || 'Ảnh dán');
             combinedHtml += prepared.html;
           }
-          if (activeNoteIdRef.current !== targetNoteId) return;
+          if (activeNoteIdRef.current !== targetNoteId || mediaContextRef.current.locked || !mediaContextRef.current.isOpen || mediaContextRef.current.mode !== 'text') return;
+          const beforeHtml = editorRef.current?.innerHTML ?? localContentRef.current ?? '';
           const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
           const currentImages = useNoteStore.getState().notes.find((note) => note.id === targetNoteId)?.images || [];
           const nextImages = [...currentImages, ...newAttachments];
-          await updateNote(targetNoteId, {
-            content: updatedHtml,
-            images: nextImages,
-          });
+          try {
+            await updateNote(targetNoteId, { content: updatedHtml, images: nextImages }, undefined, originals);
+          } catch (err) {
+            rollbackImageInsertion(targetNoteId, beforeHtml, updatedHtml, newAttachments);
+            throw err;
+          }
           triggerPrefetchImagesLiveText(
             newAttachments.map((a) => ({ id: a.id, url: a.url })),
             { immediate: true }
@@ -4149,7 +4177,17 @@ export const QuickNoteWindow: React.FC = () => {
       toast.error('Ảnh này không thể hiển thị. Dữ liệu gốc chưa bị thay đổi.');
       return;
     }
-    const stored = noteImageById(activeNote.images, id);
+    const store = useNoteStore.getState();
+    const savedNote = store.notes.find(note => note.id === activeNote.id);
+    const stored = noteImageById(savedNote?.images, id);
+    // A staged HD occurrence is visible before the note+original transaction
+    // commits. Never expose a download that could mistake its preview for the
+    // original while the metadata is not yet committed.
+    const pendingStatus = store.noteSaveStatuses[activeNote.id];
+    if (!stored && id.startsWith('img_') && (pendingStatus === 'saving' || pendingStatus === 'dirty' || pendingStatus === 'error')) {
+      toast('Đang lưu ảnh gốc. Vui lòng thử lại.', {id:'note-original-pending'});
+      return;
+    }
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     lightboxOwnerNoteIdRef.current = activeNote.id;
     setLightboxImage({
@@ -4157,6 +4195,9 @@ export const QuickNoteWindow: React.FC = () => {
       url: src,
       name: stored?.name || img.alt || 'Ảnh chi tiết',
       size: stored?.size,
+      originalAttachmentId: stored?.originalAttachmentId,
+      originalSize: stored?.originalSize,
+      originalSha256: stored?.originalSha256,
       createdAt: stored?.createdAt || activeNote.updatedAt,
     });
     handleResetLightboxZoom();
@@ -5366,6 +5407,7 @@ export const QuickNoteWindow: React.FC = () => {
 
           try {
             const newAttachments: NoteImageAttachment[] = [];
+            const originals: StoredAttachment[] = [];
             let combinedHtml = '';
 
             const originalOnlyNames: string[] = [];
@@ -5373,6 +5415,7 @@ export const QuickNoteWindow: React.FC = () => {
               if (isImageFile(file)) {
                 const prepared = await prepareNoteImage(file, `Anh_${newAttachments.length + 1}.jpg`);
                 if (prepared.image) newAttachments.push(prepared.image);
+                if (prepared.original) originals.push(prepared.original);
                 if (prepared.originalOnly) originalOnlyNames.push(file.name);
                 combinedHtml += prepared.html;
               } else {
@@ -5382,14 +5425,17 @@ export const QuickNoteWindow: React.FC = () => {
               }
             }
 
-            if (combinedHtml && activeNoteIdRef.current === targetNoteId) {
+            if (combinedHtml && activeNoteIdRef.current === targetNoteId && !mediaContextRef.current.locked && mediaContextRef.current.isOpen && mediaContextRef.current.mode === 'text') {
+              const beforeHtml = editorRef.current?.innerHTML ?? localContentRef.current ?? '';
               const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
               const currentImages = useNoteStore.getState().notes.find((note) => note.id === targetNoteId)?.images || [];
               const nextImages = [...currentImages, ...newAttachments];
-              await updateNote(targetNoteId, {
-                content: updatedHtml,
-                images: nextImages,
-              });
+              try {
+                await updateNote(targetNoteId, { content: updatedHtml, images: nextImages }, undefined, originals);
+              } catch (err) {
+                rollbackImageInsertion(targetNoteId, beforeHtml, updatedHtml, newAttachments);
+                throw err;
+              }
               if (newAttachments.length > 0) {
                 triggerPrefetchImagesLiveText(
                   newAttachments.map((a) => ({ id: a.id, url: a.url })),
@@ -7657,7 +7703,7 @@ export const QuickNoteWindow: React.FC = () => {
               onUseNativeCamera={handleNativeCamera}
               onCapture={async (file) => {
                 if (!cameraTargetNoteRef.current || cameraTargetNoteRef.current !== activeNoteIdRef.current || isNoteLocked || editorMode !== 'text') return false;
-                return handleInsertImageFiles([file], true);
+                return handleInsertImageFiles([file]);
               }}
             />
           </React.Suspense>
@@ -7863,11 +7909,17 @@ export const QuickNoteWindow: React.FC = () => {
                     const file = new File([blob], image.name || 'Anh_dinh_kem', { type: blob.type });
                     const prepared = await prepareNoteImage(file, image.name || 'Anh_dinh_kem');
                     if (!prepared.image) throw new Error('Định dạng ảnh này không hỗ trợ chỉnh sửa nội tuyến.');
-                    if (activeNoteIdRef.current !== owner || filePreviewTargetRef.current !== previewTarget ||
+                    if (activeNoteIdRef.current !== owner || filePreviewTargetRef.current !== previewTarget || mediaContextRef.current.locked || !mediaContextRef.current.isOpen || mediaContextRef.current.mode !== 'text' ||
                         !editorRef.current?.contains(previewTarget.badge)) return;
+                    const beforeHtml = editorRef.current?.innerHTML ?? localContentRef.current ?? '';
                     const nextHtml = insertHtmlIntoEditor(prepared.html, { skipSave: true });
                     const currentImages = useNoteStore.getState().notes.find((n) => n.id === owner)?.images || [];
-                    await updateNote(owner, { content: nextHtml, images: [...currentImages, prepared.image] });
+                    try {
+                      await updateNote(owner, { content: nextHtml, images: [...currentImages, prepared.image] }, undefined, prepared.original ? [prepared.original] : []);
+                    } catch (err) {
+                      rollbackImageInsertion(owner, beforeHtml, nextHtml, [prepared.image]);
+                      throw err;
+                    }
                     if (activeNoteIdRef.current !== owner) return;
                     setFilePreviewModal(null);
                     setIsPreviewFullscreen(false);

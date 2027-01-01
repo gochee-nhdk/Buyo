@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { useAppleTabSpring } from '@/lib/motion';
 import { useHorizontalRail } from './horizontalRail';
 import { BOOTH_COUNTDOWN_CHOICES, boothLayout, type BoothCountdown } from './photoBooth';
-import { BOOTH_LAYOUTS, BOOTH_FRAMES_STYLES, BOOTH_FILMS, BOOTH_FILM_FAMILIES, boothFilmCss, drawBoothFrame, getBoothLayout, type BoothDesign, type BoothFrameStyle, type BoothFilm, type BoothLayoutId } from './photoBoothDesign';
+import { BOOTH_LAYOUTS, BOOTH_FRAMES_STYLES, BOOTH_FILMS, BOOTH_FILM_FAMILIES, gradeBoothPalette, getBoothFilmDescription, drawBoothFrame, getBoothLayout, type BoothDesign, type BoothFrameStyle, type BoothFilm, type BoothLayoutId } from './photoBoothDesign';
 
 type StudioTab = 'layout' | 'frame' | 'film';
 const TABS = [
@@ -20,7 +20,7 @@ const cardStyle = `relative flex flex-col items-center justify-center gap-1 w-[9
   @min-[600px]/boothrail:w-[calc((100cqw-42px)/6+0.15px)] @min-[700px]/boothrail:w-[calc((100cqw-48px)/7+0.15px)]
   @min-[800px]/boothrail:w-[calc((100cqw-54px)/8+0.15px)] @min-[900px]/boothrail:w-[calc((100cqw-60px)/9+0.15px)]
   @min-[1000px]/boothrail:w-[calc((100cqw-66px)/10+0.15px)] @max-[194px]/boothrail:w-[calc(100cqw-12px)]`;
-const cardLabel = 'font-semibold leading-[1.13] text-[11px] text-center [@media(max-height:560px)]:text-left whitespace-normal';
+const cardLabel = 'font-semibold leading-[1.17] text-[11.5px] text-center [@media(max-height:560px)]:text-left whitespace-normal';
 const artStyle = 'shrink-0 w-[66px] h-[42px] [@media(max-height:560px)]:w-[38px] [@media(max-height:560px)]:h-[33px] flex items-center justify-center relative';
 
 /** The exact export geometry, not a guessed uniform CSS grid. */
@@ -43,8 +43,13 @@ const FrameThumbnail=React.memo(function FrameThumbnail({ frame, layoutId }: {fr
     const canvas=ref.current;if(!canvas)return;
     const {count}=getBoothLayout(layoutId);
     const layout=boothLayout(Array.from({length:count},()=>({width:320,height:240})),{layout:layoutId,frame:frame.id,film:'natural'},{maxEdge:144,maxPixels:20736});
-    canvas.width=layout.width;canvas.height=layout.height;
-    const ctx=canvas.getContext('2d');if(!ctx)return;
+    // Tall strips otherwise become a 15px-wide sliver in a horizontal
+    // choice rail. Show the exact miniature plus a magnified footer detail
+    // on a matching paper swatch. Preview/export still render the full layout.
+    const tall=layout.height>layout.width*1.28;
+    const sample=tall?document.createElement('canvas'):canvas;
+    sample.width=layout.width;sample.height=layout.height;
+    const ctx=sample.getContext('2d');if(!ctx)return;
     drawBoothFrame(ctx,frame,layout.width,layout.height,layout.inset,layout.footer);
     for(const cell of layout.cells){
       // Preserve the original 4:3 synthetic image inside asymmetric cells.
@@ -55,6 +60,30 @@ const FrameThumbnail=React.memo(function FrameThumbnail({ frame, layoutId }: {fr
       ctx.fillStyle='#6b9290';ctx.beginPath();ctx.moveTo(x,y+h*.72);ctx.lineTo(x+w*.34,y+h*.28);ctx.lineTo(x+w*.61,y+h*.66);ctx.lineTo(x+w*.80,y+h*.43);ctx.lineTo(x+w,y+h*.77);ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.closePath();ctx.fill();
       ctx.fillStyle='#466b69';ctx.beginPath();ctx.moveTo(x,y+h*.87);ctx.lineTo(x+w*.29,y+h*.69);ctx.lineTo(x+w*.58,y+h*.92);ctx.lineTo(x+w,y+h*.70);ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.closePath();ctx.fill();
     }
+    if(tall){
+      canvas.width=132;canvas.height=84;
+      const proof=canvas.getContext('2d');
+      if(proof){
+        proof.fillStyle=frame.background;proof.fillRect(0,0,canvas.width,canvas.height);
+        const h=76,w=layout.width/layout.height*h,left=(55-w)/2;
+        proof.imageSmoothingEnabled=true;proof.imageSmoothingQuality='high';
+        proof.strokeStyle=frame.accent2;proof.lineWidth=1;
+        proof.strokeRect(left-1,3,w+2,h+2);
+        proof.drawImage(sample,left,4,w,h);
+        // An actual crop, not a guessed alternative design.
+        const detailH=Math.min(layout.height,Math.max(1,layout.footer+layout.inset*3,Math.floor(layout.width*.54)));
+        const scale=Math.min(70/layout.width,38/detailH),dw=layout.width*scale,dh=detailH*scale,dx=58+(70-dw)/2;
+        const sy=layout.height-detailH;
+        proof.drawImage(sample,0,sy,layout.width,detailH,dx,(84-dh)/2,dw,dh);
+        proof.strokeStyle=frame.accent2;
+        proof.strokeRect(dx-.5,(84-dh)/2-.5,dw+1,dh+1);
+        // Accent palette chips convey paper and ink color without any
+        // hidden filter or extra photo decode.
+        proof.fillStyle=frame.accent;proof.fillRect(58,63,32,5);
+        proof.fillStyle=frame.accent2;proof.fillRect(96,63,32,5);
+      }
+      sample.width=sample.height=0;
+    }
     return()=>{canvas.width=0;canvas.height=0;};
   },[frame,layoutId]);
   return <span className={artStyle} aria-hidden="true">
@@ -62,18 +91,41 @@ const FrameThumbnail=React.memo(function FrameThumbnail({ frame, layoutId }: {fr
   </span>;
 });
 
-/** Always the same original vector color sample, filtered by the actual
- * capture filter. Color changes are comparable, with no camera or assets. */
+/** Same synthetic palette across all looks: warm skin, neutral cloth,
+ * cool sky, foliage, shadow and white. Transform the actual swatches with
+ * the export/review grade rather than CSS approximation on 34 DOM layers.
+ * No camera image or external assets; module cache is only a few KB. */
+const SAMPLE_COLORS=[
+  '#b9dbe9','#e7ebec','#fed293','#608b75','#38655f','#b48d5f',
+  '#cc6c46','#786a66','#f2d2b1','#ca9873','#805740','#4c3f39','#e7e1d5','#737f94',
+] as const;
+const filmPalettes=new Map<BoothFilm['id'],string[]>();
+function paletteFor(id:BoothFilm['id']){
+  let result=filmPalettes.get(id);
+  if(!result){result=gradeBoothPalette(SAMPLE_COLORS,id);filmPalettes.set(id,result);}
+  return result;
+}
 export const FilmThumbnail=React.memo(function FilmThumbnail({ film, className }: {film: BoothFilm;className?:string}) {
+  const [sky,cloud,sun,leaf,shadow,sand,red,neutral,skinLight,skinMid,skinDark,hair,cloth,coat]=paletteFor(film.id);
   return <span className={cn(artStyle,className)} aria-hidden="true">
-    <svg viewBox="0 0 66 42" className="h-full max-w-full rounded-[5px]" style={{filter:boothFilmCss(film.id)}}>
-      <rect width="66" height="42" fill="#c5ddec"/>
-      <circle cx="46" cy="11" r="7" fill="#ffce73"/>
-      <path d="M0 26L20 8L34 26L47 18L66 32V42H0Z" fill="#6c9b8a"/>
-      <path d="M0 30L17 23L31 32L49 27L66 36V42H0Z" fill="#38665e"/>
-      <path d="M0 38L22 31L43 40L66 33V42H0Z" fill="#d6a16d"/>
-      <path d="M9 42V20M5 27H13M7 24H11" stroke="#854c49" strokeWidth="2.6" strokeLinecap="round"/>
-      <circle cx="54" cy="33" r="5" fill="#b64e58"/>
+    <svg viewBox="0 0 66 42" className="h-full max-w-full rounded-[5px]" focusable="false">
+      <rect width="66" height="42" fill={sky}/>
+      <circle cx="48" cy="10" r="6.5" fill={sun}/>
+      <path d="M28 7c3-3 6-2 8 0c4-1 6 0 8 3H26c0-1 1-2 2-3Z" fill={cloud}/>
+      <path d="M0 27L23 13L38 29L52 20L66 32V42H0Z" fill={leaf}/>
+      <path d="M0 36L21 25L36 36L53 28L66 36V42H0Z" fill={shadow}/>
+      <path d="M34 42L54 33L66 37V42Z" fill={sand}/>
+      <rect x="51" y="30" width="7" height="10" rx="2" fill={red}/>
+      <circle cx="54.5" cy="30" r="4.5" fill={neutral}/>
+      {/* Symbolic portrait silhouette, identical geometry across film looks. */}
+      <path d="M3 42V37c1-6 6-8 13-9h8c7 1 12 4 13 14Z" fill={coat}/>
+      <path d="M14 27h12l2 6-8 6-8-6Z" fill={cloth}/>
+      <path d="M17 24h7v7l-4 3-4-3Z" fill={skinDark}/>
+      <ellipse cx="20" cy="17" rx="11" ry="13" fill={hair}/>
+      <ellipse cx="20" cy="18" rx="8.7" ry="10.6" fill={skinMid}/>
+      <path d="M14 12c1-3 6-4 9-2l-1 4-3 7-5 1c-3-3-3-6 0-10Z" fill={skinLight}/>
+      <path d="M10 14C10 5 18 3 24 6l6 8c-5-1-11-4-13-6-1 4-4 5-7 6Z" fill={hair}/>
+      <path d="M16 18h1m6 0h1m-6 6q2 1 4 0" stroke={skinDark} strokeWidth="1.1" strokeLinecap="round" fill="none"/>
     </svg>
   </span>;
 });
@@ -191,7 +243,7 @@ export const PhotoBoothStudioControls = React.memo(function PhotoBoothStudioCont
           {tab==='frame'&&BOOTH_FRAMES_STYLES.map(item=><Choice key={item.id} accessibleLabel={`Khung ${item.label}`} label={item.label} selected={design.frame===item.id}
             light={light} disabled={disabled} onClick={()=>onChange({...design,frame:item.id})}><FrameThumbnail frame={item} layoutId={design.layout}/></Choice>)}
           {tab==='film'&&BOOTH_FILMS.filter(item=>filmFamily==='all'||item.family===filmFamily||item.id==='natural'||item.id===design.film).map(item=><Choice key={item.id} accessibleLabel={`Màu phim ${item.label}`} label={item.label} selected={design.film===item.id}
-            light={light} disabled={disabled} onClick={()=>onChange({...design,film:item.id})}><FilmThumbnail film={item}/></Choice>)}
+            light={light} disabled={disabled} title={`${item.label}: ${getBoothFilmDescription(item.id)}`} onClick={()=>onChange({...design,film:item.id})}><FilmThumbnail film={item}/></Choice>)}
         </HorizontalChoiceRail>
         {tab==='layout'&&Boolean(countConstraint)&&<p className={cn('text-center text-[11px] leading-tight py-0.5',light?'text-[#626269]':'text-white/70')}>Chụp lại để đổi số ảnh</p>}
         {capturedCount&&!partialCount?<div className={cn('@min-[650px]:hidden text-[11px] text-center h-4 font-medium',light?'text-black/55':'text-white/65')} aria-hidden="true">{status}</div>:

@@ -224,9 +224,10 @@ export const usePOStore = create<POStoreState>((set, get) => ({
     if (!files.length) {
       return { created: 0, updated: 0, duplicates: 0, errors: 0 };
     }
+    if (get().isUploading) throw new Error('Đang nhập PO. Vui lòng đợi đợt nhập hiện tại hoàn tất.');
     const resolvedFolderId =
       targetFolderId !== undefined ? targetFolderId : resolveScopedFolderId(get().activeFolderId);
-    set({ isUploading: true });
+    set({ isUploading: true, uploadQueue: [] });
     try {
       const summary = await poService.importPOFiles(files, {
         defaultFolderId: resolvedFolderId,

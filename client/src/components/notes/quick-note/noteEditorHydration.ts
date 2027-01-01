@@ -10,7 +10,7 @@ const equalImages = (a: readonly NoteImageAttachment[], b: readonly NoteImageAtt
   a.length === b.length && a.every((image, i) => {
     const other = b[i];
     return image.id === other.id && image.url === other.url && image.name === other.name &&
-      image.size === other.size && image.createdAt === other.createdAt;
+      image.size === other.size && image.originalAttachmentId === other.originalAttachmentId && image.originalSize === other.originalSize && image.originalSha256 === other.originalSha256 && image.createdAt === other.createdAt;
   });
 const snapshotImages = (images: readonly NoteImageAttachment[]) => images.map(image => ({ ...image }));
 declare const sanitizedEditorHtmlBrand: unique symbol;
@@ -55,7 +55,8 @@ export class NoteEditorHydrationCache {
     const result = html.includes('<img') ? bindNoteImageElements(new DOMParser().parseFromString(html, 'text/html'), images)
       .filter(binding => Boolean(binding.src)).map((binding, i) => ({
         id: binding.id, url: binding.src, name: binding.alt || `Hình ảnh ${i + 1}`,
-        size: binding.stored?.size, createdAt: binding.stored?.createdAt || updatedAt,
+        size: binding.stored?.size, originalAttachmentId: binding.stored?.originalAttachmentId,
+        originalSize: binding.stored?.originalSize, originalSha256: binding.stored?.originalSha256, createdAt: binding.stored?.createdAt || updatedAt,
       })) : [];
     if (cacheAllowed && html.length <= NOTE_HYDRATION_CACHE_MAX_CHARS && images.length <= 256) {
       this.derived = { owner, html, images: snapshotImages(images), updatedAt, result };

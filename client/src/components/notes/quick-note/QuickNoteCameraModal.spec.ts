@@ -70,6 +70,16 @@ beforeEach(()=>{
 });
 afterEach(()=>{for(const slot of h.slots)slot?.cleanup?.();vi.unstubAllGlobals();vi.restoreAllMocks();});
 describe('camera lifecycle and responsive viewfinder',()=>{
+  it('releases idle camera tracks when the tab is hidden instead of streaming in the background',async()=>{
+    let handle:()=>void=()=>{};
+    vi.stubGlobal('document',{hidden:false,createElement:()=>canvas,
+      addEventListener:(name:string,fn:()=>void)=>{if(name==='visibilitychange')handle=fn;},removeEventListener:vi.fn()});
+    const s=stream();getUserMedia.mockResolvedValueOnce(s);render();await flush();let view=render();view.element.props.onLoadedData();
+    render();
+    Object.defineProperty(document,'hidden',{value:true});
+    handle();view=render();
+    expect(s.track.stop).toHaveBeenCalledOnce();expect(video.srcObject).toBeNull();expect(view.button('Thử lại')).toBeDefined();
+  });
   it('stops a late permission result after closing the camera',async()=>{
     let grant!: (s:any)=>void;getUserMedia.mockReturnValueOnce(new Promise(resolve=>{grant=resolve;}));
     render(true);render(false);const s=stream();grant(s);await flush();
@@ -205,6 +215,31 @@ describe('BuyoBooth in the Note camera entry point', () => {
       expect(onCapture).toHaveBeenCalledOnce();
       expect(onCapture.mock.calls[0][0].name).toMatch(/^BuyoBooth_/);
     } finally { vi.useRealTimers(); }
+  });
+  it('keeps countdown in shutter controls and powers down the camera before preview retouch', async()=>{
+    vi.useFakeTimers();
+    try{
+      const camera=stream();getUserMedia.mockResolvedValueOnce(camera);
+      const original=vi.mocked(prepareBoothPreviewFrames).getMockImplementation()!;
+      vi.mocked(prepareBoothPreviewFrames).mockImplementationOnce(async(...args)=>{
+        expect(camera.track.stop).toHaveBeenCalledOnce();expect(video.srcObject).toBeNull();
+        return original(...args);
+      });
+      render();await flush();let view=render();view.element.props.onLoadedData();view=render();
+      view.nodes.find(n=>n.props?.label==='Chế độ chụp').props.onChange('booth');
+      view=render();const onDesign=view.nodes.find(n=>n.props?.design&&typeof n.props.onChange==='function').props.onChange;
+      view.button('Chụp BuyoBooth').props.onClick();
+      view=render();
+      expect(view.nodes.find(n=>n.props?.design&&typeof n.props.onChange==='function').props.onChange).toBe(onDesign);
+      const stage=view.nodes.find(n=>n.props?.['data-camera-preview']);
+      const shutterbar=view.nodes.find(n=>n.props?.['data-camera-shutterbar']);
+      expect(children(stage).some(n=>n.props?.['data-booth-countdown'])).toBe(false);
+      expect(children(shutterbar).some(n=>n.props?.['data-booth-countdown'])).toBe(true);
+      await vi.advanceTimersByTimeAsync(9000);await flush();view=render();
+      expect(prepareBoothPreviewFrames).toHaveBeenCalledOnce();
+      expect(view.button('Chèn vào ghi chú')).toBeDefined();
+      expect(camera.track.stop).toHaveBeenCalledOnce();
+    }finally{vi.useRealTimers();}
   });
   it('captures six distinct frames in the selected grid and one output', async()=>{
     vi.useFakeTimers();

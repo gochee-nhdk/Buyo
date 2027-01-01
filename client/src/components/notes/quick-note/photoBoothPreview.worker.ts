@@ -1,20 +1,27 @@
 import { processBoothPixels, type BoothPixelOptions } from './photoBoothPixels';
 import { applyBoothFilm, type BoothFilmId } from './photoBoothDesign';
+import { decodeBoothTilePixels } from './photoBoothTileDecode';
 
 type Request = {
-  id:number;buffer:ArrayBuffer;width:number;height:number;
-} & ({operation:'neutral';portrait:boolean;sharpen:boolean}|{operation:'film';film:BoothFilmId});
+  id:number;width:number;height:number;
+} & ({operation:'decode-neutral';blob:Blob;portrait:boolean;sharpen:boolean}|
+  {operation:'neutral';buffer:ArrayBuffer;portrait:boolean;sharpen:boolean}|
+  {operation:'film';buffer:ArrayBuffer;film:BoothFilmId});
 const scope=self as unknown as {
   onmessage: ((event:MessageEvent<Request>)=>void)|null;
   postMessage(value:unknown, transfer?:Transferable[]):void;
 };
-scope.onmessage=({data})=>{
-  const {id,buffer,width,height}=data;
+scope.onmessage=async({data})=>{
+  const {id,width,height}=data;
   try{
-    if(!(buffer instanceof ArrayBuffer)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||
-      width<1||height<1||width*height>3_000_000||buffer.byteLength!==width*height*4)throw Error('Invalid review tile');
+    if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||
+      width<1||height<1||width*height>3_000_000)throw Error('Invalid review tile');
+    const buffer=data.operation==='decode-neutral'
+      ? (await decodeBoothTilePixels(data.blob,width,height,3_000_000)).data.buffer as ArrayBuffer
+      : data.buffer;
+    if(!(buffer instanceof ArrayBuffer)||buffer.byteLength!==width*height*4)throw Error('Invalid review tile data');
     const pixels=new Uint8ClampedArray(buffer);
-    if(data.operation==='neutral'){
+    if(data.operation==='neutral'||data.operation==='decode-neutral'){
       const options:BoothPixelOptions={width,height,portrait:data.portrait,sharpen:data.sharpen,film:'natural'};
       processBoothPixels(pixels,options);
     }else if(data.operation==='film')applyBoothFilm(pixels,data.film);

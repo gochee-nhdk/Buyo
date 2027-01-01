@@ -219,10 +219,10 @@ export function sharpenBoothPixels(data:Uint8ClampedArray,width:number,height:nu
     if(Math.abs(detail)<=threshold)continue;
     // Smoothly attenuate very strong edges instead of introducing halos.
     const edgeWeight=clamp((68-(max-min))/38,0,1);
-    const delta=Math.round(Math.sign(detail)*(Math.abs(detail)-threshold)*.38*edgeWeight*(1-.45*shadow));
+    const delta=Math.round(Math.sign(detail)*(Math.abs(detail)-threshold)*.50*edgeWeight*(1-.45*shadow));
     if(!delta)continue;
     const minChannel=Math.min(src[i],src[i+1],src[i+2]),maxChannel=Math.max(src[i],src[i+1],src[i+2]);
-    const bounded=clamp(delta,-Math.min(6,minChannel),Math.min(6,255-maxChannel));
+    const bounded=clamp(delta,-Math.min(8,minChannel),Math.min(8,255-maxChannel));
     if(!bounded)continue;
     for(let c=0;c<3;c++)data[i+c]=src[i+c]+bounded;
     changed=true;

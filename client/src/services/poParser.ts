@@ -410,6 +410,7 @@ export function parsePOTextItems(
     }
   }
 
+  const poNumberFromContent = Boolean(stripPOPrefix(poNumber));
   // Fallback to filename ONLY for fields genuinely missing inside PDF
   const fnFallback = extractFallbackFromFileName(fileName);
   if (!poNumber && fnFallback.poNumber) poNumber = fnFallback.poNumber;
@@ -470,6 +471,7 @@ export function parsePOTextItems(
 
   return {
     record: baseRecord,
+    poNumberFromContent,
     rawTextLength: fullText.length,
     pageCount,
     elapsedMs: Math.max(1, Date.now() - startedAt),
@@ -925,6 +927,7 @@ export async function extractPOWithGemini(
 
           return {
             record: baseRecord,
+            poNumberFromContent: Boolean(stripPOPrefix(String(parsed.poNumber || ''))),
             rawTextLength: cleaned.length,
             pageCount: 1,
             elapsedMs: Math.max(1, Date.now() - startedAt),

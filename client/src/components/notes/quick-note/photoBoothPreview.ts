@@ -54,9 +54,11 @@ export function planBoothHighTiles(sizes:Size[],limits:PreviewLimits=BOOTH_HIGH_
   return proposed.map(size=>({width:Math.max(1,Math.floor(size.width*ratio)),height:Math.max(1,Math.floor(size.height*ratio))}));
 }
 
-type WorkerRequest={
-  width:number;height:number;buffer:ArrayBuffer;
-}&({operation:'neutral';portrait:boolean;sharpen:boolean}|{operation:'film';film:BoothFilmId});
+type WorkerRequest={width:number;height:number}&(
+  {operation:'neutral';buffer:ArrayBuffer;portrait:boolean;sharpen:boolean}|
+  {operation:'decode-neutral';blob:Blob;portrait:boolean;sharpen:boolean}|
+  {operation:'film';buffer:ArrayBuffer;film:BoothFilmId});
+const supportsWorkerDecode=()=>typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'&&typeof Worker==='function';
 let workerMessageId=0;
 function runWorker(worker:Worker,request:WorkerRequest,signal:AbortSignal):Promise<ArrayBuffer>{
   check(signal);
@@ -76,7 +78,7 @@ function runWorker(worker:Worker,request:WorkerRequest,signal:AbortSignal):Promi
     worker.addEventListener('message',onMessage);worker.addEventListener('error',onError,{once:true});signal.addEventListener('abort',onAbort,{once:true});
     timer=setTimeout(()=>fail(Error('Review worker timed out')),12000);
     if(signal.aborted){onAbort();return;}
-    try{worker.postMessage({...request,id},[request.buffer]);}catch(error){fail(error);}
+    try{worker.postMessage({...request,id},'buffer' in request?[request.buffer]:[]);}catch(error){fail(error);}
   });
 }
 
@@ -95,7 +97,7 @@ export async function prepareBoothPreviewFrames(frames:readonly CameraCaptureRes
   let highFilm:BoothFilmId|null=null,highColored:HTMLCanvasElement[]=[];
   const listeners=new Set<()=>void>(),sizes=frames.map(({width,height})=>({width,height}));
   let currentFilm:BoothFilmId='natural',timer:number|undefined,worker:Worker|null=null;
-  let running=false,failed=false,neutralReady=false,disposed=false,paused=false;
+  let running=false,failed=false,neutralReady=false,disposed=false,paused=false,workerDecode=supportsWorkerDecode();
   let activeController:AbortController|null=null;
   // Compact touch devices get a smaller cache/texture allocation. Browser
   // capabilities are not a performance guarantee; desktop retains 2048 pixels.
@@ -139,30 +141,49 @@ export async function prepareBoothPreviewFrames(frames:readonly CameraCaptureRes
     if(!worker)throw Error('Progressive review worker unavailable');
     return worker;
   };
+  const buildNeutralTile=async(frame:CameraCaptureResult,size:Size,tile:HTMLCanvasElement,activeSignal:AbortSignal,preferWorker:boolean)=>{
+    const ctx=tile.getContext('2d',{willReadFrequently:true});
+    if(!ctx)throw Error('Review canvas unavailable');
+    if(workerDecode){
+      try{
+        const buffer=await runWorker(ensureWorker(),{operation:'decode-neutral',...size,blob:frame.blob,portrait,sharpen:!frame.sharpened},activeSignal);
+        check(activeSignal);
+        const enhanced=new ImageData(new Uint8ClampedArray(buffer),size.width,size.height);
+        ctx.putImageData(enhanced,0,0);return enhanced;
+      }catch{
+        check(activeSignal);
+        // Worker-native decode is optional. Do not retry it for every tile on
+        // a device/browser where OffscreenCanvas or decoder is unavailable.
+        workerDecode=false;worker?.terminate();worker=null;
+      }
+    }
+    const {image,release}=await decodeFrame(frame.blob,activeSignal);
+    let data:ImageData;
+    try{
+      check(activeSignal);
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+      ctx.drawImage(image,0,0,size.width,size.height);
+      data=ctx.getImageData(0,0,size.width,size.height);
+    }finally{release();}
+    if(preferWorker){
+      const buffer=await runWorker(ensureWorker(),{operation:'neutral',...size,
+        buffer:data.data.buffer as ArrayBuffer,portrait,sharpen:!frame.sharpened},activeSignal);
+      check(activeSignal);
+      data=new ImageData(new Uint8ClampedArray(buffer),size.width,size.height);
+      ctx.putImageData(data,0,0);
+    }else{
+      const polished=processBoothPixels(data.data,{...size,portrait,sharpen:!frame.sharpened,film:'natural'});
+      if(polished.changed)ctx.putImageData(data,0,0);
+    }
+    return data;
+  };
   const buildHighNeutral=async(upgradeSignal:AbortSignal)=>{
     const next=planBoothHighTiles(sizes,highLimits,tileBudget);
-    // One bounded decode per source in this separate background stage. Never
-    // decode or enhance again when the user changes a frame/layout/film.
     for(let i=0;i<frames.length;i++){
       check(upgradeSignal);
       await boothPause(upgradeSignal,0);
-      const frame=frames[i],size=next[i];
-      const {image,release}=await decodeFrame(frame.blob,upgradeSignal);
-      let tile:HTMLCanvasElement,ctx:CanvasRenderingContext2D,data:ImageData;
-      try{
-        check(upgradeSignal);
-        tile=canvasWithSize(size);highTiles.push(tile);
-        const context=tile.getContext('2d',{willReadFrequently:true});
-        if(!context)throw Error('High review canvas unavailable');
-        ctx=context;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-        ctx.drawImage(image,0,0,size.width,size.height);
-        data=ctx.getImageData(0,0,size.width,size.height);
-      }finally{release();}
-      const buffer=await runWorker(ensureWorker(),{operation:'neutral',width:size.width,height:size.height,
-        buffer:data.data.buffer as ArrayBuffer,portrait,sharpen:!frame.sharpened},upgradeSignal);
-      check(upgradeSignal);
-      const enhanced=new ImageData(new Uint8ClampedArray(buffer),size.width,size.height);
-      ctx.putImageData(enhanced,0,0);highNeutral.push(enhanced);
+      const tile=canvasWithSize(next[i]);highTiles.push(tile);
+      highNeutral.push(await buildNeutralTile(frames[i],next[i],tile,upgradeSignal,true));
     }
     check(upgradeSignal);neutralReady=true;
   };
@@ -244,22 +265,11 @@ export async function prepareBoothPreviewFrames(frames:readonly CameraCaptureRes
   try{
     for(const frame of frames){
       check(signal);
-      const {image,release}=await decodeFrame(frame.blob,signal);
-      const tile=document.createElement('canvas');tiles.push(tile);
-      try{
-        check(signal);
-        const frameEdge=frames.length===6?340:PREVIEW_FRAME_EDGE;
-        const scale=Math.min(1,frameEdge/Math.max(frame.width,frame.height));
-        tile.width=Math.max(1,Math.round(frame.width*scale));tile.height=Math.max(1,Math.round(frame.height*scale));
-        const ctx=tile.getContext('2d',{willReadFrequently:true});
-        if(!ctx)throw Error('Photo Booth preview canvas unavailable');
-        ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-        ctx.drawImage(image,0,0,tile.width,tile.height);
-        const data=ctx.getImageData(0,0,tile.width,tile.height);
-        const polished=processBoothPixels(data.data,{width:tile.width,height:tile.height,portrait,sharpen:!frame.sharpened,film:'natural'});
-        if(polished.changed)ctx.putImageData(data,0,0);
-        neutral.push(data);
-      }finally{release();}
+      const frameEdge=frames.length===6?340:PREVIEW_FRAME_EDGE;
+      const scale=Math.min(1,frameEdge/Math.max(frame.width,frame.height));
+      const size={width:Math.max(1,Math.round(frame.width*scale)),height:Math.max(1,Math.round(frame.height*scale))};
+      const tile=canvasWithSize(size);tiles.push(tile);
+      neutral.push(await buildNeutralTile(frame,size,tile,signal,false));
       await boothPause(signal,0);
     }
     check(signal);

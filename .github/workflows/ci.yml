@@ -54,6 +54,9 @@ jobs:
       - name: Real Browser UX Regression Gate (local built app)
         run: node scripts/browser-smoke.mjs
 
+      - name: PWA offline Note editing and reload persistence
+        run: node scripts/note-offline-browser.mjs
+
       - name: Photo Booth synthetic camera regression (desktop and touch)
         run: node scripts/photo-booth-browser.mjs
 
@@ -90,12 +93,16 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4196/ > /dev/null
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/photo-booth-performance-browser.mjs
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/photo-booth-visual-browser.mjs
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/note-image-original-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-mode-switch-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/vault-integrity-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/vault-mode-recovery-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-folder-undo-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-folder-status-race-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-tracking-browser.mjs
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/po-import-browser.mjs
 
       - name: Install Gitleaks (pinned and verified)
         run: |

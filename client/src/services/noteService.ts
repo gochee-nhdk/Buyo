@@ -18,7 +18,7 @@ import {
 import { autoBackupManager } from './autoBackupManager';
 import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import { sanitizeChecklistContent } from '@/lib/htmlText';
-import { attachmentService } from './attachmentService';
+import { attachmentService, type StoredAttachment } from './attachmentService';
 import {
   sealSecret,
   unsealSecret,
@@ -66,6 +66,7 @@ export function extractAttachmentIdsFromNote(note: QuickNoteItem | null | undefi
   if (Array.isArray(note.images)) {
     for (const img of note.images) {
       if (img?.id) ids.add(img.id);
+      if (img?.originalAttachmentId) ids.add(img.originalAttachmentId);
     }
   }
   if (typeof note.content === 'string') {
@@ -442,7 +443,7 @@ export const noteService = {
   /**
    * Create or update note with zero-delay auto-save and anti-loss guard
    */
-  async saveNote(data: Partial<QuickNoteItem> & { id?: string }, expectedLock?: NoteLockExpectation): Promise<QuickNoteItem> {
+  async saveNote(data: Partial<QuickNoteItem> & { id?: string }, expectedLock?: NoteLockExpectation, originals: readonly StoredAttachment[] = []): Promise<QuickNoteItem> {
     const isNew = !data.id;
     const id = data.id || generateId();
     return withNoteLock(id, async () => {
@@ -534,11 +535,33 @@ export const noteService = {
       // Guard the exact raw persisted version inside the write transaction.
       // Per-tab serialization alone cannot protect a concurrent tab's edit/PIN
       // change/deletion, or a restore that completed while this save was preparing.
+      const originalRefs = new Map((noteToSave.images ?? [])
+        .filter(img => img.originalAttachmentId)
+        .map(img => [img.originalAttachmentId!, { size: img.originalSize, sha: img.originalSha256 }]));
+      const priorOriginalRefs = new Set((existing?.images ?? []).map(img => img.originalAttachmentId));
+      const pendingOriginals = new Map(originals.map(original => [original.id, original]));
+      if (pendingOriginals.size !== originals.length || originals.some(original =>
+        originalRefs.get(original.id)?.size !== original.size || original.blob?.size !== original.size || originalRefs.get(original.id)?.sha !== original.hash)) {
+        throw new Error('Ảnh gốc không khớp với ảnh hiển thị.');
+      }
+      const originalChecks = [
+        ...originals.map(original => ({ id: original.id, test: (current: unknown) => current == null })),
+        // Other optimistic saves may include a just-created image. Reject
+        // a new dangling reference if its earlier write failed or was aborted.
+        ...[...originalRefs].filter(([ref]) => !pendingOriginals.has(ref) && !priorOriginalRefs.has(ref))
+          .map(([ref, expected]) => ({ id: ref, test: (current: unknown) => {
+            const record = current as StoredAttachment | undefined;
+            return record?.blob instanceof Blob && record.blob.size === expected.size && record.hash === expected.sha;
+          } })),
+      ];
       await idbMutateStoresAtomic({
         [STORES.NOTES]: {
           puts: [noteToSave],
           checks: [{ id, test: (current) => samePersistedValue(rawIdbExisting, current) }],
         },
+        ...(originalChecks.length ? {
+          [STORES.ATTACHMENTS]: { puts: [...originals], checks: originalChecks },
+        } : {}),
       });
     } catch (err) {
       console.error('Failed to save note to IDB:', err);

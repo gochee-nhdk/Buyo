@@ -35,7 +35,7 @@ import {
   notifyCrossTabStorageChange,
   withExclusiveStorageLock,
 } from './storage/indexedDb';
-import { noteService } from './noteService';
+import { noteService, extractAttachmentIdsFromNote } from './noteService';
 import {
   readAutoSnapshotById,
   registerSnapshotPayloadProvider,
@@ -175,9 +175,10 @@ export function rewriteNotesAttachmentIds(notes: QuickNoteItem[], idMap: Map<str
     const nextImages = Array.isArray(note.images)
       ? note.images.map((img) => {
           const remapped = img?.id ? idMap.get(img.id) : undefined;
-          if (remapped && remapped !== img.id) {
+          const originalRef = img?.originalAttachmentId ? idMap.get(img.originalAttachmentId) : undefined;
+          if ((remapped && remapped !== img.id) || (originalRef && originalRef !== img.originalAttachmentId)) {
             imagesChanged = true;
-            return { ...img, id: remapped };
+            return { ...img, id: remapped ?? img.id, ...(originalRef ? { originalAttachmentId: originalRef } : {}) };
           }
           return img;
         })
@@ -1657,6 +1658,10 @@ async function importFullBackup(
       progress('Đang xác thực & chuẩn bị Tệp đính kèm...');
       const importedAttachmentHashes = new Map<string, string>();
       const importAttachmentIdRemap = new Map<string, string>();
+      const protectedOriginalIds = new Set<string>();
+      for (const note of [...existingNotes, ...(Array.isArray(payload.notes) ? payload.notes : [])]) {
+        for (const image of note?.images ?? []) if (image?.originalAttachmentId) protectedOriginalIds.add(image.originalAttachmentId);
+      }
       for (const att of Array.isArray(payload.attachments) ? payload.attachments : []) {
         if (!att || typeof att !== 'object' || typeof att.dataBase64 !== 'string') continue;
         const rawBytes = base64ToBytes(att.dataBase64);
@@ -1691,7 +1696,11 @@ async function importFullBackup(
         if (!isReplaceMode) {
           const dup = existingAttachmentsList.find((e) => e.id === att.id || (e.hash && e.hash === rawHash));
           if (dup) {
-            if (conflictStrategy === 'skip') {
+            // Existing image originals are immutable; an ID collision never
+            // overwrites their bytes (even in overwrite or skip merge modes).
+            if ((protectedOriginalIds.has(dup.id) || protectedOriginalIds.has(targetAttachmentId)) && dup.hash !== rawHash) {
+              targetAttachmentId = mintId('att');
+            } else if (conflictStrategy === 'skip') {
               if (dup.hash && dup.hash === rawHash && att.id && att.id !== dup.id) {
                 importAttachmentIdRemap.set(att.id, dup.id);
               }
@@ -1699,7 +1708,7 @@ async function importFullBackup(
               result.skipped++;
               continue;
             }
-            if (conflictStrategy === 'overwrite' || (dup.hash && dup.hash === rawHash)) {
+            else if (conflictStrategy === 'overwrite' || (dup.hash && dup.hash === rawHash)) {
               targetAttachmentId = dup.id;
             } else {
               targetAttachmentId = mintId('att');
@@ -1743,10 +1752,7 @@ async function importFullBackup(
           const existing = existingNotes.find((item) => item.id === note.id);
           if (existing) {
             if (isReplaceMode) stagedNotes.set(existing.id, existing);
-            const attachmentIds = new Set((existing.images ?? []).map((image) => image.id));
-            for (const match of (existing.content ?? '').matchAll(/\bdata-file-id=(["'])([^"']+)\1/gi)) {
-              if (match[2]) attachmentIds.add(match[2]);
-            }
+            const attachmentIds = new Set(extractAttachmentIdsFromNote(existing));
             // Protect the real binary on every conflict policy, including
             // an overwrite import containing a forged collision with its ID.
             for (const attachment of existingAttachments) {
@@ -1775,7 +1781,10 @@ async function importFullBackup(
         const remappedImages = Array.isArray(note.images)
           ? note.images.map((img) => {
               const nextImgId = img?.id ? importAttachmentIdRemap.get(img.id) : undefined;
-              return nextImgId ? { ...img, id: nextImgId } : img;
+              const nextOriginalId = img?.originalAttachmentId ? importAttachmentIdRemap.get(img.originalAttachmentId) : undefined;
+              return nextImgId || nextOriginalId
+                ? { ...img, id: nextImgId ?? img.id, ...(nextOriginalId ? { originalAttachmentId: nextOriginalId } : {}) }
+                : img;
             })
           : note.images;
 
@@ -2102,16 +2111,7 @@ async function importFullBackup(
       if (shouldPreserveAttachmentsOnReplace) {
         const referencedAttIds = new Set<string>();
         for (const n of stagedNotes.values()) {
-          if (Array.isArray(n.images)) {
-            for (const img of n.images) {
-              if (img?.id) referencedAttIds.add(img.id);
-            }
-          }
-          if (typeof n.content === 'string') {
-            for (const m of n.content.matchAll(/\bdata-file-id=(["'])([^"']+)\1/gi)) {
-              if (m[2]) referencedAttIds.add(m[2]);
-            }
-          }
+          for (const ref of extractAttachmentIdsFromNote(n)) referencedAttIds.add(ref);
         }
         for (const attId of Array.from(stagedAttachments.keys())) {
           if (!referencedAttIds.has(attId)) {
