@@ -53,7 +53,7 @@ export function useHorizontalRail(selectionKey:string) {
   },[]);
   const revealSelected=useCallback(()=>{
     const rail=railRef.current,content=contentRef.current;
-    const selected=content?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    const selected=content?.querySelector<HTMLButtonElement>('button[aria-pressed="true"],button[role="tab"][aria-selected="true"]');
     if(!rail||!selected)return;
     // The inner row is position:relative and begins at the rail's scroll
     // origin. offset geometry is independent of the button's press transform.

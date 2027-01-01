@@ -141,7 +141,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   ? 'Tìm phần mềm, tài khoản, link...'
                   : 'Tìm mã CH, địa chỉ, khu vực...'
               }
-              className="glass-input apple-input-focus w-full text-[16px] sm:text-[13px] rounded-full pl-9 pr-9 py-2 overflow-hidden text-ellipsis placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
+              className="glass-input apple-input-focus w-full text-[max(1rem,16px)] sm:text-[0.8125rem] [@media(pointer:coarse)]:text-[max(1rem,16px)] [@media(pointer:coarse)]:min-h-[44px] rounded-full pl-9 pr-9 py-2 overflow-hidden text-ellipsis placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               onKeyDown={(e) => {

@@ -19,6 +19,8 @@ interface SegmentedNavigationProps {
   /** Optical light sources need literal light controls, independent of app theme. */
   forceLight?: boolean;
   disabled?: boolean;
+  /** Theme controls use one visible selected surface; inactive hover only changes ink. */
+  quietInactiveHover?: boolean;
   className?: string;
 }
 
@@ -40,6 +42,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   forceDark = false,
   forceLight = false,
   disabled = false,
+  quietInactiveHover = false,
   className,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -143,7 +146,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
                   ? isActive?'font-semibold text-[#0066cc]':'font-medium text-[#48484d] hover:bg-black/[0.04]'
                 : isActive
                 ? 'font-semibold text-[#0066cc] dark:text-white'
-                : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                : cn('font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white', !quietInactiveHover && 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]')
             )}
           >
             <span
