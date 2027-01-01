@@ -327,22 +327,23 @@ async function runTests() {
     '8.4: Empty Company Profile falls back cleanly to default Buyo branding'
   );
 
-  // 9. Unified Apple SF Pro Typography Anti-Regression Guard
+  // 9. Native system UI + licensed Inter fallback. Retain the prior
+  // compact tabular typography contract without redistributing Apple fonts.
   const tailwindCfgPath = path.resolve(process.cwd(), 'tailwind.config.ts');
   const indexCssPath = path.resolve(process.cwd(), 'src', 'index.css');
   const tailwindCfgText = fs.readFileSync(tailwindCfgPath, 'utf8');
   const indexCssText = fs.readFileSync(indexCssPath, 'utf8');
   assert(
-    tailwindCfgText.includes('mono:') &&
-      tailwindCfgText.includes('"SF Pro Text"') &&
+    ['sans','display','mono'].every(role => tailwindCfgText.includes(role + ": ['var(--buyo-font-ui)']")) &&
       !/Consolas|Courier New|ui-monospace/i.test(tailwindCfgText),
-    '9.1: Tailwind fontFamily.mono enforces Apple SF Pro with zero Consolas/Courier fallback'
+    '9.1: All Tailwind UI roles use the same native-first licensed stack and tabular figure styling'
   );
   assert(
-    indexCssText.includes('SF-Pro-Text-RegularItalic.otf') &&
+    indexCssText.includes('--buyo-font-ui: -apple-system, BlinkMacSystemFont, InterVariable, system-ui') &&
+      indexCssText.includes('InterVariable-Italic.woff2') &&
       indexCssText.includes('code, kbd, samp, pre') &&
-      !/ui-monospace|Consolas|Courier New/i.test(indexCssText),
-    '9.2: Global index.css registers Apple SF Pro Italics and blocks Windows monospace fallback'
+      !/SF-Pro-.*\.otf|ui-monospace|Consolas|Courier New/i.test(indexCssText),
+    '9.2: Native Apple system fonts, variable Inter normal/italic and no redistributed Apple OTF/fallback mismatch'
   );
 
   // 10. Permanent Copy & Heading Hygiene Anti-Regression Guards

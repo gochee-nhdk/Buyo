@@ -3,7 +3,7 @@ import { motionTokens } from './motion';
 /**
  * Buyo - Unified Apple HIG Solid-Surface Design & Motion Tokens (Single Source of Truth)
  * -----------------------------------------------------------------------------------------------
- * Latest Apple HIG - Solid Surface Elevation Edition (Zero Liquid Glass, Zero backdrop-filter).
+ * Web adaptation of Apple HIG: native typography where available, legible content surfaces, lightweight navigation materials.
  * Mirrors CSS custom properties in `src/index.css` and Tailwind theme extensions
  * in `tailwind.config.ts`. Always reference these tokens instead of scattering
  * raw hex values, arbitrary radii, magic z-index numbers, or ad-hoc durations.
@@ -60,7 +60,7 @@ export const colorTokens = {
   },
 } as const;
 
-/** Solid-surface Apple elevation tiers (Zero Liquid Glass, Zero blur, static lightweight shadows) */
+/** Web elevation tiers: solid content, lightweight chrome, no expensive live blur. */
 export const elevationTokens = {
   canvas: 'var(--background)',
   surface: 'var(--fm-surface-card)',
@@ -107,13 +107,13 @@ export const radiusTokens = {
 
 /** Semantic Apple HIG typography hierarchy */
 export const typographyTokens = {
-  display: { size: '26px', lineHeight: '1.23', weight: 700, tracking: '-0.015em' },
-  heading: { size: '17px', lineHeight: '1.29', weight: 600, tracking: '-0.012em' },
-  title: { size: '15px', lineHeight: '1.33', weight: 600, tracking: '-0.01em' },
-  body: { size: '13px', lineHeight: '1.46', weight: 400, tracking: '-0.005em' },
-  label: { size: '12px', lineHeight: '1.38', weight: 600, tracking: '-0.006em' },
-  caption: { size: '11px', lineHeight: '1.36', weight: 500, tracking: '0.004em' },
-  footnote: { size: '10px', lineHeight: '1.35', weight: 500, tracking: '0.01em' },
+  display: { size: '1.625rem', lineHeight: '1.23', weight: 700, tracking: '-0.015em' },
+  heading: { size: '1.0625rem', lineHeight: '1.29', weight: 600, tracking: '-0.012em' },
+  title: { size: '0.9375rem', lineHeight: '1.33', weight: 600, tracking: '-0.01em' },
+  body: { size: '0.8125rem', lineHeight: '1.46', weight: 400, tracking: '-0.005em' },
+  label: { size: '0.75rem', lineHeight: '1.38', weight: 600, tracking: '-0.006em' },
+  caption: { size: '0.6875rem', lineHeight: '1.36', weight: 500, tracking: '0.004em' },
+  footnote: { size: '0.625rem', lineHeight: '1.35', weight: 500, tracking: '0.01em' },
 } as const;
 
 /** Cross-device, Cross-OS & Cross-Browser ergonomics invariants */

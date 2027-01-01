@@ -5,7 +5,7 @@ import { CloseButton } from '@/components/ui/close-button';
 import { motionTokens } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
-import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
+import { useKeyboardSafeEntrance, useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
 
 export interface DrawerProps {
   isOpen: boolean;
@@ -26,6 +26,7 @@ export const Drawer: React.FC<DrawerProps> = ({
 }) => {
   const { shouldRender, isExiting, isEntered } = useAnimatedPresence(isOpen, motionTokens.duration.exit + 10);
   const mobileViewport = useMobileVisualViewport(shouldRender);
+  const keyboardInterruptedEntrance = useKeyboardSafeEntrance(shouldRender, Boolean(mobileViewport?.isKeyboardOpen));
   const lastChildrenRef = useRef<React.ReactNode | null>(null);
   const drawerPanelRef = useRef<HTMLDivElement | null>(null);
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
@@ -114,9 +115,9 @@ export const Drawer: React.FC<DrawerProps> = ({
           mobileViewport?.isKeyboardOpen ? 'pb-0' : 'pb-[env(safe-area-inset-bottom,0px)]',
           widths[width],
           isExiting
-            ? 'apple-drawer-surface-exit pointer-events-none'
+            ? (mobileViewport?.isKeyboardOpen ? 'liquid-backdrop-exit pointer-events-none' : 'apple-drawer-surface-exit pointer-events-none')
             : isEntered
-              ? 'apple-drawer-surface-enter pointer-events-auto'
+              ? (keyboardInterruptedEntrance ? 'pointer-events-auto' : 'apple-drawer-surface-enter pointer-events-auto')
               : 'apple-enter-prepare'
         )}
       >

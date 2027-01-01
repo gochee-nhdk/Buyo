@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { sanitizeNoteHTML } from '../lib/sanitizeHtml';
@@ -239,6 +240,15 @@ describe('Buyo V7 Master Overhaul Regression Suite', () => {
       for (const font of removedFonts) {
         expect(fs.existsSync(path.join(clientDir, 'public', 'fonts', font))).toBe(false);
       }
+      expect(fs.readdirSync(path.join(clientDir,'public','fonts')).filter(name=>/^(SF[- ]|SFUI).*\.(otf|ttf|woff2?)$/i.test(name))).toEqual([]);
+      const licensed=path.join(clientDir,'public','fonts','inter-v4.1');
+      expect(fs.existsSync(path.join(licensed,'InterVariable.woff2'))).toBe(true);
+      expect(fs.existsSync(path.join(licensed,'InterVariable-Italic.woff2'))).toBe(true);
+      expect(fs.readFileSync(path.join(licensed,'OFL-Inter.txt'),'utf8')).toContain('SIL OPEN FONT LICENSE');
+      expect(createHash('sha256').update(fs.readFileSync(path.join(licensed,'InterVariable.woff2'))).digest('hex')).toBe('693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3');
+      expect(createHash('sha256').update(fs.readFileSync(path.join(licensed,'InterVariable-Italic.woff2'))).digest('hex')).toBe('e564f652916db6c139570fefb9524a77c4d48f30c92928de9db19b6b5c7a262a');
+
+
     });
   });
 

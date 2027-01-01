@@ -1,3 +1,4 @@
+import { UI_FONT_CSS } from '@/lib/typography';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
@@ -2701,7 +2702,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         isExiting ? "liquid-backdrop-exit pointer-events-none" : "liquid-backdrop-enter pointer-events-auto"
       )}
       style={{
-        fontFamily: '"SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, sans-serif',
+        fontFamily: UI_FONT_CSS,
         ...(mobileViewport
           ? { top: `${mobileViewport.top}px`, height: `${mobileViewport.height}px`, bottom: 'auto' }
           : {}),

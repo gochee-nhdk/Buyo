@@ -126,6 +126,8 @@ Hỗ trợ toàn diện **27 nhà cung cấp AI tích hợp** (**Google Gemini 4
 
 ## 🏗️ Kiến trúc hệ thống & Công nghệ
 
+Typography: trên thiết bị Apple ưu tiên phông chữ hệ thống; nền tảng khác dùng Inter Variable 4.1 tự lưu trong app, giấy phép SIL OFL 1.1. Không phân phối tệp phông Apple. Thiết lập Giảm chuyển động của OS được tôn trọng mặc định với hồ sơ mới; lựa chọn đã lưu không bị thay đổi. Giao diện web tham chiếu Apple HIG, không phải thành phần native hay chứng nhận Apple.
+
 ```mermaid
 flowchart TD
     User(["👤 Người dùng / Doanh nghiệp - Desktop / Mobile / PWA"]) --> SPA["Buyo Frontend SPA (Vercel Edge)\nReact 19 + React Compiler • TypeScript 7 • Vite 8 • Tailwind CSS 4 • Zustand 5"]
@@ -147,7 +149,7 @@ flowchart TD
 | Tầng | Công nghệ sử dụng |
 |---|---|
 | **Frontend Core** | **React 19** (`19.3.x`) + **React Compiler** (`babel-plugin-react-compiler`), **TypeScript 7**, **Vite 8**, **Tailwind CSS 4** (`@tailwindcss/vite`), **Zustand 5**, React Router 7 |
-| **UI, Mobile & Motion** | `sf-symbols-lib`, ngữ pháp chuyển động bề mặt đặc Apple 2027 120fps (`motion.ts`), Mobile zero-auto-zoom (`>= 16px`), `react-hot-toast` |
+| **UI, Mobile & Motion** | `sf-symbols-lib`, ngữ pháp chuyển động web theo Apple HIG, tối ưu frame và giảm chuyển động theo hệ thống (`motion.ts`), Mobile zero-auto-zoom (`>= 16px`), `react-hot-toast` |
 | **PDF, OCR, Voice & Tài liệu** | `pdfjs-dist` (trình xem PDF Canvas gốc cho iOS/Mobile & bóc tách PO offline), `tesseract.js` (WASM offline OCR), Web Speech API + `/api/ai/transcribe-audio` (Talk-to-Text), `xlsx-js-style`, `docx-preview`, `jszip`, `dompurify` |
 | **AI đa nhà cung cấp (BYOK)** | **27 nhà cung cấp tích hợp** (`Google Gemini 4 Helium`, `OpenAI`, `Anthropic Claude`, `OpenRouter`, `Groq`, `DeepSeek`, `xAI Grok`, `Qwen`, `Moonshot`, `SiliconFlow`, `GitHub Models`, `Replicate`, `Chutes`, `Voyage`...) kèm tự dò vùng Global/CN + **Endpoint tùy chỉnh** (HTTPS công khai chống SSRF; endpoint loopback chỉ dùng trực tiếp từ môi trường trình duyệt cho phép, production HTTPS hiện chặn HTTP localhost) với dán khóa tự nhận diện `/api/ai/discover-key` |
 | **Backend Stateless Relay** | Vercel Serverless Functions (`api/ai/[action].js`, `api/notifications/[action].js`) & Render Node.js Server (`server/src/`), `nodemailer`, `zod` |
@@ -227,7 +229,7 @@ Buyo/
 │       ├── routes/             # ai.js (Gemini 4 Helium & transcribe-audio), notifications.js (6 Smart Apple Mail templates)
 │       └── __tests__/          # server.test.js (Security, SSRF, MIME, AI & SMTP tests)
 ├── client/                     # Ứng dụng Frontend Pure Webapp/PWA (React 19 + TypeScript 7 + Vite 8 + Tailwind CSS 4)
-│   ├── public/                 # Bộ icon Buyo v4, PWA manifest, sw.js, pdfjs cmaps, OCR WASM & SF Pro
+│   ├── public/                 # Bộ icon Buyo v4, PWA manifest, sw.js, pdfjs cmaps, OCR WASM & Inter Variable (OFL)
 │   └── src/
 │       ├── app/                # Root App, Routes (3-item nav), ThemeSync, LowPowerSync, Toaster HUD
 │       ├── components/

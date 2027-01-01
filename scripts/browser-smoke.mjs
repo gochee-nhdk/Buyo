@@ -140,12 +140,23 @@ async function checkKeyboard(name, size, visibleHeight) {
       if (!panel || !scroll || !last) return null;
       scroll.scrollTop = scroll.scrollHeight;
       const p = panel.getBoundingClientRect(), r = last.getBoundingClientRect();
+      const spatial = panel.getAnimations().some(a => a.effect?.getKeyframes?.().some(k => k.transform && k.transform !== 'none'));
       return { outerTop: outer.top, outerBottom: outer.bottom, panelTop: p.top, panelBottom: p.bottom,
-        actionTop: r.top, actionBottom: r.bottom, scrollHeight: scroll.scrollHeight, clientHeight: scroll.clientHeight };
+        actionTop: r.top, actionBottom: r.bottom, scrollHeight: scroll.scrollHeight, clientHeight: scroll.clientHeight, spatial };
     });
     assert(bounds && bounds.panelTop >= bounds.outerTop - 1 && bounds.panelBottom <= bounds.outerBottom + 1, JSON.stringify(bounds));
     assert(bounds.actionTop >= bounds.outerTop - 1 && bounds.actionBottom <= bounds.outerBottom + 1 && bounds.scrollHeight > bounds.clientHeight, JSON.stringify(bounds));
+    assert.equal(bounds.spatial,false,'Keyboard-constrained panel cannot retain the entrance spatial transform');
     await page.evaluate(height => window.qaViewport(height), size.height);
+    await page.waitForFunction(height=>{
+      const el=[...document.querySelectorAll('[role=dialog]')].at(-1);
+      return el&&Math.abs(el.getBoundingClientRect().height-height)<2;
+    },size.height);
+    const replayed=await dialog.evaluate(el=>{
+      const panel=Array.from(el.children).find(c=>c.getAttribute('tabindex')==='-1');
+      return panel?.getAnimations().some(a=>a.effect?.getKeyframes?.().some(k=>k.transform&&k.transform!=='none'));
+    });
+    assert.equal(replayed,false,'Closing keyboard must not replay modal entrance');
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
     assert.deepEqual(errors, [], `${name}: uncaught browser exception`);
