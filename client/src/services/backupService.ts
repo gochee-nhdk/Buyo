@@ -43,6 +43,7 @@ import {
 } from './autoBackupManager';
 import {
   base64ToBytes,
+  BackupAuthenticationError,
   bytesToBase64,
   cryptoService,
   sha256HexBytes,
@@ -191,6 +192,64 @@ export function rewriteNotesAttachmentIds(notes: QuickNoteItem[], idMap: Map<str
       ...(imagesChanged ? { images: nextImages } : {}),
     };
   });
+}
+
+/** Verify references, not just the checksum of whatever bytes happen to be
+ * present. Inline legacy image IDs are NOT attachment IDs; only explicit
+ * original references and file cards require binary records. */
+type BackupBinaryLinkIssue = { domain: 'attachments' | 'poFiles'; code: 'missing' | 'mismatch'; key: string };
+type BinaryIdentity = { id: string; size: number; hash?: string };
+async function hasExactStoredBinary(record: BinaryIdentity & { blob?: Blob; dataUrl?: string }, expectedHash: string, expectedSize: number): Promise<boolean> {
+  if (record.hash !== expectedHash || record.size !== expectedSize) return false;
+  try {
+    const bytes = record.blob ? await blobToBytes(record.blob) : record.dataUrl ? dataUrlToBytes(record.dataUrl) : undefined;
+    return Boolean(bytes && bytes.byteLength === expectedSize && constantTimeEqual(await sha256HexBytes(bytes), expectedHash));
+  } catch {
+    return false;
+  }
+}
+
+export function collectBackupBinaryLinkIssues(
+  notes: readonly QuickNoteItem[], attachments: readonly BinaryIdentity[],
+  orders: readonly unknown[], poFiles: readonly BinaryIdentity[],
+): BackupBinaryLinkIssue[] {
+  const att = new Map(attachments.map(a => [a.id, a]));
+  const po = new Map(poFiles.map(f => [f.id, f]));
+  const issues: BackupBinaryLinkIssue[] = [];
+  for (const note of notes) {
+    if (typeof note.content === 'string') {
+      for (const match of note.content.matchAll(/\bdata-file-id=(["'])([^"']+)\1/gi)) {
+        if (!att.has(match[2])) issues.push({ domain: 'attachments', code: 'missing', key: note.id + ':file:' + match[2] });
+      }
+    }
+    for (const image of Array.isArray(note.images) ? note.images : []) {
+      if (!image || (!image.originalAttachmentId && image.originalSize === undefined && image.originalSha256 === undefined)) continue;
+      const ref = image.originalAttachmentId;
+      const key = note.id + ':image:' + image.id;
+      if (typeof ref !== 'string' || !ref || !Number.isSafeInteger(image.originalSize) || Number(image.originalSize) < 1 ||
+          typeof image.originalSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(image.originalSha256)) {
+        issues.push({ domain: 'attachments', code: 'mismatch', key });
+        continue;
+      }
+      const record = att.get(ref);
+      if (!record) issues.push({ domain: 'attachments', code: 'missing', key });
+      else if (record.size !== image.originalSize || record.hash !== image.originalSha256) {
+        issues.push({ domain: 'attachments', code: 'mismatch', key });
+      }
+    }
+  }
+  for (const raw of orders) {
+    if (!raw || typeof raw !== 'object') continue;
+    const order = raw as Partial<PurchaseOrderRecord>;
+    if (order.fileRefId && !po.has(order.fileRefId)) issues.push({ domain: 'poFiles', code: 'missing', key: order.id + ':po:' + order.fileRefId });
+  }
+  return issues;
+}
+
+function binaryLinkError(issues: readonly BackupBinaryLinkIssue[]): string {
+  const imagesOrFiles = issues.filter(issue => issue.domain === 'attachments').length;
+  const poFiles = issues.length - imagesOrFiles;
+  return `Thiếu hoặc không khớp dữ liệu gốc: ${imagesOrFiles} liên kết ảnh/tệp ghi chú, ${poFiles} liên kết chứng từ PO. Không thể xác nhận bản sao lưu đầy đủ. Hãy phục hồi tệp gốc hoặc dùng bản sao lưu đầy đủ còn nguyên vẹn.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -835,6 +894,13 @@ async function buildBackupPayloadInternal(options: {
       : rawPurchaseOrders;
 
   const remappedNotes = rewriteNotesAttachmentIds(allNotes, exportAttachmentIdRemap);
+  const binaryCoverage: NonNullable<FMBackupManifest['binaryCoverage']> = {
+    attachments: options.includeAttachments ? 'complete' : 'omitted',
+    poFiles: options.includePOFiles ? 'complete' : 'omitted',
+  };
+  const linkIssues = collectBackupBinaryLinkIssues(remappedNotes, attachments, purchaseOrders, poFiles)
+    .filter(issue => binaryCoverage[issue.domain] === 'complete');
+  if (linkIssues.length) throw new Error(binaryLinkError(linkIssues));
   const textNotes = remappedNotes.filter((n) => n.noteType !== 'checklist');
   const todoNotes = remappedNotes.filter((n) => n.noteType === 'checklist');
 
@@ -862,6 +928,8 @@ async function buildBackupPayloadInternal(options: {
     customNoteTemplates,
     rawPOFolders
   );
+
+  manifest.binaryCoverage = binaryCoverage;
 
   const payload: FMBackupPayload = {
     links,
@@ -986,9 +1054,8 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<Back
     const encSuffix = backupFile.header.encrypted ? '_Encrypted' : '';
     const filename = `Buyo_Backup_${dateStr}${encSuffix}${BACKUP_FILE_EXT}`;
     const result = await saveOrDownloadFile({ blob, filename, mimeType: BACKUP_MIME });
-    if (result.saved) {
-      recordBackupTimestamp();
-    }
+    if (!result.saved) throw new Error('Chưa lưu được tệp sao lưu. Dữ liệu cục bộ vẫn giữ nguyên.');
+    recordBackupTimestamp();
     return {
       filename,
       bytes: blob.size,
@@ -1305,6 +1372,28 @@ function verifyCurrentBackupRecords(payload: FMBackupPayload, header: FMBackupFi
       return `Nhóm ${label} chứa dữ liệu không hợp lệ.`;
     }
   }
+  const coverage = payload.manifest?.binaryCoverage;
+  if (coverage !== undefined) {
+    if (!coverage || !['complete','omitted'].includes(coverage.attachments) || !['complete','omitted'].includes(coverage.poFiles)) {
+      return 'Manifest có phạm vi tệp nhị phân không hợp lệ.';
+    }
+    if ((coverage.attachments === 'omitted' && payload.attachments.length > 0) ||
+        (coverage.poFiles === 'omitted' && (payload.poFiles?.length ?? 0) > 0)) {
+      return 'Manifest xung đột: khai báo bỏ tệp nhị phân nhưng lại chứa dữ liệu tệp.';
+    }
+    for (const domain of ['attachments','poFiles'] as const) {
+      if (coverage[domain] !== 'complete') continue;
+      const records = domain === 'attachments' ? payload.attachments : payload.poFiles ?? [];
+      if (records.some(record => typeof record.id !== 'string' || !record.id || !Number.isSafeInteger(record.size) || record.size < 0 ||
+          typeof record.hash !== 'string' || !/^[a-f0-9]{64}$/.test(record.hash)) ||
+          new Set(records.map(record => record.id)).size !== records.length) {
+        return 'Bản sao lưu đầy đủ có định danh, kích thước hoặc SHA-256 tệp nhị phân không hợp lệ.';
+      }
+    }
+    const issues = collectBackupBinaryLinkIssues(payload.notes, payload.attachments, payload.poOrders ?? [], payload.poFiles ?? [])
+      .filter(issue => coverage[issue.domain] === 'complete');
+    if (issues.length) return binaryLinkError(issues);
+  }
   if (payload.attachments.some((file) => typeof file.dataBase64 !== 'string') ||
       payload.poFiles?.some((file) => typeof file.dataBase64 !== 'string')) {
     return 'Tệp đính kèm hoặc tệp PO thiếu dữ liệu nhị phân.';
@@ -1390,6 +1479,7 @@ async function importFullBackup(
     try {
       if (backupFile.header.encrypted) {
         if (!options.passphrase || options.passphrase.trim().length === 0) {
+          result.passphraseRetry = 'required';
           result.errors.push('File sao lưu này đã được mã hóa bảo vệ. Vui lòng nhập mật khẩu để giải mã.');
           return result;
         }
@@ -1403,7 +1493,8 @@ async function importFullBackup(
           const decryptedStr = await cryptoService.decrypt(encPackage, options.passphrase.trim(), aad);
           payload = safeJsonParse<FMBackupPayload>(decryptedStr);
         } catch (decErr: any) {
-          result.errors.push(decErr?.message || 'Mật khẩu giải mã không chính xác.');
+          if (decErr instanceof BackupAuthenticationError) result.passphraseRetry = 'authentication_failed';
+          result.errors.push(decErr?.message || 'Không thể giải mã dữ liệu sao lưu.');
           return result;
         }
       } else {
@@ -1658,14 +1749,33 @@ async function importFullBackup(
       progress('Đang xác thực & chuẩn bị Tệp đính kèm...');
       const importedAttachmentHashes = new Map<string, string>();
       const importAttachmentIdRemap = new Map<string, string>();
-      const protectedOriginalIds = new Set<string>();
-      for (const note of [...existingNotes, ...(Array.isArray(payload.notes) ? payload.notes : [])]) {
-        for (const image of note?.images ?? []) if (image?.originalAttachmentId) protectedOriginalIds.add(image.originalAttachmentId);
+      const incomingAttachmentIds = new Set<string>();
+      // A redacted mirror explicitly has no authority to replace a protected
+      // locked Note or any of its source attachments, regardless of remapping.
+      const protectedRedactedIds = new Set<string>();
+      if (!backupFile.header.encrypted) {
+        for (const note of payload.notes ?? []) {
+          if (note?.isLocked && !note.password && note.content?.trim() === `<p>${LOCKED_NOTE_BACKUP_PLACEHOLDER}</p>`) {
+            const retained = existingNotes.find(existing => existing.id === note.id);
+            if (retained) for (const id of extractAttachmentIdsFromNote(retained)) protectedRedactedIds.add(id);
+          }
+        }
       }
       for (const att of Array.isArray(payload.attachments) ? payload.attachments : []) {
         if (!att || typeof att !== 'object' || typeof att.dataBase64 !== 'string') continue;
+        if (att.id && incomingAttachmentIds.has(att.id)) throw new Error('Bản sao lưu chứa định danh tệp đính kèm trùng nhau.');
+        if (att.id) incomingAttachmentIds.add(att.id);
         const rawBytes = base64ToBytes(att.dataBase64);
         const rawHash = await sha256HexBytes(rawBytes);
+        if (payload.manifest?.binaryCoverage?.attachments === 'complete' && rawBytes.byteLength !== att.size) {
+          throw new Error('Kích thước tệp đính kèm không khớp manifest.');
+        }
+        if (att.id && protectedRedactedIds.has(att.id)) {
+          const old = existingAttachments.find(record => record.id === att.id);
+          if (old && !(await hasExactStoredBinary(old,rawHash,rawBytes.byteLength))) {
+            throw new Error('Bản sao lưu có xung đột tệp gốc của ghi chú khóa đã che nội dung.');
+          }
+        }
 
         // Verify per-blob hash when supplied in backup (strict raw-bytes on v1.3; accept legacy b64-hash on v1.0-v1.2)
         if (typeof att.hash === 'string' && SHA256_HEX_RE.test(att.hash)) {
@@ -1696,9 +1806,9 @@ async function importFullBackup(
         if (!isReplaceMode) {
           const dup = existingAttachmentsList.find((e) => e.id === att.id || (e.hash && e.hash === rawHash));
           if (dup) {
-            // Existing image originals are immutable; an ID collision never
-            // overwrites their bytes (even in overwrite or skip merge modes).
-            if ((protectedOriginalIds.has(dup.id) || protectedOriginalIds.has(targetAttachmentId)) && dup.hash !== rawHash) {
+            // An ID collision is not a content collision. Preserve prior bytes
+            // even in overwrite/skip modes, remapping the incoming references.
+            if (!(await hasExactStoredBinary(dup, rawHash, rawBytes.byteLength))) {
               targetAttachmentId = mintId('att');
             } else if (conflictStrategy === 'skip') {
               if (dup.hash && dup.hash === rawHash && att.id && att.id !== dup.id) {
@@ -1888,13 +1998,19 @@ async function importFullBackup(
       const backupHasPOFiles = incomingPOFiles.length > 0;
       const importedPoFileHashes = new Map<string, string>();
       const importPoFileIdRemap = new Map<string, string>();
+      const incomingPoFileIds = new Set<string>();
 
       if (backupHasPOFiles) {
         progress('Đang xác thực & chuẩn bị Tệp gốc PO (PDF/Ảnh)...');
         for (const pf of incomingPOFiles) {
           if (!pf || typeof pf !== 'object' || typeof pf.dataBase64 !== 'string') continue;
+          if (pf.id && incomingPoFileIds.has(pf.id)) throw new Error('Bản sao lưu chứa định danh tệp PO trùng nhau.');
+          if (pf.id) incomingPoFileIds.add(pf.id);
           const rawBytes = base64ToBytes(pf.dataBase64);
           const rawHash = await sha256HexBytes(rawBytes);
+          if (payload.manifest?.binaryCoverage?.poFiles === 'complete' && rawBytes.byteLength !== pf.size) {
+            throw new Error('Kích thước tệp PO gốc không khớp manifest.');
+          }
 
           if (typeof pf.hash === 'string' && SHA256_HEX_RE.test(pf.hash)) {
             if (!constantTimeEqual(rawHash.toLowerCase(), pf.hash.toLowerCase())) {
@@ -1915,7 +2031,9 @@ async function importFullBackup(
           if (!isReplaceMode) {
             const dup = existingPOFilesList.find((e) => e.id === pf.id || (e.hash && e.hash === rawHash));
             if (dup) {
-              if (conflictStrategy === 'skip') {
+              if (!(await hasExactStoredBinary(dup, rawHash, rawBytes.byteLength))) {
+                targetPoFileId = mintId('pofile');
+              } else if (conflictStrategy === 'skip') {
                 if (dup.hash && dup.hash === rawHash && pf.id && pf.id !== dup.id) {
                   importPoFileIdRemap.set(pf.id, dup.id);
                 }
@@ -1923,7 +2041,7 @@ async function importFullBackup(
                 result.skipped++;
                 continue;
               }
-              if (conflictStrategy === 'overwrite' || (dup.hash && dup.hash === rawHash)) {
+              else if (conflictStrategy === 'overwrite' || (dup.hash && dup.hash === rawHash)) {
                 targetPoFileId = dup.id;
               } else {
                 targetPoFileId = mintId('pofile');
@@ -2130,6 +2248,44 @@ async function importFullBackup(
             stagedPOFiles.delete(pfId);
           }
         }
+      }
+
+      const initialLinkIssues = new Set(collectBackupBinaryLinkIssues(existingNotes, existingAttachments, existingPOs, existingPOFiles)
+        .map(issue => issue.domain + ':' + issue.code + ':' + issue.key));
+      const stagedLinkIssues = collectBackupBinaryLinkIssues([...stagedNotes.values()], [...stagedAttachments.values()], [...stagedPOs.values()], [...stagedPOFiles.values()]);
+      // Imported blobs have already been verified while decoding. Existing
+      // local blobs used for omitted/legacy backups must be verified against
+      // original-image links before claiming a complete restore.
+      const verifiedOriginals = new Map<string, boolean>();
+      for (const note of stagedNotes.values()) {
+        for (const image of Array.isArray(note.images) ? note.images : []) {
+          if (!image?.originalAttachmentId || !image.originalSha256 || !image.originalSize) continue;
+          const record = stagedAttachments.get(image.originalAttachmentId);
+          if (!record) continue;
+          const key = image.originalAttachmentId + ':' + image.originalSha256 + ':' + image.originalSize;
+          let valid = verifiedOriginals.get(key);
+          if (valid === undefined) {
+            valid = await hasExactStoredBinary(record, image.originalSha256, image.originalSize);
+            verifiedOriginals.set(key, valid);
+          }
+          if (!valid && !stagedLinkIssues.some(issue => issue.domain === 'attachments' && issue.key === note.id + ':image:' + image.id)) {
+            stagedLinkIssues.push({domain:'attachments', code:'mismatch', key:note.id + ':image:' + image.id});
+          }
+        }
+      }
+      const newLinkIssues = stagedLinkIssues.filter(issue => !initialLinkIssues.has(issue.domain + ':' + issue.code + ':' + issue.key));
+      const strictLinkIssues = newLinkIssues.filter(issue => payload.manifest?.binaryCoverage?.[issue.domain] === 'complete');
+      if (strictLinkIssues.length) throw new Error(binaryLinkError(strictLinkIssues));
+      const unavailableIncomingPO = (payload.poOrders ?? []).filter(raw => {
+        if (!raw || typeof raw !== 'object') return false;
+        const order = raw as Partial<PurchaseOrderRecord>;
+        return Boolean(order.fileRefId && !stagedPOFiles.has(importPoFileIdRemap.get(order.fileRefId) || order.fileRefId));
+      }).length;
+      // Lightweight / legacy backups may intentionally omit binaries. They
+      // can still restore metadata, but not claim full binary verification.
+      const incompleteBinaryRestore = stagedLinkIssues.length > 0 || unavailableIncomingPO > 0;
+      if (incompleteBinaryRestore) {
+        result.warnings?.push('Một số ảnh/tệp gốc hoặc chứng từ PO chưa có trong thiết bị. Đã phục hồi dữ liệu có thể đọc; chưa thể xác nhận toàn bộ tệp nhị phân. Hãy dùng bản sao lưu đầy đủ để khôi phục nguồn.');
       }
 
       // Legacy backups containing `scannedDocs` / `scannedPages` are ignored safely (stores removed in DB v9).
@@ -2359,7 +2515,7 @@ async function importFullBackup(
       });
       notifyCrossTabStorageChange(['all']);
 
-      result.verified = true;
+      result.verified = !incompleteBinaryRestore;
       result.recoveryStatus = undefined;
       result.success =
         result.errors.length === 0 ||
