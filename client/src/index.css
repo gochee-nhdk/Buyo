@@ -1909,28 +1909,10 @@
   }
 }
 
-@keyframes applePanelRevealExit {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, -4px, 0) scale3d(0.992, 0.992, 1);
-  }
-}
-
 .apple-panel-reveal-enter {
   transform-origin: top center;
   animation: applePanelRevealEnter var(--motion-duration-popover) var(--motion-ease-spring) both;
   backface-visibility: hidden;
-}
-
-.apple-panel-reveal-exit {
-  transform-origin: top center;
-  animation: applePanelRevealExit var(--motion-duration-exit) var(--motion-ease-exit) forwards;
-  backface-visibility: hidden;
-  pointer-events: none;
 }
 
 /* Unify tailwindcss-animate .animate-in with Apple 2027 60-120fps spring timing in Tailwind v4 */

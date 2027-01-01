@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { measureInitialAssets } from './initial-assets.mjs';
+import { measureInitialAssets, exceedsKiBBudget } from './initial-assets.mjs';
 
 test('initial bundle measurement counts distinct local JS and CSS, not lazy assets or external fonts', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'buyo-assets-'));
@@ -24,4 +24,10 @@ test('initial bundle measurement counts distinct local JS and CSS, not lazy asse
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('bundle limit rejects even one byte over 60 KiB, without display rounding', () => {
+  assert.equal(exceedsKiBBudget(60 * 1024 - 1, 60), false);
+  assert.equal(exceedsKiBBudget(60 * 1024, 60), false);
+  assert.equal(exceedsKiBBudget(60 * 1024 + 1, 60), true);
 });

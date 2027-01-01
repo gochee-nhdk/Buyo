@@ -114,6 +114,7 @@ export default {
         'shell-overlay': '9980',
         'quick-note-backdrop': '9989',
         'quick-note': '9990',
+        'quick-note-selection': '9991',
         'drawer': '9995',
         'spotlight': '10000',
         'quick-note-submodal': '10002',

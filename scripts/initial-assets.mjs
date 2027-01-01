@@ -13,3 +13,6 @@ export function measureInitialAssets(distDir) {
   });
   return { assets, gzipBytes: assets.reduce((sum, asset) => sum + asset.gzipBytes, 0), rawBytes: assets.reduce((sum, asset) => sum + asset.rawBytes, 0) };
 }
+
+/** Compare byte-exact gzip size, never its rounded display value. */
+export const exceedsKiBBudget = (bytes, budgetKiB) => bytes > budgetKiB * 1024;

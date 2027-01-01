@@ -835,7 +835,6 @@ export const QuickNoteWindow: React.FC = () => {
   const editorHydration = useRef(new NoteEditorHydrationCache());
   const editorDomCache = useRef(new NoteEditorDomCache());
   const creatingNewNoteRef = useRef(false);
-  const pendingModeCreateRef = useRef(new Set<'note' | 'checklist'>());
   const lastEditorRangeRef = useRef<Range | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1078,6 +1077,41 @@ export const QuickNoteWindow: React.FC = () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [showFloatingAiMenu]);
+  // The floating toolbar belongs to an active note selection, not to the
+  // global picker layer. Suppress it before a child surface can mount, and
+  // stop selection/resize callbacks from recreating a stale portal.
+  const selectionToolbarBlocked = Boolean(
+    showCameraModal || imagePickerPresence.shouldRender || lightboxPresence.shouldRender ||
+    isEditingImage || filePreviewModal || showReminderModal || todoReminderTarget ||
+    showLockConfigModal || showLockRemoveModal || showCustomTemplateModal ||
+    noteToDelete || showSmtpConfig || showTemplatesMenu || showZaloMenu ||
+    (showSidebar && isMobileScreen && !isCompactWindow)
+  );
+  const selectionToolbarBlockedRef = useRef(selectionToolbarBlocked);
+  selectionToolbarBlockedRef.current = selectionToolbarBlocked;
+  useLayoutEffect(() => {
+    if (!selectionToolbarBlocked) return;
+    setSelectionState(null);
+    setToolbarCoords(null);
+    setShowFloatingAiMenu(false);
+    setShowFloatingColorMenu(false);
+    if (!writingToolLoadingRef.current && !aiDraftRef.current) setSelectionBounds(null);
+    const editor = editorRef.current;
+    if (!editor) return;
+    const selection = window.getSelection();
+    if (selection?.rangeCount && !selection.isCollapsed &&
+        editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)) {
+      // Keep the insertion point at the end of the selected text, never
+      // replace a paragraph just because the user opened the camera.
+      const range = selection.getRangeAt(0).cloneRange();
+      range.collapse(false);
+      lastEditorRangeRef.current = range;
+      selection.removeAllRanges();
+    } else if (lastEditorRangeRef.current && editor.contains(lastEditorRangeRef.current.commonAncestorContainer)) {
+      lastEditorRangeRef.current.collapse(false);
+    }
+  }, [selectionToolbarBlocked]);
+
   const [mathAnimatedRowIndex, setMathAnimatedRowIndex] = useState<number | null>(null);
 
   // Auto-close Text Color pickers & Smart Entity popover on outside click or Escape
@@ -2057,19 +2091,12 @@ export const QuickNoteWindow: React.FC = () => {
     if (targetId) {
       selectNote(targetId);
     } else {
-      // Creating a missing mode is asynchronous; keep it independent of the
-      // old record and let the normal selection effect hydrate the new ID.
+      // A missing in-memory compartment may already exist on disk while
+      // startup hydration is pending. Share the authoritative open path and
+      // its latest-intent/cross-tab creation guard, rather than creating a
+      // second default here. Reversing mode cancels the pending open intent.
       activeNoteIdRef.current = null;
-      if (pendingModeCreateRef.current.has(targetMode)) return;
-      pendingModeCreateRef.current.add(targetMode);
-      try {
-        const created = await createNote(targetMode, undefined, undefined, false);
-        if (useNoteStore.getState().isOpen && modeIntentRef.current === (isTargetChecklist ? 'checklist' : 'text')) selectNote(created.id);
-      } catch {
-        toast.error('Chưa tạo được ghi chú. Bạn có thể thử lại.');
-      } finally {
-        pendingModeCreateRef.current.delete(targetMode);
-      }
+      useNoteStore.getState().openNote(undefined, modeIntentRef.current);
     }
   };
 
@@ -2239,7 +2266,15 @@ export const QuickNoteWindow: React.FC = () => {
 
 
   const handleEditorSelect = useCallback(() => {
-    if (!editorRef.current || !canvasRef.current) return;
+    if (selectionToolbarBlockedRef.current || !editorRef.current || !canvasRef.current) return;
+    // A document selection can survive focus moving into a modal. Never
+    // resurrect the formatting portal for an inactive editor.
+    const focused = document.activeElement;
+    if (!editorRef.current.contains(focused) && !floatingSelectionToolbarRef.current?.contains(focused)) {
+      setSelectionState(null); setToolbarCoords(null);
+      setShowFloatingAiMenu(false); setShowFloatingColorMenu(false);
+      return;
+    }
     const sel = window.getSelection();
     const isInsideEditor = Boolean(
       sel && sel.rangeCount > 0 && sel.anchorNode && sel.focusNode && editorRef.current.contains(sel.anchorNode) && editorRef.current.contains(sel.focusNode)
@@ -2334,7 +2369,7 @@ export const QuickNoteWindow: React.FC = () => {
   // Recompute once per frame, including editor-only resize/scroll and mobile
   // visualViewport movement; never use a stale document Range as a fixed anchor.
   useEffect(() => {
-    if (!isOpen || isWindowClosing || editorMode !== 'text' || isNoteLocked || isDraggingCompact || isResizing) return;
+    if (!isOpen || isWindowClosing || editorMode !== 'text' || isNoteLocked || isDraggingCompact || isResizing || selectionToolbarBlocked) return;
     let frame: number | null = null;
     const handleReposition = (event?: Event) => {
       if (event?.target instanceof Node && floatingSelectionToolbarRef.current?.contains(event.target)) return;
@@ -2345,6 +2380,7 @@ export const QuickNoteWindow: React.FC = () => {
     if (editorRef.current) observer?.observe(editorRef.current);
     if (windowRef.current) observer?.observe(windowRef.current);
     document.addEventListener('selectionchange', handleReposition);
+    document.addEventListener('focusin', handleReposition);
     window.addEventListener('scroll', handleReposition, { capture: true, passive: true });
     window.addEventListener('resize', handleReposition, { passive: true });
     const vv = window.visualViewport;
@@ -2354,12 +2390,13 @@ export const QuickNoteWindow: React.FC = () => {
       if (frame !== null) window.cancelAnimationFrame(frame);
       observer?.disconnect();
       document.removeEventListener('selectionchange', handleReposition);
+      document.removeEventListener('focusin', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
       window.removeEventListener('resize', handleReposition);
       vv?.removeEventListener('scroll', handleReposition);
       vv?.removeEventListener('resize', handleReposition);
     };
-  }, [isOpen, isWindowClosing, editorMode, isNoteLocked, isDraggingCompact, isResizing, activeNoteId, handleEditorSelect]);
+  }, [isOpen, isWindowClosing, editorMode, isNoteLocked, isDraggingCompact, isResizing, activeNoteId, selectionToolbarBlocked, handleEditorSelect]);
 
 
 
@@ -6531,7 +6568,7 @@ export const QuickNoteWindow: React.FC = () => {
                   )}
 
                   {/* ──────────────── Apple Liquid Glass Floating Selection Toolbar (Portal Viewport-Fixed Above Selection) ──────────────── */}
-                  {isOpen && !isWindowClosing && selectionState && toolbarCoords && !isNoteLocked && !isDraggingCompact && !isResizing && !writingToolLoading && !aiDraft && typeof document !== 'undefined' && createPortal(
+                  {isOpen && !isWindowClosing && selectionState && toolbarCoords && !isNoteLocked && !isDraggingCompact && !isResizing && !selectionToolbarBlocked && !writingToolLoading && !aiDraft && typeof document !== 'undefined' && createPortal(
                     <div
                       ref={floatingSelectionToolbarRef}
                       role="toolbar"
@@ -6544,7 +6581,7 @@ export const QuickNoteWindow: React.FC = () => {
                         height: `${toolbarCoords.height}px`,
                         transform: 'translateX(-50%)',
                       }}
-                      className="fixed z-picker flex flex-wrap justify-center content-center items-center gap-1 p-1 rounded-[20px] bg-white dark:bg-[#1c1c1e] shadow-[0_20px_50px_rgba(0,0,0,0.22),inset_0_1px_1.5px_rgba(255,255,255,0.95)] select-none apple-floating-toolbar-enter"
+                      className="fixed z-quick-note-selection flex flex-wrap justify-center content-center items-center gap-1 p-1 rounded-[20px] bg-white dark:bg-[#1c1c1e] shadow-[0_20px_50px_rgba(0,0,0,0.22),inset_0_1px_1.5px_rgba(255,255,255,0.95)] select-none apple-floating-toolbar-enter"
                     >
                       {/* Basic Typography Formatting Buttons */}
                       <div className="flex items-center gap-0.5 pr-1 border-r border-black/[0.08] dark:border-white/10">

@@ -768,9 +768,11 @@ async function runTests() {
   );
   assert(
     quickNoteSrc.includes('createPortal(') &&
-      quickNoteSrc.includes('fixed z-picker flex flex-wrap justify-center') &&
+      quickNoteSrc.includes('fixed z-quick-note-selection flex flex-wrap justify-center') &&
+      quickNoteSrc.includes('!selectionToolbarBlocked &&') &&
+      quickNoteSrc.includes('selectionToolbarBlockedRef.current') &&
       quickNoteSrc.includes('computeSelectionToolbarGeometry(editorRect, noteRect, viewportRect, selectedLines)'),
-    '13.1: Floating Selection Toolbar renders via createPortal with viewport-fixed coordinates preferring above selection'
+    '13.1: Floating Selection Toolbar uses note-scoped z layer, modal suppression and viewport-fixed geometry'
   );
   assert(
     quickNoteSrc.includes('entitiesStripRef') &&
