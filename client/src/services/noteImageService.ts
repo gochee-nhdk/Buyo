@@ -39,9 +39,9 @@ export const fileToDataUrl = (file: File | Blob): Promise<string> => {
   });
 };
 
-const FOUR_K_EDGE_THRESHOLD = 3840; // Preserve original quality for all images below 4K (< 3840px)
-const FULL_HD_PLUS_TARGET_EDGE = 2560; // Compress 4K+ images cleanly to FullHD+ (2560px)
-const ORIGINAL_PASSTHROUGH_MAX_BYTES = 15 * 1024 * 1024; // 15 MB safe cap for IndexedDB storage
+export const NOTE_PREVIEW_LONG_EDGE = 1280;
+export const NOTE_PREVIEW_SHORT_EDGE = 720;
+const ORIGINAL_PASSTHROUGH_MAX_BYTES = 1_500_000; // Small, already-HD originals need no duplicate Blob
 
 /**
  * Estimate decoded byte size from a base64 data URL accurately regardless of MIME header length.
@@ -102,10 +102,10 @@ export class InlineImageUnsupportedError extends Error {
  */
 export const compressImageFile = async (
   file: File | Blob,
-  maxWidth = FULL_HD_PLUS_TARGET_EDGE,
-  maxHeight = FULL_HD_PLUS_TARGET_EDGE,
-  quality = 0.96
-): Promise<{ dataUrl: string; size: number }> => {
+  maxWidth?: number,
+  maxHeight?: number,
+  quality = 0.90
+): Promise<{ dataUrl: string; size: number; originalPreserved: boolean }> => {
   if (!file.size) throw new InlineImageUnsupportedError();
   const header = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
   const signature = sniffSafeRasterMime(header);
@@ -118,15 +118,15 @@ export const compressImageFile = async (
   // A known raster signature allows an exact-byte passthrough only after
   // successful decoding; a MIME mismatch must not produce a broken src.
   const source = signature && file.type !== signature ? new Blob([file], { type: signature }) : file;
-  const isCustomSmallTarget = maxWidth < FULL_HD_PLUS_TARGET_EDGE || maxHeight < FULL_HD_PLUS_TARGET_EDGE;
   const processDecoded = async (image: CanvasImageSource, width: number, height: number) => {
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) throw new InlineImageUnsupportedError();
-    const isBelow4K = width < FOUR_K_EDGE_THRESHOLD && height < FOUR_K_EDGE_THRESHOLD;
-    if (signature && !isCustomSmallTarget && isBelow4K && source.size <= ORIGINAL_PASSTHROUGH_MAX_BYTES) {
-      return { dataUrl: await fileToDataUrl(source), size: source.size };
+    const targetWidth = maxWidth ?? (width >= height ? NOTE_PREVIEW_LONG_EDGE : NOTE_PREVIEW_SHORT_EDGE);
+    const targetHeight = maxHeight ?? (width >= height ? NOTE_PREVIEW_SHORT_EDGE : NOTE_PREVIEW_LONG_EDGE);
+    if (signature && width <= targetWidth && height <= targetHeight && source.size <= ORIGINAL_PASSTHROUGH_MAX_BYTES) {
+      return { dataUrl: await fileToDataUrl(source), size: source.size, originalPreserved: true };
     }
-    if (width > maxWidth || height > maxHeight) {
-      const scale = Math.min(maxWidth / width, maxHeight / height);
+    if (width > targetWidth || height > targetHeight) {
+      const scale = Math.min(targetWidth / width, targetHeight / height);
       width = Math.max(1, Math.round(width * scale));
       height = Math.max(1, Math.round(height * scale));
     }
@@ -139,9 +139,12 @@ export const compressImageFile = async (
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(image, 0, 0, width, height);
-      const { dataUrl } = encodeCanvasHD(canvas, quality);
-      if (!/^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/]/.test(dataUrl)) throw new InlineImageUnsupportedError();
-      return { dataUrl, size: estimateDataUrlBytes(dataUrl, source.size) };
+      // Async encoding avoids blocking the main thread with a synchronous
+      // full-resolution base64 encode. WebP preserves alpha; browsers without
+      // its encoder return PNG rather than silently dropping transparency.
+      const preview = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+      if (!preview?.size || !/^image\/(?:png|webp|jpeg)$/.test(preview.type)) throw new InlineImageUnsupportedError();
+      return { dataUrl: await fileToDataUrl(preview), size: preview.size, originalPreserved: false };
     } finally {
       canvas.width = 0;
       canvas.height = 0;

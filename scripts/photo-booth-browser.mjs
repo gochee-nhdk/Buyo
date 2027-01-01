@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import net from 'node:net';
 import path from 'node:path';
+import {readFile} from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 const root=path.resolve(import.meta.dirname,'..');
 let origin=process.env.BUYO_URL,server,browser;
@@ -29,7 +30,7 @@ async function waitServer(){
   throw Error('Local preview unreachable');
 }
 async function checkStudio({size,touch,choice,count,frame,film,restyle,restyleCount,cancel,recover=false}){
-  const context=await browser.newContext({viewport:size,isMobile:touch,hasTouch:touch,deviceScaleFactor:1,permissions:['camera'],serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:size,isMobile:touch,hasTouch:touch,deviceScaleFactor:1,permissions:['camera'],serviceWorkers:'block',acceptDownloads:true});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
@@ -225,17 +226,43 @@ async function checkStudio({size,touch,choice,count,frame,film,restyle,restyleCo
       for(let i=0;i<px.length;i+=4)spread+=Math.max(px[i],px[i+1],px[i+2])-Math.min(px[i],px[i+1],px[i+2]);
       return {width:img.naturalWidth,height:img.naturalHeight,spread:spread/400};
     },restyle);
-    assert(saved.width>=changed.width&&saved.height>=changed.height&&saved.width*saved.height<=10000000,JSON.stringify(saved));
-    assert(saved.spread<12,'Saved photo must contain the selected Noir look: '+JSON.stringify(saved));
+    assert(Math.max(saved.width,saved.height)<=1280&&Math.min(saved.width,saved.height)<=720,'Note inline display must stay HD: '+JSON.stringify(saved));
+    assert(saved.spread<12,'Saved preview must contain the selected Noir look: '+JSON.stringify(saved));
+    // The rendered Note is intentionally lightweight. Verify the actual original
+    // via the user's download action instead of treating preview pixels as export.
+    await image.click();
+    const lightbox=page.getByRole('dialog',{name:'Xem ảnh chi tiết'});
+    await lightbox.waitFor();
+    const [download]=await Promise.all([page.waitForEvent('download'),lightbox.getByRole('button',{name:'Tải ảnh về máy'}).click()]);
+    const originalBytes=await readFile(await download.path());
+    const original=await page.evaluate(async({b64,layoutLabel})=>{
+      const binary=atob(b64),bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0));
+      const bmp=await createImageBitmap(new Blob([bytes],{type:'image/jpeg'}));
+      try{
+        const canvas=document.createElement('canvas');canvas.width=20;canvas.height=20;
+        const ctx=canvas.getContext('2d');const cx=layoutLabel==='4 ảnh dọc'?bmp.width/2:bmp.width/6;
+        const cy=layoutLabel==='4 ảnh dọc'?bmp.height/8:layoutLabel==='3 ảnh ngang'?bmp.height/2:bmp.height/4;
+        const span=Math.max(12,Math.min(bmp.width,bmp.height)*.035);
+        ctx.drawImage(bmp,cx-span/2,cy-span/2,span,span,0,0,20,20);
+        const px=ctx.getImageData(0,0,20,20).data;let spread=0;
+        for(let i=0;i<px.length;i+=4)spread+=Math.max(px[i],px[i+1],px[i+2])-Math.min(px[i],px[i+1],px[i+2]);
+        return {width:bmp.width,height:bmp.height,spread:spread/400};
+      }finally{bmp.close();}
+    },{b64:originalBytes.toString('base64'),layoutLabel:restyle});
+    assert(original.width>=saved.width&&original.height>=saved.height&&original.width*original.height<=10000000&&Math.max(original.width,original.height)<=3839,JSON.stringify({saved,original}));
+    assert(original.spread<12,'Downloaded full-quality photo must contain the selected Noir look: '+JSON.stringify(original));
+    assert(original.width>=changed.width&&original.height>=changed.height,'Full export must be at least as detailed as the review: '+JSON.stringify({original,changed}));
+    await lightbox.getByRole('button',{name:'Đóng xem ảnh'}).click();
+    console.log('PASS HD preview / full-quality original download',JSON.stringify({saved,original,bytes:originalBytes.length}));
     await page.reload({waitUntil:'domcontentloaded'});
     await page.getByRole('button',{name:'Mở hoặc đóng Ghi chú'}).click({timeout:30000});
     await page.locator('[data-image-id]').first().waitFor({timeout:20000});
     assert.deepEqual(errors,[]);
-    console.log(`PASS ${size.width}×${size.height}: ${count} fresh frames, ${initial.width}×${initial.height} → ${changed.width}×${changed.height}, worker tiles only on Save, preview click-to-frame ${JSON.stringify(latencies)}ms, final ${saved.width}×${saved.height}, cancel/persistence, no JS error`);
+    console.log(`PASS ${size.width}×${size.height}: ${count} fresh frames, ${initial.width}×${initial.height} → ${changed.width}×${changed.height}, worker tiles only on Save, preview click-to-frame ${JSON.stringify(latencies)}ms, HD ${saved.width}×${saved.height}, downloaded ${original.width}×${original.height}, cancel/persistence, no JS error`);
   }finally{await context.close();}
 }
 async function checkCameraMode(){
-  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,permissions:['camera'],serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,permissions:['camera'],serviceWorkers:'block',acceptDownloads:true});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());

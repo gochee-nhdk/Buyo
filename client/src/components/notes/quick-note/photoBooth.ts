@@ -135,15 +135,18 @@ export function boothLayout(frames: CameraSize[], design: BoothDesign = DEFAULT_
 export { polishPortrait } from './photoBoothPixels';
 
 type PixelResponse={buffer:ArrayBuffer;changed:boolean;sharpened:boolean;denoised:boolean};
-function runPixelWorker(worker:Worker, data:ImageData, options:BoothPixelOptions, signal:AbortSignal):Promise<PixelResponse>{
+function runPixelWorker(worker:Worker, data:ImageData|Blob, options:BoothPixelOptions, signal:AbortSignal):Promise<PixelResponse>{
   const response=new Promise<PixelResponse>((resolve,reject)=>{
     const cleanup=()=>{worker.removeEventListener('message',onMessage);worker.removeEventListener('error',onError);signal.removeEventListener('abort',onAbort);};
-    const onMessage=(event:MessageEvent)=>{cleanup();const value=event.data;if(value?.error||!(value?.buffer instanceof ArrayBuffer))reject(new Error('Photo Booth pixel worker failed'));else resolve(value);};
+    const onMessage=(event:MessageEvent)=>{cleanup();const value=event.data;if(value?.error||!(value?.buffer instanceof ArrayBuffer)||value.buffer.byteLength!==options.width*options.height*4)reject(new Error('Photo Booth pixel worker failed'));else resolve(value);};
     const onError=()=>{cleanup();reject(new Error('Photo Booth pixel worker error'));};
     const onAbort=()=>{cleanup();reject(cancelled());};
     if(signal.aborted){onAbort();return;}
     worker.addEventListener('message',onMessage,{once:true});worker.addEventListener('error',onError,{once:true});signal.addEventListener('abort',onAbort,{once:true});
-    try{const buffer=data.data.buffer as ArrayBuffer;worker.postMessage({buffer,options},[buffer]);}catch(error){cleanup();reject(error);}
+    try{
+      if(data instanceof Blob)worker.postMessage({blob:data,options});
+      else{const buffer=data.data.buffer as ArrayBuffer;worker.postMessage({buffer,options},[buffer]);}
+    }catch(error){cleanup();reject(error);}
   });
   return boothBounded(response,signal,12000);
 }
@@ -175,7 +178,7 @@ export async function composePhotoBooth(frames: CameraCaptureResult[], signal: A
   const canvas = document.createElement('canvas');
   canvas.width = layout.width; canvas.height = layout.height;
   let pixelWorker:Worker|null=null;
-  let workerAttempted=false;
+  let workerAttempted=false,workerDecode=typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function';
   try {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Photo Booth canvas unavailable');
@@ -185,26 +188,44 @@ export async function composePhotoBooth(frames: CameraCaptureResult[], signal: A
     let denoised=false;
     for (let i = 0; i < frames.length; i++) {
       check(signal);
+      const cell=layout.cells[i];
+      const rect = getContainedCameraRect(frames[i], cell);
+      if (!rect) throw new Error('Invalid Photo Booth image geometry');
+      const x = Math.round(cell.left + rect.left), y = Math.round(cell.top + rect.top);
+      const width = Math.max(1, Math.floor(rect.width)), height = Math.max(1, Math.floor(rect.height));
+      const needsPixels=portrait||design.film!=='natural'||!frames[i].sharpened;
+      const options={width,height,portrait,sharpen:!frames[i].sharpened,film:design.film};
+      if(needsPixels&&!workerAttempted){
+        workerAttempted=true;
+        try{if(typeof Worker==='function'&&typeof ImageData==='function')pixelWorker=new Worker(new URL('./photoBoothPixels.worker.ts',import.meta.url),{type:'module'});}catch{pixelWorker=null;}
+      }
+      if(needsPixels&&pixelWorker&&workerDecode){
+        try{
+          // Decode, resize and retouch the actual output-sized tile entirely
+          // off the UI thread. No main-thread large canvas readback.
+          const result=await runPixelWorker(pixelWorker,frames[i].blob,options,signal);
+          check(signal);
+          ctx.putImageData(new ImageData(new Uint8ClampedArray(result.buffer),width,height),x,y);
+          enhanced ||= result.sharpened;
+          denoised ||= result.denoised;
+          await boothPause(signal,0);
+          continue;
+        }catch{
+          check(signal);
+          // This optional path can fail on browser decoder limitations. Keep
+          // the same original frames and exact color via the bounded fallback.
+          workerDecode=false;pixelWorker.terminate();pixelWorker=null;
+          try{pixelWorker=new Worker(new URL('./photoBoothPixels.worker.ts',import.meta.url),{type:'module'});}catch{/* synchronous fallback */}
+        }
+      }
       const { image, release } = await decodeFrame(frames[i].blob,signal);
       try {
         check(signal);
-        const cell=layout.cells[i];
-        const rect = getContainedCameraRect(frames[i], cell);
-        if (!rect) throw new Error('Invalid Photo Booth image geometry');
-        const x = Math.round(cell.left + rect.left), y = Math.round(cell.top + rect.top);
-        const width = Math.max(1, Math.floor(rect.width)), height = Math.max(1, Math.floor(rect.height));
         ctx.drawImage(image, x, y, width, height);
         // Process actual-sized tiles, not six full-resolution buffers. Apply the
         // exact selected film before the one final export. No generated detail.
-        if (portrait || design.film !== 'natural' || !frames[i].sharpened) {
+        if (needsPixels) {
           try {
-            const options={width,height,portrait,sharpen:!frames[i].sharpened,film:design.film};
-            // Lazy one-worker pipeline; transfer one tile at a time, not all
-            // six photos. The view and cancellation controls remain responsive.
-            if(!workerAttempted){
-              workerAttempted=true;
-              try{if(typeof Worker==='function'&&typeof ImageData==='function')pixelWorker=new Worker(new URL('./photoBoothPixels.worker.ts',import.meta.url),{type:'module'});}catch{pixelWorker=null;}
-            }
             let processed=false;
             if(pixelWorker){
               try{

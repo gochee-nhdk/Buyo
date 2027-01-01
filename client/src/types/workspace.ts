@@ -135,7 +135,10 @@ export type EmailProviderType = 'gmail' | 'outlook' | 'mailto';
 
 export interface NoteImageAttachment {
   id: string;
-  url: string; // Base64 data URL
+  url: string; // Lightweight persisted HD preview as Base64 data URL
+  originalAttachmentId?: string; // Exact immutable Blob in the attachment store, absent for byte-identical previews/legacy notes
+  originalSize?: number; // Original byte count; never used to guess another attachment ID
+  originalSha256?: string; // Integrity binding across backup dedup/remapping
   name?: string;
   size?: number; // Size in bytes
   createdAt: string;

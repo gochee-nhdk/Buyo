@@ -47,7 +47,7 @@ describe('bounded and reusable Photo Booth review',()=>{
   });
 });
 
-type WorkerRequest={id:number;operation:'neutral'|'film';film?:string;width:number;height:number;buffer:ArrayBuffer};
+type WorkerRequest={id:number;operation:'neutral'|'film'|'decode-neutral';film?:string;width:number;height:number;buffer?:ArrayBuffer;blob?:Blob};
 function workerSetup(hold:(req:WorkerRequest)=>boolean=()=>false){
   const posted:WorkerRequest[]=[];let held:undefined|(()=>void);
   const terminate=vi.fn();
@@ -59,7 +59,7 @@ function workerSetup(hold:(req:WorkerRequest)=>boolean=()=>false){
     removeEventListener(name:string,listener:(event:{data:unknown})=>void){this.listeners.get(name)?.delete(listener);}
     postMessage(req:WorkerRequest){
       posted.push(req);
-      const finish=()=>{for(const listener of this.listeners.get('message')??[])listener({data:{id:req.id,buffer:req.buffer}});};
+      const finish=()=>{for(const listener of this.listeners.get('message')??[])listener({data:{id:req.id,buffer:req.buffer??new ArrayBuffer(req.width*req.height*4)}});};
       if(hold(req))held=finish;
       else setTimeout(finish,0);
     }
@@ -187,6 +187,22 @@ describe('progressive sharp review',()=>{
     expect(Math.max(canvas.width,canvas.height)).toBeLessThanOrEqual(1440);expect(canvas.width*canvas.height).toBeLessThanOrEqual(1_450_000);
     expect(mock.posted.reduce((sum,r)=>sum+r.width*r.height,0)).toBeLessThanOrEqual(1_750_000);
     prepared.dispose();
+  });
+
+  it('decodes bounded neutral tiles off-thread in both preview tiers without any UI-thread source decode or readback',async()=>{
+    const {get}=setup();
+    vi.stubGlobal('OffscreenCanvas',class {});
+    vi.stubGlobal('createImageBitmap',vi.fn());
+    const mock=workerSetup();
+    const prepared=await prepareBoothPreviewFrames([frame,frame,frame],new AbortController().signal,false);
+    expect(mock.posted.filter(r=>r.operation==='decode-neutral')).toHaveLength(3);
+    expect(mock.posted.every(r=>r.blob===frame.blob&&r.buffer===undefined)).toBe(true);
+    expect(decodeFrame).not.toHaveBeenCalled();expect(get).not.toHaveBeenCalled();expect(processBoothPixels).not.toHaveBeenCalled();
+    prepared.requestUpgrade('natural');
+    await vi.waitFor(()=>expect(prepared.highFilmTiles('natural')).not.toBeNull(),{timeout:2000});
+    expect(mock.posted.filter(r=>r.operation==='decode-neutral')).toHaveLength(6);
+    expect(decodeFrame).not.toHaveBeenCalled();expect(get).not.toHaveBeenCalled();
+    prepared.dispose();expect(mock.terminate).toHaveBeenCalledOnce();
   });
 
   it('preserves the exact fast preview on devices without a safe worker',async()=>{

@@ -12,6 +12,7 @@ import {
 } from './storage/indexedDb';
 import type {
   POBatchUploadItem,
+  POParseResult,
   POProjectFolder,
   POReminderSettings,
   PurchaseOrderItem,
@@ -25,6 +26,7 @@ import {
   formatISODateVi,
   getVietnamTodayISO,
   normalizeVietnameseDate,
+  PO_ZERO_TOTAL_REVIEW_NOTE,
   reconcilePurchaseOrder,
   sha256HexFromBytes,
   stripPOPrefix,
@@ -179,6 +181,41 @@ async function ensureUniquePONumber(poNumber: string, excludeId?: string): Promi
   const all = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
   if (all.some((record) => record.id !== excludeId && stripPOPrefix(record.poNumber).toUpperCase() === key)) {
     throw new Error('Số PO đã tồn tại. Hãy chỉnh sửa đơn hiện có.');
+  }
+}
+
+/** A filename is only a hint. A missing identity or empty/invalid item table
+ * cannot create a transactional record, even if OCR returned a JSON object. */
+function validateParsedPO(parsed: POParseResult): void {
+  const po = parsed.record;
+  if (!stripPOPrefix(po.poNumber) || !po.items.length ||
+      po.items.some(item => (!item.itemName.trim() && !item.internalCode.trim() && !item.barcode.trim()) ||
+        !Number.isFinite(item.qtyOrdered) || item.qtyOrdered <= 0 ||
+        !Number.isFinite(item.lineTotalBeforeVat) || item.lineTotalBeforeVat < 0) ||
+      !Number.isFinite(po.grandTotal) || po.grandTotal < 0) {
+    const scanHint = po.discrepancyNotes.find(note => note.includes('API Key'));
+    throw new Error(scanHint ||
+      'Không xác định được số PO hoặc dòng hàng hợp lệ trong chứng từ. Không ghi dữ liệu; hãy kiểm tra tệp gốc hoặc tạo PO thủ công.');
+  }
+  if (!parsed.poNumberFromContent) {
+    po.needsReview = true;
+    po.confidence = Math.min(po.confidence, 0.65);
+    po.discrepancyNotes = [...po.discrepancyNotes, 'Số PO lấy từ tên tệp, chưa xác nhận được trong nội dung chứng từ.'];
+  }
+}
+
+function validateRevisedPO(parsed: POParseResult, previous: PurchaseOrderRecord): void {
+  const po = parsed.record;
+  // A low-confidence/truncated revision must never replace an existing valid
+  // record and delete its original attachment. Import only verified revisions;
+  // users can inspect the source and edit the existing record explicitly.
+  const freeOnlyRevision = previous.grandTotal === 0 && po.grandTotal === 0 &&
+    po.items.every(item => item.unitPriceBeforeVat === 0 && item.unitPriceAfterDiscount === 0 && item.lineTotalBeforeVat === 0) &&
+    po.discrepancyNotes.length === 1 && po.discrepancyNotes[0] === PO_ZERO_TOTAL_REVIEW_NOTE;
+  if (!parsed.poNumberFromContent || (po.needsReview && !freeOnlyRevision) ||
+      !po.vendorName.trim() || !normalizeVietnameseDate(po.deliveryDate) ||
+      (previous.documentDate && !normalizeVietnameseDate(po.documentDate))) {
+    throw new Error('Bản PO mới thiếu dữ liệu hoặc cần kiểm tra. Đơn và tệp gốc hiện có được giữ nguyên; hãy kiểm tra chứng từ trước khi nhập lại.');
   }
 }
 
@@ -758,6 +795,7 @@ class POService {
             { buffer, sourceHash }
           );
 
+          validateParsedPO(parsed);
           await enqueueCommit(() => withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
             const currentOrders = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
             const hash = parsed.record.sourceHash;
@@ -787,6 +825,7 @@ class POService {
             }
 
             if (samePo) {
+              validateRevisedPO(parsed, samePo);
               // Re-uploaded revised PO with same PO number -> preserve tracking status if already received
               const receipts = carryPOReceipts(samePo, parsed.record.items);
               const previousFileRefId = samePo.fileRefId;

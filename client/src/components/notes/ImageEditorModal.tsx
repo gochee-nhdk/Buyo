@@ -23,6 +23,7 @@ import {
   SFSparkles,
 } from '@/components/ui/AppleIcon';
 import { downloadImage, copyImageToClipboard } from '@/services/noteImageService';
+import { getNoteImageOriginal } from '@/services/noteImageOriginal';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleSlider } from '@/components/ui/AppleSlider';
 import { motionTokens, useAppleTabSpring, useReducedMotion } from '@/lib/motion';
@@ -608,9 +609,17 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   useEffect(() => {
     if (!isOpen || !image.url) {
       imageCacheRef.current.clear();
+      imageElementRef.current = null;
+      originalImageUrlRef.current = '';
+      currentImageUrlRef.current = '';
+      setHistory([]);
+      setImgLoaded(false);
       return;
     }
 
+    // Full originals load asynchronously; a user pressing Save during loading
+    // must never export the previous photo still held by the mounted modal.
+    imageElementRef.current = null;
     clearInlineExit();
     savedRef.current = false;
     setImgLoaded(false);
@@ -633,11 +642,13 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     liveCropBoxRef.current = null;
     setCropAspectRatio(null);
     setActiveTool('select');
-    originalImageUrlRef.current = image.url;
-    currentImageUrlRef.current = image.url;
+    originalImageUrlRef.current = '';
+    currentImageUrlRef.current = '';
     imageCacheRef.current.clear();
 
     let cancelled = false;
+    let sourceUrl = image.url;
+    let originalObjectUrl: string | null = null;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
@@ -650,12 +661,12 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       if (cancelled) return;
       const initSize = { w: img.naturalWidth || 800, h: img.naturalHeight || 600 };
       imageElementRef.current = img;
-      imageCacheRef.current.set(image.url, img);
+      imageCacheRef.current.set(sourceUrl, img);
       setNaturalSize(initSize);
       setHistory([
         {
           annotations: [],
-          imageUrl: image.url,
+          imageUrl: sourceUrl,
           naturalSize: initSize,
           rotation: 0,
           hasCropped: false,
@@ -668,11 +679,28 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       if (cancelled) return;
       toast.error('Không thể nạp hình ảnh để chỉnh sửa');
     };
-    img.src = image.url;
+    // Request full-quality bytes only when the user explicitly opens the
+    // editor. The regular note and its lightbox never decode the original.
+    void (async () => {
+      try {
+        const original = await getNoteImageOriginal(image);
+        if (cancelled) return;
+        if (original) {
+          originalObjectUrl = URL.createObjectURL(original);
+          sourceUrl = originalObjectUrl;
+        }
+        originalImageUrlRef.current = sourceUrl;
+        currentImageUrlRef.current = sourceUrl;
+        img.src = sourceUrl;
+      } catch (err) {
+        if (!cancelled) toast.error(err instanceof Error ? err.message : 'Không thể nạp ảnh gốc để chỉnh sửa.');
+      }
+    })();
     return () => {
       cancelled = true;
+      if (originalObjectUrl) URL.revokeObjectURL(originalObjectUrl);
     };
-  }, [isOpen, image.url, clearInlineExit]);
+  }, [isOpen, image.url, image.originalAttachmentId, image.originalSize, image.originalSha256, clearInlineExit]);
 
   // Cleanup any active imperative drag listeners on unmount or modal close
   useEffect(() => {

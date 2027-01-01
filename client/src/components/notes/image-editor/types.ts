@@ -94,6 +94,9 @@ export interface ImageEditorModalProps {
     url: string;
     name?: string;
     size?: number;
+    originalAttachmentId?: string;
+    originalSize?: number;
+    originalSha256?: string;
   };
   onSave: (editedDataUrl: string, name: string, size: number) => Promise<void> | void;
 }

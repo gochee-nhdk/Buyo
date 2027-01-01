@@ -85,9 +85,10 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
 });
 
 import { attachmentService, type StoredAttachment } from './attachmentService';
-import { noteService } from './noteService';
+import { noteService, extractAttachmentIdsFromNote } from './noteService';
+import { getNoteImageOriginal } from './noteImageOriginal';
 import type { QuickNoteItem } from '@/types/workspace';
-import { backupService } from './backupService';
+import { backupService, rewriteNotesAttachmentIds } from './backupService';
 import { cryptoService } from './cryptoService';
 import type { FMBackupFile, FMBackupPayload } from '../types/workspace';
 import { BUYO_BACKUP_APP_NAME, FM_BACKUP_VERSION } from '../types/workspace';
@@ -235,6 +236,64 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     });
     const stillInIdb = await idbGetById<StoredAttachment>(STORES.ATTACHMENTS, saved.id);
     expect(stillInIdb).toBeDefined();
+  });
+
+  it('keeps HD preview and original in one guarded write; exact source lookup rejects wrong bytes and missing originals', async () => {
+    const row = await noteService.saveNote({ title: 'Synthetic image', content: '<p>before</p>' });
+    const original = new Blob(['exact immutable bytes'], { type: 'image/png' });
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await original.arrayBuffer())), b => b.toString(16).padStart(2, '0')).join('');
+    const attachment = { id: 'att_img_fixture', name: 'original.png', type: 'image/png', size: original.size, hash, createdAt: row.createdAt, blob: original };
+    const image = { id: 'img_fixture', name: 'original.png', url: 'data:image/png;base64,AA==', size: 1, createdAt: row.createdAt, originalAttachmentId: attachment.id, originalSize: original.size, originalSha256: hash };
+    await expect(noteService.saveNote({ id: row.id, images: [image] })).rejects.toThrow('guarded write conflict');
+    expect((await idbGetById<QuickNoteItem>(STORES.NOTES, row.id))?.images).toEqual([]);
+    const committed = await noteService.saveNote({ id: row.id, images: [image] }, undefined, [attachment]);
+    expect(extractAttachmentIdsFromNote(committed)).toContain(attachment.id);
+    expect(await getNoteImageOriginal(image)).toBe(original);
+    // A matching filename and size does not excuse a failed identity/hash check.
+    await idbPut(STORES.ATTACHMENTS, { ...attachment, blob: new Blob(['x'.repeat(original.size)], { type: 'image/png' }) });
+    await expect(getNoteImageOriginal(image)).rejects.toThrow('không khớp');
+    await idbPut(STORES.ATTACHMENTS, attachment);
+    const remapped = rewriteNotesAttachmentIds([committed], new Map([[attachment.id, 'att_canonical']]))[0];
+    expect(remapped.images?.[0]).toMatchObject({ id: image.id, originalAttachmentId: 'att_canonical', originalSha256: hash });
+    await expect(getNoteImageOriginal(remapped.images![0])).rejects.toThrow('Không tìm thấy ảnh gốc');
+    // Legacy assets continue to download their stored data URL.
+    expect(await getNoteImageOriginal({})).toBeUndefined();
+  });
+
+  it('originals survive deduplicated full backup, lightweight replace, and a merge ID collision', async () => {
+    const stamp = '2027-01-01T00:00:00.000Z';
+    const originalA = new Blob(['AAAA'], { type: 'image/png' });
+    const originalB = new Blob(['BBBB'], { type: 'image/png' });
+    const hex = async (blob: Blob) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), b => b.toString(16).padStart(2, '0')).join('');
+    const hashA = await hex(originalA), hashB = await hex(originalB);
+    const attach = (id: string, blob: Blob, hash: string) => ({ id, name:'source.png', type:'image/png', size:blob.size, createdAt:stamp, blob, hash });
+    const image = (id:string, ref:string, sha:string) => ({ id, name:'source.png', url:'data:image/png;base64,AA==', size:1, createdAt:stamp, originalAttachmentId:ref, originalSize:4, originalSha256:sha });
+    const n1 = await noteService.saveNote({title:'Local', images:[image('img_a','att_img_a',hashA), image('img_b','att_img_b',hashA)]}, undefined, [attach('att_img_a',originalA,hashA),attach('att_img_b',originalA,hashA)]);
+    const full = await backupService.generateBackupPayload();
+    const snapshot = JSON.parse(full.payloadStr) as FMBackupPayload;
+    expect(snapshot.attachments).toHaveLength(1);
+    expect(snapshot.notes[0].images?.map(i=>i.originalAttachmentId)).toEqual(['att_img_a','att_img_a']);
+    const light = await backupService.generateBackupPayload({ includeAttachments:false, includePOFiles:false });
+    const restore = await backupService.restoreFromAutoSnapshot({payload:light.payloadStr, checksum:light.checksum, createdAt:stamp, counts:light.itemCounts}, {conflictStrategy:'replace',restoreSettings:false});
+    expect(restore.success).toBe(true);
+    const retained = await idbGetById<QuickNoteItem>(STORES.NOTES,n1.id);
+    expect(await (await getNoteImageOriginal(retained!.images![1]))?.text()).toBe('AAAA');
+
+    const incoming = {
+      ...snapshot,
+      manifest: undefined,
+      notes: [{...n1,id:'note_incoming',title:'Incoming', images:[image('img_new','att_img_a',hashB)]}],
+      attachments: [{id:'att_img_a',name:'source.png',type:'image/png',size:4,hash:hashB,createdAt:stamp,dataBase64:btoa('BBBB')}],
+    };
+    const payload = JSON.stringify(incoming);
+    const merge:FMBackupFile={header:{version:FM_BACKUP_VERSION,appName:BUYO_BACKUP_APP_NAME,exportedAt:stamp,checksum:await cryptoService.sha256(payload),encrypted:false,totalItems:{...full.itemCounts,notes:1,attachments:1}},payload};
+    const result=await backupService.importFullBackup(merge,{conflictStrategy:'overwrite',skipPreRestoreSnapshot:true,restoreSettings:false});
+    expect(result.success).toBe(true);
+    const local=await idbGetById<QuickNoteItem>(STORES.NOTES,n1.id);
+    const newNote=[...memStores.get(STORES.NOTES)!.values()].find(n=>n.title==='Incoming') as unknown as QuickNoteItem;
+    expect(newNote.images?.[0].originalAttachmentId).not.toBe('att_img_a');
+    expect(await (await getNoteImageOriginal(local!.images![0]))?.text()).toBe('AAAA');
+    expect(await (await getNoteImageOriginal(newNote.images![0]))?.text()).toBe('BBBB');
   });
 
   it('autosave never overwrites from cache, resurrects a deleted note, or clobbers a concurrent PIN update', async () => {

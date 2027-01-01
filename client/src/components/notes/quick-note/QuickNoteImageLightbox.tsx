@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom';
 import { toSafeMediaUrl } from '@/lib/htmlText';
 import { buildSafeZaloUrl, cn } from '@/lib/utils';
 import { toSafeHttpHref } from '@/lib/sanitizeHtml';
-import { downloadImage, formatFileSize } from '@/services/noteImageService';
+import { formatFileSize } from '@/services/noteImageService';
+import { downloadNoteImage, getNoteImageOriginal } from '@/services/noteImageOriginal';
 import type { NoteImageAttachment } from '@/types/workspace';
 import type { LiveTextStatus } from '@/components/notes/LiveTextOverlay';
 import {
@@ -147,9 +148,58 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
 }) => {
   const [aiRequest, setAiRequest] = React.useState<{ imageId: string; imageUrl: string; mode: 'text' | 'image'; token: number }>();
   const aiTokenRef = React.useRef(0);
-  React.useEffect(() => setAiRequest(undefined), [activeImg.id, activeImg.url]);
+  // Ordinary thumbnails and automatic Live Text use the lightweight preview.
+  // A deliberate rescan may need tiny printed text from the exact original.
+  // Keep at most one transient object URL, never a full-resolution base64 in
+  // note/editor state, and revoke on switch, close or unmount.
+  const ownerKey = activeImg.id + ':' + (activeImg.originalAttachmentId ?? '') + ':' + (activeImg.originalSha256 ?? '');
+  const ownerRef = React.useRef(ownerKey);
+  ownerRef.current = ownerKey;
+  const originalScanRef = React.useRef<{ key: string; url: string } | null>(null);
+  const [originalScan, setOriginalScan] = React.useState<{ key: string; url: string } | null>(null);
+  const scanRequestRef = React.useRef(0);
+  const pendingOriginalScanRef = React.useRef<string | null>(null);
+  const ocrSource = originalScan?.key === ownerKey ? originalScan.url : activeImg.url;
+  const usingOriginal = originalScan?.key === ownerKey;
+  React.useEffect(() => {
+    setAiRequest(undefined);
+    setOriginalScan(null);
+    return () => {
+      scanRequestRef.current++;
+      pendingOriginalScanRef.current = null;
+      if (originalScanRef.current?.key === ownerKey) {
+        URL.revokeObjectURL(originalScanRef.current.url);
+        originalScanRef.current = null;
+      }
+    };
+  }, [ownerKey, activeImg.url]);
+  const retryOcr = async () => {
+    setAiRequest(undefined);
+    if (!activeImg.originalAttachmentId || usingOriginal) {
+      onRetryLiveText();
+      return;
+    }
+    if (pendingOriginalScanRef.current === ownerKey) return;
+    pendingOriginalScanRef.current = ownerKey;
+    const request = ++scanRequestRef.current;
+    try {
+      const original = await getNoteImageOriginal(activeImg);
+      if (!original || request !== scanRequestRef.current || ownerRef.current !== ownerKey) return;
+      const source = { key: ownerKey, url: URL.createObjectURL(original) };
+      if (originalScanRef.current) URL.revokeObjectURL(originalScanRef.current.url);
+      originalScanRef.current = source;
+      setOriginalScan(source);
+      onRetryLiveText();
+    } catch (err) {
+      if (request !== scanRequestRef.current || ownerRef.current !== ownerKey) return;
+      // Do not silently claim an original scan when the source is missing.
+      toast.error(err instanceof Error ? err.message : 'Không thể tải ảnh gốc để nhận diện chữ.');
+    } finally {
+      if (request === scanRequestRef.current) pendingOriginalScanRef.current = null;
+    }
+  };
   const requestAiScan = (mode: 'text' | 'image') => {
-    setAiRequest({ imageId: activeImg.id, imageUrl: activeImg.url, mode, token: ++aiTokenRef.current });
+    setAiRequest({ imageId: activeImg.id, imageUrl: ocrSource, mode, token: ++aiTokenRef.current });
   };
   const liveTextHasText = liveTextStatus.fullText.trim().length > 0;
   const liveTextInteractive = liveTextEnabled && liveTextHasText;
@@ -208,7 +258,8 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
         {/* Compact Left File Size + Live Text Status Dot Pill */}
         {(activeImg.size || liveTextScanning || liveTextCanInspect) && (
           <span
-            title={statusTooltip}
+            data-note-ocr-source={usingOriginal ? 'original' : 'preview'}
+            title={activeImg.originalAttachmentId ? statusTooltip + (usingOriginal ? ' · Đang dùng ảnh gốc' : ' · Xem bản HD; Quét lại để đọc chữ từ ảnh gốc') : statusTooltip}
             className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/[0.07] text-[11.5px] font-medium tabular-nums text-white/80 shrink-0 whitespace-nowrap"
           >
             <span
@@ -223,7 +274,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   : 'bg-white/35'
               )}
             />
-            {activeImg.size && <span>{formatFileSize(activeImg.size)}</span>}
+            {activeImg.size && <span>{formatFileSize(activeImg.originalSize ?? activeImg.size)}</span>}
           </span>
         )}
 
@@ -329,16 +380,16 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             type="button"
             onClick={async () => {
               try {
-                const started = await downloadImage(activeImg.url, activeImg.name);
+                const started = await downloadNoteImage(activeImg);
                 if (started) toast.success('Đã gửi yêu cầu tải ảnh.');
                 else toast.error('Không thể gửi yêu cầu tải ảnh.');
-              } catch {
-                toast.error('Không thể tải ảnh. Vui lòng thử lại.');
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : 'Không thể tải ảnh. Vui lòng thử lại.');
               }
             }}
             aria-label="Tải ảnh về máy"
             className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer"
-            title="Tải ảnh về máy"
+            title={activeImg.originalAttachmentId ? "Tải ảnh gốc (giữ nguyên byte)" : "Tải ảnh về máy"}
           >
             <SFArrowDownToLine size={15} />
           </button>
@@ -447,7 +498,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   const imgEl = e.currentTarget;
                   const fallback = noteImages.find(
                     (item) =>
-                      (item.id === activeImg.id || item.name === activeImg.name) &&
+                      item.id === activeImg.id &&
                       item.url?.startsWith('data:image/')
                   );
                   const safeFallbackUrl = toSafeMediaUrl(fallback?.url);
@@ -460,7 +511,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
               <React.Suspense fallback={null}>
                 <LiveTextOverlay
                   imageId={activeImg.id}
-                  imageUrl={activeImg.url}
+                  imageUrl={ocrSource}
                   imageRef={lightboxImgRef}
                   enabled={liveTextEnabled}
                   highlightAll={liveTextHighlightAll}
@@ -513,7 +564,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
               onCopyAllText={() => onCopyAllText()}
               onCopyTabularText={onCopyTabularText}
               onInsertIntoActiveNote={onInsertOcrIntoActiveNote}
-              onRetryScan={() => { setAiRequest(undefined); onRetryLiveText(); }}
+              onRetryScan={() => { void retryOcr(); }}
               onAiScan={requestAiScan}
               onClose={() => onSetShowOcrPanel(false)}
             />

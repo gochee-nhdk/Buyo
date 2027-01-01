@@ -702,7 +702,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         return;
       }
 
-      const summary = await uploadFiles(files);
+      let summary: Awaited<ReturnType<typeof uploadFiles>>;
+      try {
+        summary = await uploadFiles(files);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Không thể nhập PO. Vui lòng thử lại.');
+        return;
+      }
       const parts: string[] = [];
       if (summary.created > 0) parts.push(`+${summary.created} đơn mới`);
       if (summary.updated > 0) parts.push(`${summary.updated} cập nhật`);

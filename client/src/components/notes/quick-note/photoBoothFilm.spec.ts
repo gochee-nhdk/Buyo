@@ -1,5 +1,5 @@
 import { describe, expect,it } from 'vitest';
-import { BOOTH_FILMS, BOOTH_FILM_FAMILIES, applyBoothFilm, boothFilmCss } from './photoBoothFilm';
+import { BOOTH_FILMS, BOOTH_FILM_FAMILIES, applyBoothFilm, boothFilmCss, gradeBoothPalette, getBoothFilmDescription } from './photoBoothFilm';
 
 describe('original film-inspired profiles',()=>{
   const chart=new Uint8ClampedArray([
@@ -35,4 +35,39 @@ describe('original film-inspired profiles',()=>{
     applyBoothFilm(violet,'violetshift');applyBoothFilm(aqua,'aquashift');
     expect(violet).not.toEqual(original);expect(aqua).not.toEqual(violet);
   });
+  it('uses the actual export-grade RGB values for lightweight swatches',()=>{
+    const colors=['#111111','#efefef','#cf987f','#356aab','#32a060','#ca5642'];
+    for(const film of BOOTH_FILMS){
+      const raw=new Uint8ClampedArray(colors.flatMap(hex=>[
+        Number.parseInt(hex.slice(1,3),16),Number.parseInt(hex.slice(3,5),16),Number.parseInt(hex.slice(5,7),16),255,
+      ]));
+      applyBoothFilm(raw,film.id);
+      expect(gradeBoothPalette(colors,film.id)).toEqual(colors.map((_,i)=>
+        `#${[...raw.slice(i*4,i*4+3)].map(value=>value.toString(16).padStart(2,'0')).join('')}`));
+      expect(getBoothFilmDescription(film.id).trim()).not.toBe('');
+    }
+  });
+  it('retains distinct neutral highlight steps in camera-inspired profiles',()=>{
+    for(const id of ['portrait400','soft','pearl','vivid','vivid100','natureslide','cinema','nighttungsten','journal','finemono','noir'] as const){
+      const raw=new Uint8ClampedArray([239,239,239,255,248,248,248,255,255,255,255,255]);
+      applyBoothFilm(raw,id);
+      const luma=(offset:number)=>.213*raw[offset]+.715*raw[offset+1]+.072*raw[offset+2];
+      expect(luma(4)-luma(0),id).toBeGreaterThan(2);
+      expect(luma(8)-luma(4),id).toBeGreaterThan(1);
+    }
+  });
+  it('keeps profile distinctions on foliage, sky, skin and split tones',()=>{
+    const raw=new Uint8ClampedArray([53,106,171,255,50,160,96,255,207,152,127,255,51,51,51,255,239,239,239,255]);
+    const color=(id:typeof BOOTH_FILMS[number]['id'])=>{const pixels=raw.slice();applyBoothFilm(pixels,id);return pixels;};
+    const vivid=color('natureslide'),journal=color('journal'),portrait=color('portrait400'),cinema=color('cinema');
+    const chroma=(p:Uint8ClampedArray,offset:number)=>Math.max(...p.slice(offset,offset+3))-Math.min(...p.slice(offset,offset+3));
+    expect(chroma(vivid,0)-chroma(journal,0)).toBeGreaterThan(25);
+    expect(chroma(vivid,4)-chroma(journal,4)).toBeGreaterThan(25);
+    expect(Math.abs(portrait[8]-raw[8])).toBeLessThan(12);
+    expect(Math.abs(portrait[9]-raw[9])).toBeLessThan(12);
+    expect(Math.abs(portrait[10]-raw[10])).toBeLessThan(12);
+    expect(cinema[14]-cinema[12]).toBeGreaterThan(4); // cooler shadows
+    expect(cinema[16]-cinema[18]).toBeGreaterThan(3); // warmer highlights
+  });
+
 });

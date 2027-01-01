@@ -103,6 +103,20 @@ async function toast(theme,viewport,touch){
     const t=p.locator('.liquid-glass-macos27-toast').first();await t.waitFor();await p.waitForTimeout(350);
     const center=await t.evaluate(el=>({toast:el.getBoundingClientRect().x+el.getBoundingClientRect().width/2,viewport:innerWidth/2,main:document.querySelector('main').getBoundingClientRect().x}));
     assert(Math.abs(center.toast-center.viewport)<=2,JSON.stringify(center));
+    // The passive confirmation stays centered and readable but must not
+    // block toolbar controls or pause its own timer when the pointer rests
+    // directly over it. Rich action toasts have an independent contract.
+    const hit=await t.evaluate(el=>{
+      const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      return {x,y,pointer:getComputedStyle(el).pointerEvents,interactive:el.dataset.toastInteractive,
+        intercepted:el.contains(document.elementFromPoint(x,y))};
+    });
+    assert.equal(hit.interactive,'false');
+    assert.equal(hit.pointer,'none');
+    assert.equal(hit.intercepted,false);
+    await p.mouse.move(hit.x,hit.y);
+    await t.waitFor({state:'detached',timeout:8000});
+
     assert.deepEqual(errors,[]);console.log('PASS global viewport-centered toast',theme,viewport,center);
   }finally{await c.close();}
 }

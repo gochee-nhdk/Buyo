@@ -672,6 +672,11 @@ function WorkspaceToaster() {
         const isCustomReactNode = typeof resolvedMsg !== 'string' && typeof resolvedMsg !== 'number';
         const isUpdateToast = t.id === 'sw-update-available';
         const isActionPillToast = Boolean(t.className?.includes('toast-action-pill'));
+        // Passive status messages must never intercept the underlying control.
+        // react-hot-toast pauses timers on hover, so a toast over a toolbar
+        // could otherwise keep blocking the very button the user is targeting.
+        // Rich actions (undo, relink, update, reminders) remain interactive.
+        const interactiveToast = isCustomReactNode || isUpdateToast || isActionPillToast;
         const variantClass = isUpdateToast
           ? 'toast-update'
           : isActionPillToast
@@ -690,13 +695,13 @@ function WorkspaceToaster() {
           <div
             role={isError ? 'alert' : 'status'}
             aria-live={isError ? 'assertive' : 'polite'}
-            onClick={() => {
-              if (!isUpdateToast) toast.dismiss(t.id);
-            }}
+            data-toast-interactive={interactiveToast}
+            style={{ pointerEvents: t.visible && interactiveToast ? 'auto' : 'none' }}
+            onClick={interactiveToast && !isUpdateToast ? () => toast.dismiss(t.id) : undefined}
             className={`liquid-glass-macos27-toast ${variantClass} ${extraClassName} group ${
-              isUpdateToast ? 'cursor-default' : 'cursor-pointer'
+              isUpdateToast || !interactiveToast ? 'cursor-default' : 'cursor-pointer'
             } select-none ${
-              t.visible ? 'apple-toast-enter pointer-events-auto' : 'apple-toast-exit pointer-events-none'
+              t.visible ? 'apple-toast-enter' : 'apple-toast-exit pointer-events-none'
             }`}
           >
             {isCustomReactNode ? (
