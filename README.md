@@ -324,3 +324,6 @@ npm run build:all
 **Tìm nhanh trong Notes:** Tìm nhiều từ không dấu, tiêu đề, nội dung, thẻ # và tên tệp/ảnh đính kèm. Lọc nhanh Đã ghim, Đã khóa, Có tệp và Nhắc việc ngay trong sidebar. Nội dung và metadata nhạy cảm của ghi chú khóa chỉ được tìm sau khi mở khóa.
 
 **Bộ lọc cột PO:** Bảng lọc đồng nhất với switch xanh lá của Buyo, ô nhập có viền nhẹ, tiêu đề dùng màu chữ chính theo theme, chip đếm, nền xanh nhẹ không viền khi chọn và bàn phím/motion theo design system. Cột và điểm neo luôn còn khi không có kết quả (Danh sách/Theo NCC, desktop/mobile); có thể tiếp tục gõ hoặc chọn ngày kết thúc. Reset chỉ xoá điều kiện lọc, không xoá đơn. Truy vấn số PO theo lô được phân tích một lần cho mỗi lượt lọc.
+
+
+- Ghi chú ở nhiều tab tự đồng bộ bản đã lưu; nếu cùng sửa một trường trên bản cũ, app chặn ghi đè và báo bản nháp chưa lưu. Hãy sao chép bản nháp đang hiển thị trước khi tải lại để đối chiếu. Khi mã PIN thay đổi, phiên mở khóa cũ không còn hiệu lực.

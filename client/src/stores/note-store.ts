@@ -6,10 +6,10 @@ import {
   resolveNoteColor,
   resolveNoteBackgroundStyle,
 } from '@/types/workspace';
-import { noteService, type NoteLockExpectation } from '@/services/noteService';
+import { noteService, NoteEditConflictError, type NoteEditExpectation, type NoteLockExpectation } from '@/services/noteService';
 import type { StoredAttachment } from '@/services/attachmentService';
 import { migrateLegacyMixedNotes } from '@/services/legacyNoteMigration';
-import { getActiveUserId, isQuotaExceededError } from '@/services/storage/indexedDb';
+import { getActiveUserId, isQuotaExceededError, samePersistedValue } from '@/services/storage/indexedDb';
 import toast from 'react-hot-toast';
 
 interface NoteStoreState {
@@ -23,10 +23,12 @@ interface NoteStoreState {
   loading: boolean;
   searchQuery: string;
   noteSaveStatuses: Record<string, "saved" | "dirty" | "saving" | "error">;
-  markNoteDirty: (id: string) => void;
+  markNoteDirty: (id: string, field?: DraftField) => void;
+  noteRefreshRevisions: Record<string, number>;
+  hasPendingDraft: (id:string,field:DraftField) => boolean;
 
   // Actions
-  loadNotes: () => Promise<void>;
+  loadNotes: (options?: { refresh?: boolean; canApply?: () => boolean }) => Promise<void>;
   openNote: (id?: string, mode?: 'text' | 'checklist') => void;
   clearRequestedMode: () => void;
   closeNote: () => void;
@@ -55,6 +57,11 @@ const getNotesMigratedKey = (): string => {
 };
 let loadNotesPromise: Promise<void> | null = null;
 const noteUpdateRevisions = new Map<string, number>();
+type DraftField = 'title' | 'content' | 'checklistContent';
+const draftBases = new Map<string, Map<DraftField, NoteEditExpectation>>();
+function captureDraftBase(note: QuickNoteItem, field: DraftField): NoteEditExpectation {
+  return { noteType:note.noteType, isLocked:note.isLocked, password:note.password, [field]:note[field] };
+}
 type AppearanceKey = 'color' | 'backgroundStyle';
 const appearanceRevisions = new Map<string, number>();
 const appearanceRevisionKey = (id: string, key: AppearanceKey) => `${id}:${key}`;
@@ -87,15 +94,30 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   loading: false,
   searchQuery: '',
   noteSaveStatuses: {},
-  markNoteDirty: (id) => set((state) => state.noteSaveStatuses[id] === 'dirty' ? state : ({
-    noteSaveStatuses: { ...state.noteSaveStatuses, [id]: 'dirty' },
-  })),
+  noteRefreshRevisions: {},
+  hasPendingDraft: (id,field) => Boolean(draftBases.get(id)?.has(field)),
+  markNoteDirty: (id, field = 'content') => {
+    const note = get().notes.find(n => n.id === id);
+    if (!note) return;
+    const bases = draftBases.get(id) ?? new Map<DraftField, NoteEditExpectation>();
+    if (!bases.has(field)) bases.set(field,captureDraftBase(note,field));
+    draftBases.set(id,bases);
+    set(state => state.noteSaveStatuses[id] === 'dirty' ? state : ({
+      noteSaveStatuses: { ...state.noteSaveStatuses, [id]: 'dirty' },
+    }));
+  },
 
-  loadNotes: async () => {
-    if (loadNotesPromise) return loadNotesPromise;
+  loadNotes: async (options) => {
+    if (loadNotesPromise) {
+      if (!options?.refresh) return loadNotesPromise;
+      await loadNotesPromise;
+      return get().loadNotes(options);
+    }
 
+    if (options?.canApply && !options.canApply()) return;
+    const revisionAtStart = new Map(noteUpdateRevisions);
     loadNotesPromise = (async () => {
-      set({ loading: true });
+      if (!options?.refresh) set({ loading: true });
       try {
         const migratedKey = getNotesMigratedKey();
         let isMigrated = false;
@@ -110,8 +132,53 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
             console.warn('Legacy notes migration deferred:', err);
           }
         }
-        const notes = await noteService.getAllNotes();
-
+        const incoming = await noteService.getAllNotes(Boolean(options?.refresh));
+        if (options?.canApply && !options.canApply()) return;
+        const state = get();
+        const currentById = new Map(state.notes.map(note => [note.id, note]));
+        const externalRevisions: Record<string, number> = {};
+        const statuses: NoteStoreState['noteSaveStatuses'] = {};
+        let interrupted = false;
+        const pending = (id: string) => Boolean(draftBases.get(id)?.size) || ['dirty', 'saving', 'error'].includes(state.noteSaveStatuses[id] ?? 'saved');
+        const notes = incoming.map(remote => {
+          const local = currentById.get(remote.id);
+          if (!local) return remote;
+          const unchanged = samePersistedValue(local, remote);
+          const sameProtection = Boolean(local.isLocked) === Boolean(remote.isLocked) &&
+            (local.password ?? '') === (remote.password ?? '');
+          const sameType = (local.noteType ?? 'note') === (remote.noteType ?? 'note');
+          const locallyChangedSinceRead = noteUpdateRevisions.get(remote.id) !== revisionAtStart.get(remote.id);
+          if (unchanged || (sameProtection && sameType && (pending(remote.id) || locallyChangedSinceRead))) {
+            if (state.noteSaveStatuses[remote.id]) statuses[remote.id] = state.noteSaveStatuses[remote.id];
+            if (state.noteRefreshRevisions[remote.id]) externalRevisions[remote.id] = state.noteRefreshRevisions[remote.id];
+            return local;
+          }
+          if (pending(remote.id)) {
+            interrupted = true;
+            draftBases.delete(remote.id);
+            noteUpdateRevisions.set(remote.id,(noteUpdateRevisions.get(remote.id) ?? 0)+1);
+          }
+          externalRevisions[remote.id] = (state.noteRefreshRevisions[remote.id] ?? 0) + 1;
+          return remote;
+        });
+        const incomingIds = new Set(incoming.map(note => note.id));
+        for (const local of state.notes) {
+          if (incomingIds.has(local.id)) continue;
+          // A locally created note during a read can be absent from that snapshot.
+          // A deleted existing note must not be resurrected by an unsaved draft.
+          if (noteUpdateRevisions.get(local.id) !== revisionAtStart.get(local.id) && !revisionAtStart.has(local.id)
+              && state.noteSaveStatuses[local.id] === 'saved') {
+            notes.push(local);
+            statuses[local.id] = 'saved';
+            continue;
+          }
+          if (pending(local.id)) {
+            interrupted = true;
+            draftBases.delete(local.id);
+            noteUpdateRevisions.set(local.id,(noteUpdateRevisions.get(local.id) ?? 0)+1);
+          }
+        }
+        if (interrupted) toast.error('Ghi chú đã bị xóa, đổi loại hoặc đổi mã khóa. Không ghi bản nháp cũ.', {id:'note-external-change'});
         const textNotes = notes.filter((n) => n.noteType !== 'checklist');
         const checklistNotes = notes.filter((n) => n.noteType === 'checklist');
 
@@ -133,6 +200,8 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
 
         set({
           notes,
+          noteSaveStatuses: statuses,
+          noteRefreshRevisions: externalRevisions,
           loading: false,
           activeTextNoteId: nextActiveTextId,
           activeChecklistId: nextActiveChecklistId,
@@ -239,8 +308,10 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       images: [],
     });
 
+    noteUpdateRevisions.set(newNote.id, 1);
     set((state) => ({
-      notes: [newNote, ...state.notes],
+      noteSaveStatuses: { ...state.noteSaveStatuses, [newNote.id]: 'saved' },
+      notes: [newNote, ...state.notes.filter(note => note.id !== newNote.id)],
       ...(selectAfterCreate ? {
         activeNoteId: newNote.id,
         activeTextNoteId: isChecklist ? state.activeTextNoteId : newNote.id,
@@ -267,10 +338,30 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     const { notes } = get();
     const current = notes.find((n) => n.id === id);
     if (!current) {
-      if (expectedLock || originals?.length) throw Error('Ghi chú không còn tồn tại.');
-      return;
+      throw Error('Ghi chú không còn tồn tại.');
     }
 
+    const expectedEdit: NoteEditExpectation = {};
+    const contentKeys = ['title', 'content', 'images', 'checklistContent', 'noteType'] as const;
+    if (contentKeys.some(key => Object.hasOwn(fields, key))) {
+      Object.assign(expectedEdit, { noteType: current.noteType, isLocked: current.isLocked, password: current.password });
+      for (const key of contentKeys) {
+        if (Object.hasOwn(fields,key)) Object.assign(expectedEdit,{[key]:current[key]});
+      }
+      if (Object.hasOwn(fields,'noteType')) Object.assign(expectedEdit,{content:current.content,images:current.images,checklistContent:current.checklistContent});
+    }
+    if (Object.hasOwn(fields,'taskReminders')) expectedEdit.taskReminders = current.taskReminders;
+    const consumedDrafts = new Map<DraftField, NoteEditExpectation>();
+    const bases = draftBases.get(id);
+    for (const key of ['title','content','checklistContent'] as const) {
+      if (Object.hasOwn(fields,key) && bases?.has(key)) {
+        const base = bases.get(key)!;
+        Object.assign(expectedEdit,base);
+        consumedDrafts.set(key,base);
+        bases.delete(key);
+      }
+    }
+    if (bases?.size === 0) draftBases.delete(id);
     const revision = (noteUpdateRevisions.get(id) ?? 0) + 1;
     noteUpdateRevisions.set(id, revision);
 
@@ -303,7 +394,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       const updated = await noteService.saveNote({
         ...sanitizedFields,
         id,
-      }, expectedLock, originals);
+      }, expectedLock, originals, Object.keys(expectedEdit).length ? expectedEdit : undefined);
 
       // Revision guard: ignore stale resolution if a newer updateNote for this ID started
       if (noteUpdateRevisions.get(id) !== revision) {
@@ -313,6 +404,9 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       // Update in-place to preserve stable list position during active editing & selecting!
       // Only re-sort if pinned status changed, preventing the list from jumping wildly.
       set((state) => {
+        const currentInStore = state.notes.find(n=>n.id===id);
+        const uneditedFieldsChanged = currentInStore && contentKeys.some(key =>
+          !Object.hasOwn(fields,key) && !samePersistedValue(currentInStore[key],updated[key]));
         const updatedNotes = state.notes.map((n) => (n.id === id
           ? {
             ...updated,
@@ -326,12 +420,16 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
           : n));
         return {
           notes: fields.pinned !== undefined ? noteService.sortNotes(updatedNotes) : updatedNotes,
-          noteSaveStatuses: state.noteSaveStatuses[id] === 'dirty' ? state.noteSaveStatuses : { ...state.noteSaveStatuses, [id]: 'saved' },
+          ...(uneditedFieldsChanged ? {noteRefreshRevisions:{...state.noteRefreshRevisions,[id]:(state.noteRefreshRevisions[id]??0)+1}} : {}),
+          noteSaveStatuses: state.noteSaveStatuses[id] === 'dirty' || draftBases.get(id)?.size ? { ...state.noteSaveStatuses, [id]: 'dirty' } : { ...state.noteSaveStatuses, [id]: 'saved' },
         };
       });
     } catch (err) {
       // Roll back optimistic state if no newer edit superseded this revision
       if (noteUpdateRevisions.get(id) === revision) {
+        const retained = draftBases.get(id) ?? new Map<DraftField, NoteEditExpectation>();
+        for (const [field,base] of consumedDrafts) if (!retained.has(field)) retained.set(field,base);
+        if (retained.size) draftBases.set(id,retained);
         set((state) => ({
           notes: state.notes.map((n) => (n.id === id
             ? mergeNoteFields(n, current, Object.keys(sanitizedFields) as (keyof QuickNoteItem)[])
@@ -340,7 +438,9 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
         }));
       }
       console.error('Failed to persist note update:', err);
-      toast.error(isQuotaExceededError(err)
+      toast.error(err instanceof NoteEditConflictError
+        ? 'Ghi chú đã thay đổi ở tab khác. Bản nháp chưa lưu; hãy sao chép nội dung trước khi tải lại để đối chiếu.'
+        : isQuotaExceededError(err)
         ? 'Trình duyệt từ chối ghi. Dữ liệu đã lưu trước đó không bị ghi đè. Vào Cài đặt > Sao lưu để kiểm tra và dọn cache an toàn rồi thử lại.'
         : 'Không thể lưu ghi chú vào bộ nhớ trình duyệt. Vui lòng thử lại.', {
         id: 'note-save-error',
@@ -364,6 +464,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       throw err;
     }
     noteUpdateRevisions.delete(id);
+    draftBases.delete(id);
     appearanceRevisions.delete(appearanceRevisionKey(id, 'color'));
     appearanceRevisions.delete(appearanceRevisionKey(id, 'backgroundStyle'));
     const { notes, activeNoteId, activeTextNoteId, activeChecklistId } = get();

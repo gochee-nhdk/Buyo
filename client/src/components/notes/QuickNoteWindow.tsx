@@ -367,7 +367,22 @@ export const QuickNoteWindow: React.FC = () => {
   } | null>(null);
 
   // Set of note IDs that have been unlocked in the current session
-  const [unlockedNoteIds, setUnlockedNoteIds] = useState<string[]>([]);
+  const [unlockedNotePins, setUnlockedNotePins] = useState<Record<string,string>>({});
+  const unlockedNoteIds = useMemo(() => notes.filter(note =>
+    note.isLocked && Boolean(note.password) && unlockedNotePins[note.id] === note.password
+  ).map(note => note.id), [notes, unlockedNotePins]);
+  useLayoutEffect(() => {
+    setUnlockedNotePins(previous => {
+      const next = Object.fromEntries(Object.entries(previous).filter(([id,pin]) =>
+        notes.some(note => note.id === id && note.isLocked && note.password === pin)));
+      return Object.keys(next).length === Object.keys(previous).length ? previous : next;
+    });
+  }, [notes]);
+  const forgetUnlockedNote = (id: string) => setUnlockedNotePins(previous => {
+    const next = { ...previous };
+    delete next[id];
+    return next;
+  });
   // 6-digit Passcode unlock state
   const [unlockPasscode, setUnlockPasscode] = useState('');
   const [unlockShake, setUnlockShake] = useState(false);
@@ -1175,6 +1190,8 @@ export const QuickNoteWindow: React.FC = () => {
       return textNotes[0] || null;
     }
   }, [notes, activeTextNoteId, activeChecklistId, activeNoteId, editorMode]);
+  const externalRevision = useNoteStore(state => activeNote ? state.noteRefreshRevisions[activeNote.id] ?? 0 : 0);
+  const appliedExternalRevision = useRef<{id:string; revision:number}|null>(null);
   const persistedSaveStatus = useNoteStore((state) => activeNote ? state.noteSaveStatuses[activeNote.id] ?? 'saved' : 'saved');
   const saveStatus = persistedSaveStatus === 'saved' && (titleDebounceTimerRef.current || debounceTimerRef.current)
     ? 'dirty'
@@ -2123,18 +2140,24 @@ export const QuickNoteWindow: React.FC = () => {
       const latest = useNoteStore.getState().notes.find(note => note.id === owner);
       if (!latest?.isLocked || latest.password !== activeNote.password) return;
       if (valid) {
+        let verifiedHash = activeNote.password!;
         if (needsUpgrade) {
           const upgradedHash = await hashNotePasswordV2(clean);
           if (activeNoteIdRef.current !== owner || !useNoteStore.getState().isOpen) return;
-          void updateNote(owner, { password: upgradedHash }, {isLocked:true,password:activeNote.password}).catch(() => {});
+          try {
+            await updateNote(owner, { password: upgradedHash }, {isLocked:true,password:activeNote.password});
+            verifiedHash = upgradedHash;
+          } catch { return; }
         }
+        if (activeNoteIdRef.current !== owner || !useNoteStore.getState().isOpen ||
+            useNoteStore.getState().notes.find(note => note.id === owner)?.password !== verifiedHash) return;
         // Pre-hydrate content synchronously before unlocking to prevent any blank renders
         const noteContent = activeNote.content || '';
         const html = editorHydration.current.prepare(activeNote.id, noteContent, activeNote.images, false);
         setLocalContent(html);
         localContentRef.current = html;
 
-        setUnlockedNoteIds((prev) => [...prev, activeNote.id]);
+        setUnlockedNotePins(prev => ({...prev,[owner]:verifiedHash}));
         setUnlockPasscode('');
         setUnlockError('');
         playAppleChime();
@@ -2155,7 +2178,7 @@ export const QuickNoteWindow: React.FC = () => {
   // Lock active note back
   const handleLockActiveNoteImmediately = () => {
     if (!activeNote) return;
-    setUnlockedNoteIds((prev) => prev.filter((id) => id !== activeNote.id));
+    forgetUnlockedNote(activeNote.id);
   };
 
   const handleOpenLockConfig = () => {
@@ -2185,7 +2208,7 @@ export const QuickNoteWindow: React.FC = () => {
         isLocked: Boolean(activeNote.isLocked), password: activeNote.password,
       });
       if (pinModalGuardRef.current === scope) {
-        setUnlockedNoteIds(prev => prev.includes(owner) ? prev : [...prev, owner]);
+        setUnlockedNotePins(prev => ({...prev,[owner]:hashedPassword}));
         setShowLockConfigModal(false);
       }
       playAppleChime();
@@ -2203,7 +2226,7 @@ export const QuickNoteWindow: React.FC = () => {
         useNoteStore.getState().activeNoteId !== owner || !useNoteStore.getState().isOpen || !verifiedHash) return false;
     try {
       await updateNote(owner, {isLocked:false,password:''}, {isLocked:true,password:verifiedHash});
-      setUnlockedNoteIds(prev => prev.filter(id => id !== owner));
+      forgetUnlockedNote(owner);
       if (pinModalGuardRef.current === scope) setShowLockRemoveModal(false);
       return true;
     } catch {
@@ -3277,20 +3300,20 @@ export const QuickNoteWindow: React.FC = () => {
         if (!current) return;
         const newTitle = hadPendingTitle ? localTitleRef.current : current.title;
         if (!hadPendingDebounce) {
-          if (hadPendingTitle && current.title !== newTitle) void updateNote(noteId, { title: newTitle }).catch(() => {});
+          if (hadPendingTitle) void updateNote(noteId, { title: newTitle }).catch(() => {});
           return;
         }
 
         if (current.noteType === 'checklist') {
           const newChecklist = localChecklistRef.current;
-          if (current.title !== newTitle || current.checklistContent !== newChecklist) {
-            void updateNote(noteId, {
-              title: newTitle,
-              checklistContent: newChecklist,
-              content: '<p><br></p>',
-              images: [],
-            }).catch(() => {});
-          }
+          // Settle even an edit reverted to its original value. Otherwise
+          // the captured draft base would remain pending forever after switching.
+          void updateNote(noteId, {
+            ...(hadPendingTitle ? { title: newTitle } : {}),
+            checklistContent: newChecklist,
+            content: '<p><br></p>',
+            images: [],
+          }).catch(() => {});
         } else {
           const newContent = localContentRef.current;
 
@@ -3304,14 +3327,11 @@ export const QuickNoteWindow: React.FC = () => {
             return;
           }
 
-          // Only trigger update if content or title actually changed
-          if (current.title !== newTitle || current.content !== newContent) {
-            void updateNote(noteId, {
-              title: newTitle,
-              content: newContent,
-              checklistContent: '',
-            }).catch(() => {});
-          }
+          void updateNote(noteId, {
+            ...(hadPendingTitle ? { title: newTitle } : {}),
+            content: newContent,
+            checklistContent: '',
+          }).catch(() => {});
         }
       }
     },
@@ -3351,7 +3371,7 @@ export const QuickNoteWindow: React.FC = () => {
       toast.dismiss('ai-writing');
     }
     savePendingDraft(activeNoteIdRef.current);
-    setUnlockedNoteIds([]); // Relock tất cả khi chuyển sang note khác
+    setUnlockedNotePins({}); // Relock tất cả khi chuyển sang note khác
     setPendingTextOwner(null);
     selectNote(id);
     if (isMobileScreen && showSidebar) {
@@ -3371,7 +3391,7 @@ export const QuickNoteWindow: React.FC = () => {
     setIsWindowClosing(true);
     if (closeWindowTimerRef.current) clearTimeout(closeWindowTimerRef.current);
     closeWindowTimerRef.current = setTimeout(() => {
-      setUnlockedNoteIds([]); // Relock tất cả ghi chú khi đóng cửa sổ
+      setUnlockedNotePins({}); // Relock tất cả ghi chú khi đóng cửa sổ
       activeNoteIdRef.current = null;
       setIsWindowClosing(false);
       closeNote();
@@ -3383,7 +3403,7 @@ export const QuickNoteWindow: React.FC = () => {
   useEffect(() => {
     if (prevIsOpenRef.current && !isOpen) {
       savePendingDraft(activeNoteIdRef.current);
-      setUnlockedNoteIds([]);
+      setUnlockedNotePins({});
       setAiDraft(null);
       savedSelectionRangeRef.current = null;
       setIsWindowClosing(false);
@@ -3485,6 +3505,7 @@ export const QuickNoteWindow: React.FC = () => {
           savePendingDraft(activeNoteIdRef.current);
         }
         activeNoteIdRef.current = activeNote.id;
+        appliedExternalRevision.current = {id:activeNote.id,revision:externalRevision};
         setHydratedDraftOwner(activeNote.id);
         lastEditorRangeRef.current = null;
         const initialTitle = activeNote?.title || '';
@@ -3543,6 +3564,34 @@ export const QuickNoteWindow: React.FC = () => {
           setReminderDate('');
         }
         setReminderDesktop(activeNote.reminderNotifyDesktop ?? true);
+      } else if (appliedExternalRevision.current?.id === activeNote.id &&
+          appliedExternalRevision.current.revision !== externalRevision) {
+        // A committed external refresh changes a clean editor in place, even
+        // when it was focused. Dirty/pending buffers keep their original base
+        // in the store and will be conflict-checked before writing.
+        appliedExternalRevision.current = {id:activeNote.id,revision:externalRevision};
+        const store = useNoteStore.getState();
+        const keepTitle = !isNoteLocked && store.hasPendingDraft(activeNote.id,'title');
+        const keepBody = !isNoteLocked && store.hasPendingDraft(activeNote.id,activeNote.noteType==='checklist'?'checklistContent':'content');
+        if (!keepTitle) {
+          if (titleDebounceTimerRef.current) clearTimeout(titleDebounceTimerRef.current);
+          titleDebounceTimerRef.current = null;
+          const title = activeNote.title || '';
+          setLocalTitle(title); localTitleRef.current = title;
+        }
+        if (keepBody) return;
+        if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+        lastEditorRangeRef.current = null;
+        if (activeNote.noteType === 'checklist') {
+          const next = cleanChecklistText(activeNote.checklistContent || '');
+          setLocalChecklist(next); localChecklistRef.current = next;
+        } else {
+          // Invalidate the existing branded hydration path below. Raw input
+          // stays in a ref only until prepare() sanitizes it, never enters DOM.
+          localContentRef.current = isNoteLocked ? '' : activeNote.content || '';
+          lastHydratedRef.current = null;
+        }
       } else if (activeNote.noteType === 'checklist' && editorMode === 'checklist') {
         // Never overwrite unsaved in-flight typing while a debounce save is pending.
         if (debounceTimerRef.current !== null) return;
@@ -3574,7 +3623,7 @@ export const QuickNoteWindow: React.FC = () => {
         }
       }
     }
-  }, [activeNote, editorMode, savePendingDraft, hydratedDraftOwner, textModeOpening, isOpen, isWindowClosing]);
+  }, [activeNote, editorMode, savePendingDraft, hydratedDraftOwner, textModeOpening, isOpen, isWindowClosing, externalRevision, isNoteLocked]);
 
   // Ensure editorRef.current has the content when mounted, switching to text mode, active note changes, OR when unlocked!
   // IMPORTANT: Never overwrite innerHTML while the editor is actively focused, otherwise the cursor jumps to start of note
@@ -3594,8 +3643,9 @@ export const QuickNoteWindow: React.FC = () => {
   useLayoutEffect(() => {
     const editor = editorRef.current;
     if (isOpen && editorMode === 'text' && !isNoteLocked && !textModeOpening && activeNote && editor) {
-      if (document.activeElement === editor) return;
       const last = lastHydratedRef.current;
+      if (last?.editor === editor && last.id === activeNote.id &&
+          (document.activeElement === editor || useNoteStore.getState().hasPendingDraft(activeNote.id,'content'))) return;
       // The record-selection layout effect just populated this exact DOM
       // node. Never run another HTML/DOMPurify pipeline before its first paint.
       if (last?.editor === editor && last.id === activeNote.id && last.images === activeNote.images && editor.childNodes.length) return;
@@ -3621,7 +3671,7 @@ export const QuickNoteWindow: React.FC = () => {
         editorDomCache.current.clear();
       }
     }
-  }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.images, textModeOpening]);
+  }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.images, textModeOpening, externalRevision]);
 
 
   // Protected or deleted records must not survive as detached document nodes.
@@ -3694,7 +3744,7 @@ export const QuickNoteWindow: React.FC = () => {
 
     if (titleDebounceTimerRef.current) clearTimeout(titleDebounceTimerRef.current);
     const targetNoteId = activeNoteIdRef.current;
-    if (targetNoteId) useNoteStore.getState().markNoteDirty(targetNoteId);
+    if (targetNoteId) useNoteStore.getState().markNoteDirty(targetNoteId, 'title');
     titleDebounceTimerRef.current = setTimeout(() => {
       titleDebounceTimerRef.current = null;
       if (targetNoteId) void updateNote(targetNoteId, { title: val }).catch(() => {});
@@ -4635,7 +4685,7 @@ export const QuickNoteWindow: React.FC = () => {
 
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       const targetNoteId = activeNote?.id || activeNoteIdRef.current;
-      if (targetNoteId) useNoteStore.getState().markNoteDirty(targetNoteId);
+      if (targetNoteId) useNoteStore.getState().markNoteDirty(targetNoteId, 'checklistContent');
       debounceTimerRef.current = setTimeout(() => {
         debounceTimerRef.current = null;
         if (targetNoteId) {
@@ -5588,7 +5638,7 @@ export const QuickNoteWindow: React.FC = () => {
             onSelectNote={handleSelectNote}
             onToggleLockNote={(noteId, isCurrentlyUnlocked) => {
               if (isCurrentlyUnlocked) {
-                setUnlockedNoteIds((prev) => prev.filter((id) => id !== noteId));
+                forgetUnlockedNote(noteId);
               } else {
                 handleSelectNote(noteId);
                 setTimeout(() => {

@@ -115,3 +115,5 @@ Buyo/
 - Desktop/mobile QA: run responsive route entry-point checks at 1440×900, 320×640 and 844×390, including viewport clipping; compare sidebar rapid reversal and system/low-power behavior. [Apple HIG Motion](https://developer.apple.com/design/human-interface-guidelines/motion), [Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars). Chromium emulation is not a physical iPhone/Android FPS benchmark.
 
 - PO folder regression: run `node scripts/po-folder-undo-browser.mjs` and `node scripts/po-folder-status-race-browser.mjs` on loopback Vite dev. Verifies real UI stale undo, latest undo, persistence, selected-ID reads, concurrent receipt/move, and mixed-folder atomic rollback with real IndexedDB fault injection.
+
+- Kiểm tra hồi quy đa tab trên Vite loopback bằng `BUYO_URL=http://127.0.0.1:4196/ node scripts/note-cross-tab-browser.mjs`: đồng bộ bản sạch, xung đột cùng trường, hợp nhất trường độc lập, restore và đổi PIN; không dùng dữ liệu thật.

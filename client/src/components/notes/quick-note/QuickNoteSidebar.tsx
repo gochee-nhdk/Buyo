@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { SidebarToggleButton } from '@/components/ui/SidebarToggleButton';
 import type { QuickNoteItem } from '@/types/workspace';
 import { formatNotePreview, matchesNoteSmartFilter, type NoteSmartFilter } from './noteHelpers';
+import { useHorizontalRail } from './horizontalRail';
 
 export const QUICK_NOTE_LIST_PANEL_ID = 'quick-note-list-panel';
 
@@ -98,6 +99,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
   }) => {
     const [smartFilters, setSmartFilters] = React.useState<Record<NoteListMode, NoteSmartFilter>>({ text: 'all', checklist: 'all' });
     const smartFilter = smartFilters[editorMode];
+    const { railRef:filterRailRef, contentRef:filterContentRef } = useHorizontalRail(`${editorMode}:${smartFilter}`);
     const setSmartFilter = (id: NoteSmartFilter) => setSmartFilters(prev => ({ ...prev, [editorMode]: id }));
     const visibleNotes = React.useMemo(() => smartFilter === 'all' ? filteredNotes :
       filteredNotes.filter(note => matchesNoteSmartFilter(note, smartFilter, unlockedNoteIds.includes(note.id))),
@@ -180,7 +182,9 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                 </button>
               )}
             </div>
-            <div role="group" aria-label="Lọc nhanh ghi chú" className="flex flex-wrap gap-1.5">
+            <div ref={filterRailRef} role="group" aria-label="Lọc nhanh ghi chú"
+              className="min-w-0 w-full overflow-x-auto overflow-y-hidden touch-pan-x overscroll-x-contain [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20">
+              <div ref={filterContentRef} className="relative flex flex-nowrap w-max min-w-full items-center gap-1.5 p-1">
               {SMART_FILTERS.filter(filter => editorMode !== 'checklist' || filter.id !== 'attachments').map(filter => (
                 <button
                   key={filter.id}
@@ -188,7 +192,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                   aria-pressed={smartFilter === filter.id}
                   onClick={() => setSmartFilter(filter.id)}
                   className={cn(
-                    'min-h-7 [@media(pointer:coarse)]:min-h-11 px-2.5 rounded-pill text-[11.5px] font-semibold transition-[background-color,color,transform] duration-hover ease-spring active:scale-95 touch-manipulation cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50',
+                    'shrink-0 whitespace-nowrap min-h-7 [@media(pointer:coarse)]:min-h-11 px-2.5 rounded-pill text-[11.5px] font-semibold transition-[background-color,color,transform] duration-hover ease-spring active:scale-95 touch-pan-x cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50',
                     smartFilter === filter.id
                       ? 'apple-chip-active text-[#0066cc] dark:text-[#64b5ff]'
                       : 'apple-chip-raised text-fm-textPrimary'
@@ -197,6 +201,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                   {filter.label}
                 </button>
               ))}
+              </div>
             </div>
           </div>
 

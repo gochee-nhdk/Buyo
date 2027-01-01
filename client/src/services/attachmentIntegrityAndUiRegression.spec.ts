@@ -85,7 +85,8 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
 });
 
 import { attachmentService, type StoredAttachment } from './attachmentService';
-import { noteService, extractAttachmentIdsFromNote } from './noteService';
+import { noteService, NoteEditConflictError, extractAttachmentIdsFromNote } from './noteService';
+import { useNoteStore } from '@/stores/note-store';
 import { getNoteImageOriginal } from './noteImageOriginal';
 import type { QuickNoteItem } from '@/types/workspace';
 import { backupService, rewriteNotesAttachmentIds } from './backupService';
@@ -435,6 +436,43 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     memStores.get(STORES.NOTES)!.delete(row.id);
     expect(await noteService.changeColor(row.id,'blue')).toBeNull();
     expect(await idbGetById(STORES.NOTES,row.id)).toBeUndefined();
+  });
+
+  it('checks the editor base, not just the latest raw transaction snapshot', async () => {
+    const row = await noteService.saveNote({title:'Base title',content:'<p>Base body</p>'});
+    await noteService.saveNote({id:row.id,content:'<p>Other tab body</p>'});
+    await expect(noteService.saveNote({id:row.id,content:'<p>Stale draft</p>'},undefined,[],{content:row.content,noteType:row.noteType,isLocked:false}))
+      .rejects.toBeInstanceOf(NoteEditConflictError);
+    expect(await idbGetById(STORES.NOTES,row.id)).toMatchObject({content:'<p>Other tab body</p>'});
+    // Independent field edits may merge without replacing the remote body.
+    const updated = await noteService.saveNote({id:row.id,title:'Independent title'},undefined,[],{title:row.title,noteType:row.noteType,isLocked:false});
+    expect(updated).toMatchObject({title:'Independent title',content:'<p>Other tab body</p>'});
+    const idempotent=await noteService.saveNote({id:row.id,content:updated.content},undefined,[],{content:row.content});
+    expect(idempotent.content).toBe(updated.content);
+    await noteService.saveNote({id:row.id,isLocked:true,password:'synthetic-new-lock'});
+    await expect(noteService.saveNote({id:row.id,content:'<p>Stale unlocked draft</p>'},undefined,[],{content:updated.content,isLocked:false}))
+      .rejects.toBeInstanceOf(NoteEditConflictError);
+    expect(await idbGetById(STORES.NOTES,row.id)).toMatchObject({content:updated.content,isLocked:true});
+  });
+
+  it('keeps a pending title base through a body save and authoritative refresh', async () => {
+    const previous = useNoteStore.getState();
+    const row = await noteService.saveNote({title:'Original title', content:'<p>Original body</p>'});
+    try {
+      useNoteStore.setState({notes:[row],noteSaveStatuses:{},noteRefreshRevisions:{}});
+      useNoteStore.getState().markNoteDirty(row.id,'title');
+      await noteService.saveNote({id:row.id,title:'Committed remote title'});
+      await useNoteStore.getState().loadNotes({refresh:true});
+      expect(useNoteStore.getState().notes.find(n=>n.id===row.id)?.title).toBe(row.title);
+      await useNoteStore.getState().updateNote(row.id,{content:'<p>Independent body</p>'});
+      expect(useNoteStore.getState().noteSaveStatuses[row.id]).toBe('dirty');
+      await expect(useNoteStore.getState().updateNote(row.id,{title:'Stale draft title'})).rejects.toBeInstanceOf(NoteEditConflictError);
+      expect(useNoteStore.getState().noteSaveStatuses[row.id]).toBe('error');
+      expect(await idbGetById(STORES.NOTES,row.id)).toMatchObject({title:'Committed remote title',content:'<p>Independent body</p>'});
+    } finally {
+      await useNoteStore.getState().deleteNote(row.id);
+      useNoteStore.setState(previous);
+    }
   });
 
   it('PIN changes refuse a stale verified credential or a newly locked note', async () => {
