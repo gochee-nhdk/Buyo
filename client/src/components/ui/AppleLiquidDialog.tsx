@@ -3,6 +3,7 @@ import React, { useRef, useCallback, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { motionTokens, useReducedMotion } from '@/lib/motion';
+import { readInterruptedFlipRect, type FlipGeometry } from '@/lib/interruptibleFlip';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useKeyboardSafeEntrance, useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
@@ -66,6 +67,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
   const lastPanelRectRef = useRef<DOMRect | null>(null);
   const flipAnimRef = useRef<Animation | null>(null);
+  const flipGeometryRef = useRef<FlipGeometry | null>(null);
 
   const mobileViewport = useMobileVisualViewport(shouldRender);
   const keyboardInterruptedEntrance = useKeyboardSafeEntrance(shouldRender, Boolean(mobileViewport?.isKeyboardOpen));
@@ -124,6 +126,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
         flipAnimRef.current.cancel();
         flipAnimRef.current = null;
       }
+      flipGeometryRef.current = null;
       const currentPanel = dialogPanelRef.current;
       if (currentPanel) {
         currentPanel.removeAttribute('data-dialog-flipping');
@@ -141,6 +144,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
       prevFullscreenRef.current = effectiveFullscreen;
       flipAnimRef.current?.cancel();
       flipAnimRef.current = null;
+      flipGeometryRef.current = null;
       const currentPanel = dialogPanelRef.current;
       if (currentPanel) {
         currentPanel.removeAttribute('data-dialog-flipping');
@@ -158,12 +162,25 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     const panel = dialogPanelRef.current;
     if (!panel) return;
 
-    if (flipAnimRef.current) {
-      flipAnimRef.current.cancel();
+    // The new layout has already committed. Reading its transformed bounds
+    // here would apply the old transform to NEW dimensions, while the saved
+    // rect is the old target, not the currently visible rectangle. Recover the
+    // actual prior interpolated geometry from the running WAAPI effect before
+    // cancelling it, so an interrupted morph reverses without a size/position jump.
+    let prevRect = lastPanelRectRef.current;
+    const previousAnimation = flipAnimRef.current;
+    const previousGeometry = flipGeometryRef.current;
+    if (previousAnimation) {
+      if (previousGeometry) {
+        prevRect = readInterruptedFlipRect(previousAnimation, previousGeometry);
+      }
+      previousAnimation.cancel();
       flipAnimRef.current = null;
+      flipGeometryRef.current = null;
+      panel.removeAttribute('data-dialog-flipping');
+      panel.style.willChange = '';
     }
 
-    const prevRect = lastPanelRectRef.current;
     const nextRect = panel.getBoundingClientRect();
     lastPanelRectRef.current = nextRect;
 
@@ -199,11 +216,13 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
       }
     );
     flipAnimRef.current = anim;
+    flipGeometryRef.current = { from: prevRect, to: nextRect };
 
     const handleSettled = () => {
       // A cancellation event from an older FLIP must not clear a newer one.
       if (flipAnimRef.current !== anim) return;
       flipAnimRef.current = null;
+      flipGeometryRef.current = null;
       const currentPanel = dialogPanelRef.current;
       if (currentPanel) {
         currentPanel.removeAttribute('data-dialog-flipping');
@@ -229,6 +248,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
         flipAnimRef.current.cancel();
         flipAnimRef.current = null;
       }
+      flipGeometryRef.current = null;
       const activePanel = dialogPanelRef.current || panel;
       if (activePanel) {
         activePanel.removeAttribute('data-dialog-flipping');
