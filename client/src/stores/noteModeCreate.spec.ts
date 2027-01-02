@@ -54,3 +54,65 @@ describe('note opening with unavailable authoritative data',()=>{
     } finally {useNoteStore.getState().closeNote();useNoteStore.setState(previous);}
   });
 });
+
+describe('explicit note creation ownership',()=>{
+  const record=(id:string,noteType:'note'|'checklist'='note'):QuickNoteItem=>({
+    id,noteType,title:id,content:noteType==='checklist'?'<p><br></p>':'<p>draft</p>',checklistContent:'',
+    createdAt:'2027-01-02T00:00:00Z',updatedAt:'2027-01-02T00:00:00Z'
+  });
+  it('holds resolving state until the new record commits, then selects only that record',async()=>{
+    const previous=useNoteStore.getState(),old=record('old'),created=record('created');
+    let release!:(value:QuickNoteItem)=>void;
+    const spy=vi.spyOn(noteService,'saveNote').mockImplementationOnce(()=>new Promise(resolve=>{release=resolve}));
+    try{
+      useNoteStore.setState({notes:[old],isOpen:true,resolvingOpen:false,requestedMode:null,activeNoteId:old.id,activeTextNoteId:old.id});
+      const pending=useNoteStore.getState().createNote('note');
+      expect(useNoteStore.getState()).toMatchObject({resolvingOpen:true,activeNoteId:old.id});
+      release(created);await pending;
+      expect(useNoteStore.getState()).toMatchObject({resolvingOpen:false,isOpen:true,activeNoteId:created.id,activeTextNoteId:created.id,requestedMode:'text'});
+      expect(useNoteStore.getState().notes).toEqual([created,old]);
+    }finally{spy.mockRestore();useNoteStore.getState().closeNote();useNoteStore.setState(previous);}
+  });
+  it('late explicit creation never reopens a closed note or overrides newer mode/selection',async()=>{
+    const previous=useNoteStore.getState(),old=record('old'),todo=record('todo','checklist'),created=record('created');
+    let release!:(value:QuickNoteItem)=>void;
+    const spy=vi.spyOn(noteService,'saveNote').mockImplementation(()=>new Promise(resolve=>{release=resolve}));
+    try{
+      useNoteStore.setState({notes:[old,todo],isOpen:true,resolvingOpen:false,requestedMode:null,activeNoteId:old.id,activeTextNoteId:old.id,activeChecklistId:todo.id});
+      const pending=useNoteStore.getState().createNote('note');
+      useNoteStore.getState().selectNote(todo.id);
+      release(created);await pending;
+      expect(useNoteStore.getState()).toMatchObject({resolvingOpen:false,isOpen:true,activeNoteId:todo.id,activeChecklistId:todo.id});
+      const next=record('next');
+      const closing=useNoteStore.getState().createNote('note');useNoteStore.getState().closeNote();
+      release(next);await closing;
+      expect(useNoteStore.getState()).toMatchObject({resolvingOpen:false,isOpen:false,activeNoteId:todo.id});
+      expect(useNoteStore.getState().notes.map(n=>n.id)).toContain(next.id);
+    }finally{spy.mockRestore();useNoteStore.getState().closeNote();useNoteStore.setState(previous);}
+  });
+  it('a rejected creation restores the current owner and allows an explicit retry',async()=>{
+    const previous=useNoteStore.getState(),old=record('old'),created=record('retry');
+    const spy=vi.spyOn(noteService,'saveNote').mockRejectedValueOnce(new DOMException('quota','QuotaExceededError')).mockResolvedValueOnce(created);
+    try{
+      useNoteStore.setState({notes:[old],isOpen:true,resolvingOpen:false,requestedMode:null,activeNoteId:old.id,activeTextNoteId:old.id});
+      await expect(useNoteStore.getState().createNote('note')).rejects.toThrow('quota');
+      expect(useNoteStore.getState()).toMatchObject({resolvingOpen:false,isOpen:true,activeNoteId:old.id,notes:[old]});
+      await useNoteStore.getState().createNote('note');
+      expect(useNoteStore.getState()).toMatchObject({resolvingOpen:false,activeNoteId:created.id});
+    }finally{spy.mockRestore();useNoteStore.getState().closeNote();useNoteStore.setState(previous);}
+  });
+  it('older completion cannot clear another pending create or switch its selected identity',async()=>{
+    const previous=useNoteStore.getState(),old=record('old'),first=record('first'),second=record('second','checklist');
+    const releases:Array<(value:QuickNoteItem)=>void>=[];
+    const spy=vi.spyOn(noteService,'saveNote').mockImplementation(()=>new Promise(resolve=>{releases.push(resolve)}));
+    try{
+      useNoteStore.setState({notes:[old],isOpen:true,resolvingOpen:false,requestedMode:null,activeNoteId:old.id,activeTextNoteId:old.id,activeChecklistId:null});
+      const a=useNoteStore.getState().createNote('note'),b=useNoteStore.getState().createNote('checklist');
+      releases[0](first);await a;
+      expect(useNoteStore.getState()).toMatchObject({resolvingOpen:true,activeNoteId:old.id});
+      releases[1](second);await b;
+      expect(useNoteStore.getState()).toMatchObject({resolvingOpen:false,activeNoteId:second.id,activeChecklistId:second.id,requestedMode:'checklist'});
+      expect(useNoteStore.getState().notes.map(n=>n.id)).toEqual([second.id,first.id,old.id]);
+    }finally{spy.mockRestore();useNoteStore.getState().closeNote();useNoteStore.setState(previous);}
+  });
+});

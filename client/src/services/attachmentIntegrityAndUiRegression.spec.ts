@@ -34,6 +34,7 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
       if (faults.failReadId === id) throw new Error('synthetic authoritative read failure');
       return getStore(storeName).get(id) as T | undefined;
     },
+    idbGetManyByIds: async <T>(storeName: string, ids: readonly string[]) => ids.map(id => (getStore(storeName).get(id) as T | undefined) ?? null),
     idbGetByIndex: async <T>(storeName: string, indexName: string, value: unknown) => {
       for (const rec of getStore(storeName).values()) {
         if (rec[indexName] === value) return rec as T;
@@ -56,10 +57,14 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
       }
       return out;
     },
-    idbMutateStoresAtomic: async (mutations: Record<string, { puts?: Array<Record<string, unknown> & {id:string}>; deletes?: string[]; checks?: Array<{id:string;test:(value:unknown)=>boolean}> }>) => {
+    idbMutateStoresAtomic: async (mutations: Record<string, { puts?: Array<Record<string, unknown> & {id:string}>; deletes?: string[]; checks?: Array<{id:string;test:(value:unknown)=>boolean}>; snapshot?: Array<Record<string,unknown>> }>) => {
       faults.beforeWrite?.();
       faults.beforeWrite = undefined;
       for (const [name, mutation] of Object.entries(mutations)) {
+        if (mutation.snapshot) {
+          const current=getStore(name);
+          if (current.size !== mutation.snapshot.length || mutation.snapshot.some(row => !actual.samePersistedValue(row,current.get(String(row.id))))) throw new Error('synthetic guarded snapshot conflict');
+        }
         for (const check of mutation.checks || []) {
           if (!check.test(getStore(name).get(check.id))) throw new Error('synthetic guarded write conflict');
         }
@@ -85,7 +90,7 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
 });
 
 import { attachmentService, type StoredAttachment } from './attachmentService';
-import { noteService, NoteEditConflictError, extractAttachmentIdsFromNote } from './noteService';
+import { noteService, NoteEditConflictError, extractAttachmentIdsFromNote, cleanupOrphanedAttachments } from './noteService';
 import { useNoteStore } from '@/stores/note-store';
 import { getNoteImageOriginal } from './noteImageOriginal';
 import type { QuickNoteItem } from '@/types/workspace';
@@ -102,6 +107,25 @@ const ROOT_SRC = resolve(__dirname, '..');
 describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite', () => {
   beforeEach(() => {
     memStores.clear();
+  });
+
+  it('keeps shared bytes when an orphan scan races a newly committed note reference',async()=>{
+    const doc = await attachmentService.saveAttachment(new File(['synthetic shared bytes'],'shared.txt',{type:'text/plain'}),'shared.txt');
+    const raw = await idbGetById<StoredAttachment>(STORES.ATTACHMENTS,doc.id);
+    const another=await attachmentService.saveAttachment(new File(['other synthetic bytes'],'other.txt',{type:'text/plain'}),'other.txt');
+    faults.beforeWrite=()=>{
+      const notes = memStores.get(STORES.NOTES) ?? new Map();
+      memStores.set(STORES.NOTES,notes);
+      notes.set('new-note',{id:'new-note',title:'Concurrent note',content:generateFileCardHtml(doc.id,'shared.txt','txt','22 B')});
+    };
+    expect(await cleanupOrphanedAttachments([doc.id,another.id])).toEqual([]);
+    expect(await idbGetById(STORES.ATTACHMENTS,another.id)).toBeDefined();
+    expect(await idbGetById(STORES.ATTACHMENTS,doc.id)).toEqual(raw);
+    expect(memStores.get(STORES.NOTES)?.get('new-note')?.content).toContain(doc.id);
+    memStores.get(STORES.NOTES)?.delete('new-note');
+    expect(await cleanupOrphanedAttachments([doc.id,another.id,doc.id])).toEqual([doc.id,another.id]);
+    expect(await idbGetById(STORES.ATTACHMENTS,another.id)).toBeUndefined();
+    expect(await idbGetById(STORES.ATTACHMENTS,doc.id)).toBeUndefined();
   });
 
   it('1A: saveAttachment persists an immutable detached Blob (never raw File) and getAttachmentBlob self-heals unreadable legacy records from dataUrl', async () => {

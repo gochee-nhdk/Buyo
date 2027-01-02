@@ -1,4 +1,4 @@
-import { STORES, idbGetById, idbGetByIndex, idbGetAll, idbPut, idbDelete } from './storage/indexedDb';
+import { STORES, idbGetById, idbGetManyByIds, idbGetByIndex, idbGetAll, idbPut, idbMutateStoresAtomic, samePersistedValue, getActiveDbName } from './storage/indexedDb';
 import { LEGACY_FM_DB_NAMES, listExistingDatabaseNames, openExistingDbReadOnly } from './storage/dbMigration';
 import { formatFileSize } from './noteImageService';
 import { autoBackupManager } from './autoBackupManager';
@@ -486,22 +486,40 @@ export const attachmentService = {
   },
 
   /**
-   * Delete an attachment from IndexedDB and release its object URL.
+   * Delete only the candidate orphans from an authoritative note scan, then
+   * release their object URLs. One guarded batch regardless of file count.
    */
-  async deleteAttachment(id: string): Promise<boolean> {
-    const cachedUrl = objectUrlCache.get(id);
-    if (cachedUrl) {
+  async deleteAttachmentsAfterReferenceScan(ids: readonly string[], referenceSnapshot: unknown[], dbName: string): Promise<string[]> {
+    if (!ids.length || getActiveDbName() !== dbName) return [];
+    let deleted: string[];
+    // Another tab may attach the same deduplicated bytes or restore a note
+    // between the scan and deletion. Guard both stores in one transaction.
+    try {
+      const uniqueIds = [...new Set(ids)];
+      const current = await idbGetManyByIds<StoredAttachment>(STORES.ATTACHMENTS, uniqueIds);
+      if (getActiveDbName() !== dbName) return [];
+      const records = current.filter((value): value is StoredAttachment => value !== null);
+      if (!records.length) return [];
+      deleted = records.map(value => value.id);
+      await idbMutateStoresAtomic({
+        [STORES.NOTES]: { snapshot: referenceSnapshot },
+        [STORES.ATTACHMENTS]: { deletes: deleted, checks: records.map(record => ({
+          id: record.id, test: value => samePersistedValue(record, value),
+        })) },
+      });
+    } catch {
+      // A changed graph is not proof of an orphan. Retain bytes for safety.
+      return [];
+    }
+    for (const id of deleted) {
+      const cachedUrl = objectUrlCache.get(id);
+      if (!cachedUrl) continue;
       try {
         URL.revokeObjectURL(cachedUrl);
       } catch (err) { logRecoveredError('attachmentService', err); }
       objectUrlCache.delete(id);
     }
-    try {
-      await idbDelete(STORES.ATTACHMENTS, id);
-      autoBackupManager.scheduleSync(2500);
-      return true;
-    } catch {
-      return false;
-    }
+    autoBackupManager.scheduleSync(2500);
+    return deleted;
   },
 };

@@ -116,6 +116,10 @@ jobs:
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-cross-tab-browser.mjs
           BUYO_QA_MOBILE=1 BUYO_URL=http://127.0.0.1:4196/ node scripts/note-cross-tab-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-open-race-browser.mjs
+          for mode in title close failure mode select locked; do
+            BUYO_CASE="$mode" BUYO_URL=http://127.0.0.1:4196/ node scripts/note-create-owner-browser.mjs
+            BUYO_MOBILE=1 BUYO_CASE="$mode" BUYO_URL=http://127.0.0.1:4196/ node scripts/note-create-owner-browser.mjs
+          done
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-filter-rail-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/apple-typography-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/apple-accessibility-browser.mjs
@@ -130,6 +134,12 @@ jobs:
           done
           for mode in switch quota success; do
             BUYO_MOBILE=1 BUYO_CASE="$mode" BUYO_URL=http://127.0.0.1:4196/ node scripts/note-attachment-race-browser.mjs
+          done
+          for mode in shared-after-snapshot text-after-snapshot held-upload unrelated-overwrite replace-control skip-after-delete cleanup-after-read cleanup-control skip-control; do
+            BUYO_CASE="$mode" BUYO_URL=http://127.0.0.1:4196/ node scripts/backup-attachment-concurrency-browser.mjs
+          done
+          for mode in shared-after-snapshot held-upload replace-control skip-after-delete cleanup-after-read cleanup-control; do
+            BUYO_MOBILE=1 BUYO_CASE="$mode" BUYO_URL=http://127.0.0.1:4196/ node scripts/backup-attachment-concurrency-browser.mjs
           done
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-mode-switch-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/vault-integrity-browser.mjs

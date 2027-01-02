@@ -739,10 +739,19 @@ function planGuardedStoreWrites(next: unknown[], previous?: unknown[]): StoreWri
     })),
   };
 }
-type NamedStoreWritePlan = StoreWritePlan & { name: StoreName; checks?: AtomicWriteCheck[] };
+type NamedStoreWritePlan = StoreWritePlan & { name: StoreName; checks?: AtomicWriteCheck[]; snapshot?: unknown[] };
+
+// A store-wide snapshot guard also rejects new keys, not just changes to
+// records that happen to be in the write plan. The read is part of the same
+// readwrite transaction, so newly referenced binaries cannot escape validation.
+function sameStoreSnapshot(expected: unknown[], current: unknown[]): boolean {
+  if (expected.length !== current.length || !expected.every(isIdentifiedRecord) || !current.every(isIdentifiedRecord)) return false;
+  const before = new Map(expected.map(record => [record.id, record]));
+  return before.size === expected.length && current.every(record => before.has(record.id) && samePersistedValue(before.get(record.id), record));
+}
 
 function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan[]): Promise<void> {
-  const plans = allPlans.filter((plan) => plan.clear || plan.deletes.length || plan.puts.length || plan.checks?.length);
+  const plans = allPlans.filter((plan) => plan.clear || plan.deletes.length || plan.puts.length || plan.checks?.length || plan.snapshot !== undefined);
   if (plans.length === 0) return Promise.resolve();
   for (const plan of plans) {
     if (!db.objectStoreNames.contains(plan.name)) {
@@ -812,27 +821,32 @@ function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan
       }
     };
     try {
-      const checks = plans.flatMap(plan => (plan.checks ?? []).map(check => ({ ...check, name: plan.name })));
-      if (!checks.length) {
+      // All record and full-store checks must pass before any write.
+      const recordChecks = plans.flatMap(plan => (plan.checks ?? []).map(check => ({ ...check, name: plan.name })));
+      const snapshotChecks = plans.filter(plan => plan.snapshot !== undefined);
+      let remaining = recordChecks.length + snapshotChecks.length;
+      if (!remaining) {
         queueWrites();
       } else {
-        // All reads and writes share the same readwrite transaction. Enqueue
-        // writes only after all checks pass; no asynchronous gap can race a
-        // lock/edit in another tab or publish any partial sheet.
-        let remaining = checks.length;
-        for (const check of checks) {
+        const checked = (valid: () => boolean) => {
+          if (firstError) return;
+          try {
+            if (!valid()) {
+              fail(new Error('Dữ liệu đã thay đổi hoặc được khóa ở cửa sổ khác. Vui lòng kiểm tra lại dữ liệu rồi thử lại.'), 'IndexedDB precondition failed');
+              return;
+            }
+            if (--remaining === 0) queueWrites();
+          } catch (err) { fail(err, 'IndexedDB precondition failed'); }
+        };
+        for (const check of recordChecks) {
           const req = tx.objectStore(check.name).get(check.id);
           req.onerror = () => fail(req.error, 'IndexedDB precondition read failed');
-          req.onsuccess = () => {
-            if (firstError) return;
-            try {
-              if (!check.test(req.result)) {
-                fail(new Error('Dữ liệu đã thay đổi hoặc được khóa ở cửa sổ khác. Vui lòng kiểm tra lại dữ liệu rồi thử lại.'), 'IndexedDB precondition failed');
-                return;
-              }
-              if (--remaining === 0) queueWrites();
-            } catch (err) { fail(err, 'IndexedDB precondition failed'); }
-          };
+          req.onsuccess = () => checked(() => check.test(req.result));
+        }
+        for (const plan of snapshotChecks) {
+          const req = tx.objectStore(plan.name).getAll();
+          req.onerror = () => fail(req.error, 'IndexedDB snapshot precondition read failed');
+          req.onsuccess = () => checked(() => sameStoreSnapshot(plan.snapshot!, req.result));
         }
       }
     } catch (syncErr) {
@@ -849,19 +863,29 @@ function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan
  */
 export const idbReplaceAllStoresAtomic = async (
   storeData: AtomicStoreData,
-  previousStoreData?: AtomicStoreData
-): Promise<void> =>
-  withDbRetry((db) => executeAtomicStoreWrites(
+  previousStoreData?: AtomicStoreData,
+  // Opt-in strict checks for stores whose complete membership/relationships
+  // were used to stage a restore. Ordinary targeted mutations retain delta semantics.
+  snapshotGuardStores: readonly StoreName[] = []
+): Promise<void> => {
+  for (const name of snapshotGuardStores) {
+    if (!previousStoreData?.[name] || !(name in storeData)) {
+      return Promise.reject(new Error('Thiếu bản chụp dữ liệu để xác minh khôi phục an toàn.'));
+    }
+  }
+  return withDbRetry((db) => executeAtomicStoreWrites(
     db,
-    (Object.keys(storeData) as StoreName[]).map((name) => ({
-      name,
-      ...planGuardedStoreWrites(storeData[name] ?? [], previousStoreData?.[name]),
-    }))
+    (Object.keys(storeData) as StoreName[]).map((name) => {
+      const plan = planGuardedStoreWrites(storeData[name] ?? [], previousStoreData?.[name]);
+      const snapshot = snapshotGuardStores.includes(name) ? previousStoreData![name] : undefined;
+      return { name, ...plan, checks: snapshot === undefined ? plan.checks : undefined, snapshot };
+    })
   ));
+};
 
 /** Atomically apply targeted puts/deletes without clearing unrelated records. */
 export const idbMutateStoresAtomic = async (
-  mutations: Partial<Record<StoreName, { puts?: unknown[]; deletes?: string[]; checks?: AtomicWriteCheck[] }>>
+  mutations: Partial<Record<StoreName, { puts?: unknown[]; deletes?: string[]; checks?: AtomicWriteCheck[]; snapshot?: unknown[] }>>
 ): Promise<void> =>
   withDbRetry((db) => executeAtomicStoreWrites(
     db,
@@ -871,6 +895,7 @@ export const idbMutateStoresAtomic = async (
       puts: mutations[name]?.puts ?? [],
       deletes: mutations[name]?.deletes ?? [],
       checks: mutations[name]?.checks,
+      snapshot: mutations[name]?.snapshot,
     }))
   ));
 
