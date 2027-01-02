@@ -63,6 +63,23 @@ jobs:
       - name: Camera dark/light illumination, wheel and toast alignment
         run: node scripts/camera-ux-browser.mjs
 
+      - name: Camera stable viewfinder geometry and header hit targets
+        run: node scripts/camera-stage-browser.mjs
+
+      - name: Shared segmented-control surface and geometry
+        run: |
+          set -euo pipefail
+          (cd client && exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4196 --strictPort) > "$RUNNER_TEMP/buyo-segments.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:4196/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4196/ > /dev/null
+          node scripts/segmented-consistency-browser.mjs
+          node scripts/camera-toast-ownership-browser.mjs
+
       - name: BuyoBooth rail geometry, wheel boundaries and compatible review layout
         run: |
           set -euo pipefail
@@ -102,15 +119,25 @@ jobs:
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-filter-rail-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/apple-typography-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/apple-accessibility-browser.mjs
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/dialog-focus-browser.mjs
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/file-preview-motion-browser.mjs
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/writing-draft-motion-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/theme-segment-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-camera-overlay-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-image-original-browser.mjs
+          for mode in switch return close quota success mixed mixed-quota remote-delete remote-edit reattach reattach-quota; do
+            BUYO_CASE="$mode" BUYO_URL=http://127.0.0.1:4196/ node scripts/note-attachment-race-browser.mjs
+          done
+          for mode in switch quota success; do
+            BUYO_MOBILE=1 BUYO_CASE="$mode" BUYO_URL=http://127.0.0.1:4196/ node scripts/note-attachment-race-browser.mjs
+          done
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-mode-switch-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/vault-integrity-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/vault-mode-recovery-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-folder-undo-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-folder-status-race-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-tracking-browser.mjs
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/po-reminder-daily-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-import-browser.mjs
 
       - name: Install Gitleaks (pinned and verified)

@@ -196,9 +196,10 @@ const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
     <div
       ref={trackRef}
       role="radiogroup"
+      data-single-pill
       aria-label={ariaLabel}
       onKeyDown={handleSortKeyDown}
-      className="liquid-glass-segmented-track touch-manipulation p-[3px] !grid grid-cols-3 w-full relative select-none [@media(pointer:coarse)]:!h-[50px]"
+      className="liquid-glass-segmented-track touch-manipulation p-[3px] !grid grid-cols-3 w-full relative select-none [@media(pointer:coarse)]:min-h-[50px]"
     >
       <div
         ref={pillRef}
@@ -223,10 +224,10 @@ const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
             data-tab-id={seg.id}
             onClick={() => onChange(seg.id)}
             className={cn(
-              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] [@media(pointer:coarse)]:h-[44px] items-center justify-center rounded-pill text-[12px] leading-none select-none cursor-pointer px-2 active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 py-1 items-center justify-center rounded-pill text-[12px] leading-none select-none cursor-pointer px-2 active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
               active
                 ? 'font-semibold text-[#0066cc] dark:text-white'
-                : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white'
             )}
           >
             <span className="inline-grid max-w-full">

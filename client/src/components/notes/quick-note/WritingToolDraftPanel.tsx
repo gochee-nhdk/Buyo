@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { useReducedMotion } from '@/lib/motion';
+import { readInterruptedFlipRect, type FlipGeometry } from '@/lib/interruptibleFlip';
 import {
   SFWandAndSparkles,
   SFArrowDownRightAndArrowUpLeft,
@@ -53,6 +54,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
     const lastRectRef = useRef<DOMRect | null>(null);
     const prevExpandedRef = useRef(effectiveExpanded);
     const flipAnimRef = useRef<Animation | null>(null);
+    const flipGeometryRef = useRef<FlipGeometry | null>(null);
 
     useEffect(() => {
       if (typeof window === 'undefined') return;
@@ -89,6 +91,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
         prevExpandedRef.current = effectiveExpanded;
         flipAnimRef.current?.cancel();
         flipAnimRef.current = null;
+        flipGeometryRef.current = null;
         const panel = panelRef.current;
         if (panel) lastRectRef.current = panel.getBoundingClientRect();
         return;
@@ -99,12 +102,16 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
       const panel = panelRef.current;
       if (!panel) return;
 
+      let prevRect = lastRectRef.current;
       if (flipAnimRef.current) {
+        if (flipGeometryRef.current) {
+          prevRect = readInterruptedFlipRect(flipAnimRef.current, flipGeometryRef.current);
+        }
         flipAnimRef.current.cancel();
         flipAnimRef.current = null;
+        flipGeometryRef.current = null;
       }
 
-      const prevRect = lastRectRef.current;
       const nextRect = panel.getBoundingClientRect();
       lastRectRef.current = nextRect;
 
@@ -129,10 +136,12 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
         }
       );
       flipAnimRef.current = anim;
+      flipGeometryRef.current = { from: prevRect, to: nextRect };
 
       const handleSettled = () => {
         if (flipAnimRef.current !== anim) return;
         flipAnimRef.current = null;
+        flipGeometryRef.current = null;
         const currentPanel = panelRef.current;
         if (currentPanel) {
           const settledRect = currentPanel.getBoundingClientRect();
@@ -152,6 +161,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
           flipAnimRef.current.cancel();
           flipAnimRef.current = null;
         }
+        flipGeometryRef.current = null;
       };
     }, []);
 

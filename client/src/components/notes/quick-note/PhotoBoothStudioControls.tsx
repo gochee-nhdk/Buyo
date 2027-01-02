@@ -14,14 +14,14 @@ const TABS = [
   { id: 'film', label: 'Màu phim', icon: <SFCircleLefthalfFilled size={14} /> },
 ] as const;
 
-const cardStyle = `relative flex flex-col items-center justify-center gap-1 w-[92px] shrink-0 min-h-[74px] rounded-[13px] px-1.5 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] focus-visible:ring-inset disabled:opacity-40 disabled:cursor-not-allowed transition-[background-color,color,border-color,transform,opacity] duration-hover ease-spring border [@media(max-height:560px)]:min-h-[52px] [@media(max-height:560px)]:flex-row
+const cardStyle = `booth-choice relative flex flex-col items-center justify-center gap-1 w-[92px] shrink-0 rounded-[13px] px-1.5 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] focus-visible:ring-inset disabled:opacity-40 disabled:cursor-not-allowed transition-[background-color,color,border-color,transform,opacity] duration-hover ease-spring border [@media(max-height:560px)]:flex-row
   @min-[194px]/boothrail:w-[calc((100cqw-18px)/2+0.15px)] @min-[300px]/boothrail:w-[calc((100cqw-24px)/3+0.15px)]
   @min-[400px]/boothrail:w-[calc((100cqw-30px)/4+0.15px)] @min-[500px]/boothrail:w-[calc((100cqw-36px)/5+0.15px)]
   @min-[600px]/boothrail:w-[calc((100cqw-42px)/6+0.15px)] @min-[700px]/boothrail:w-[calc((100cqw-48px)/7+0.15px)]
   @min-[800px]/boothrail:w-[calc((100cqw-54px)/8+0.15px)] @min-[900px]/boothrail:w-[calc((100cqw-60px)/9+0.15px)]
   @min-[1000px]/boothrail:w-[calc((100cqw-66px)/10+0.15px)] @max-[194px]/boothrail:w-[calc(100cqw-12px)]`;
 const cardLabel = 'font-semibold leading-[1.17] text-[11.5px] text-center [@media(max-height:560px)]:text-left whitespace-normal';
-const artStyle = 'shrink-0 w-[66px] h-[42px] [@media(max-height:560px)]:w-[38px] [@media(max-height:560px)]:h-[33px] flex items-center justify-center relative';
+const artStyle = 'shrink-0 w-[66px] h-[38px] [@media(max-height:560px)]:w-[38px] [@media(max-height:560px)]:h-[33px] flex items-center justify-center relative';
 
 /** The exact export geometry, not a guessed uniform CSS grid. */
 const LayoutThumbnail=React.memo(function LayoutThumbnail({ id }: {id: BoothLayoutId}) {
@@ -144,7 +144,7 @@ function Choice({label,accessibleLabel,selected,disabled,light,onClick,title,chi
   return <button type="button" aria-label={accessibleLabel} aria-pressed={selected} disabled={disabled} title={title??accessibleLabel}
     onClick={onClick}
     className={cn(cardStyle,selected
-      ? light?'bg-[#e7f1ff] border-[#d9e8fa] text-[#0066cc]':'bg-[#0a84ff]/14 border-white/[.06] text-[#c8e3ff]'
+      ? light?'bg-[#e7f1ff] border-[#d9e8fa] text-[#0066cc]':'bg-[#0a84ff]/14 border-[#0a84ff]/35 text-[#c8e3ff]'
       : light?'bg-[#f4f4f6] border-transparent text-[#414147] hover:bg-[#eaeaec]':'bg-white/[.065] border-white/[.035] text-white/85 hover:bg-white/[.11]')}>
     {children}
     <span className={cardLabel}>{label}</span>
@@ -195,13 +195,13 @@ function CountdownGroup({countdown,onCountdown,disabled,light}:{
   const trackRef=useRef<HTMLDivElement>(null),pillRef=useRef<HTMLDivElement>(null);
   useAppleTabSpring(trackRef,pillRef,String(countdown));
   return <div className="min-w-0 overflow-x-auto scrollbar-none">
-    <div ref={trackRef} role="group" aria-label="Thời gian đếm ngược BuyoBooth"
+    <div ref={trackRef} role="group" data-single-pill aria-label="Thời gian đếm ngược BuyoBooth"
       className={cn('relative flex items-center gap-0.5 w-max rounded-pill p-[2px]',light?'bg-[#f0f0f2]':'bg-white/[.075]')}>
       <span className={cn('h-8 pl-2 pr-1 hidden @min-[400px]:flex items-center shrink-0',light?'text-[#636366]':'text-white/65')} aria-hidden="true"><SFClock size={15}/></span>
       <div ref={pillRef} aria-hidden="true" className={cn('absolute inset-y-[2px] left-0 rounded-pill pointer-events-none opacity-0 transition-opacity duration-micro ease-spring',light?'bg-[#ffffff] shadow-sm':'bg-[#4a4a4e] shadow-sm')}/>
       {BOOTH_COUNTDOWN_CHOICES.map(seconds=><button key={seconds} type="button" data-tab-id={String(seconds)} aria-label={`${seconds} giây đếm ngược`} aria-pressed={countdown===seconds} disabled={disabled}
         onClick={()=>onCountdown(seconds)} className={cn('relative z-10 shrink-0 min-w-[32px] @min-[400px]:min-w-[35px] min-h-[44px] @min-[400px]:min-h-[32px] px-1.5 rounded-full text-[11px] font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#409cff] disabled:opacity-40 transition-[background-color,color,transform] duration-hover ease-spring',
-          countdown===seconds?light?'text-[#0066cc]':'text-white':light?'text-[#49494e] hover:bg-[#e3e5e9]':'text-[#b5b5bc] hover:bg-white/[.08]')}>{seconds}s</button>)}
+          countdown===seconds?light?'text-[#0066cc]':'text-white':light?'text-[#49494e] hover:text-[#1d1d1f]':'text-[#b5b5bc] hover:text-white')}>{seconds}s</button>)}
     </div>
   </div>;
 }
@@ -221,18 +221,24 @@ export const PhotoBoothStudioControls = React.memo(function PhotoBoothStudioCont
       className={cn('@container shrink-0 relative border-t px-[max(.75rem,env(safe-area-inset-left))] pr-[max(.75rem,env(safe-area-inset-right))] pt-2 pb-1.5 transition-colors duration-hover [@media(max-height:560px)]:pt-1 [@media(max-height:560px)]:pb-0.5',
         light?'bg-[#ffffff] text-[#1d1d1f] border-black/[.06]':'bg-[#141416] text-white border-white/[.07]')}>
       <div className="w-full max-w-[68rem] mx-auto min-w-0">
-        <div className="relative flex items-center justify-center gap-3 min-w-0 pb-1.5">
+        <div className="booth-editor-heading min-w-0 pb-1.5">
+        <div className="flex items-center justify-center min-w-0">
           <SegmentedNavigation items={TABS} activeId={tab} label="Loại chỉnh sửa" onChange={id=>setTab(id as StudioTab)}
             fullWidth forceDark={!light} forceLight={light} disabled={disabled}
             className="min-w-0 @min-[400px]:max-w-[340px] h-[50px] @min-[400px]:h-[38px] [&_[role=tab]]:h-[44px] @min-[400px]:[&_[role=tab]]:h-[32px] [&_[role=tab]]:px-1.5 [&_[role=tab]]:gap-1" />
-          <span className={cn('sr-only @min-[650px]:not-sr-only @min-[650px]:absolute @min-[650px]:right-0 text-[11px] font-medium tabular-nums shrink-0',light?'text-black/55':'text-white/60')} role="status">{status}</span>
-        </div>
-        {tab==='film'&&<HorizontalChoiceRail label="Nhóm màu phim" selectionKey={filmFamily} light={light} compact>
+          </div>
+        <div className="booth-editor-context" data-booth-film={tab==='film'} data-booth-light={light}>
+        {tab==='film'?<HorizontalChoiceRail label="Nhóm màu phim" selectionKey={filmFamily} light={light} compact>
           {BOOTH_FILM_FAMILIES.map(family=><button type="button" key={family.id} disabled={disabled}
             onClick={()=>setFilmFamily(family.id)} aria-pressed={filmFamily===family.id}
             className={cn('shrink-0 rounded-full px-2.5 min-h-[30px] text-[10.5px] font-semibold transition-[background-color,color,transform] duration-hover ease-spring active:scale-95 focus-visible:ring-2 focus-visible:ring-[#0a84ff] disabled:opacity-40',
               filmFamily===family.id?light?'bg-[#e3efff] text-[#0066cc]':'bg-white/[.17] text-white':light?'bg-[#f4f4f6] text-[#55555a]':'bg-white/[.06] text-white/65')}>{family.label}</button>)}
-        </HorizontalChoiceRail>}
+        </HorizontalChoiceRail>:<div className={cn('booth-editor-summary',light?'text-[#55555a]':'text-white/70')} role="status">
+          <span>{status}</span>{tab==='layout'&&Boolean(countConstraint)&&<><span aria-hidden="true"> · </span><span>Chụp lại để đổi số ảnh</span></>}
+        </div>}
+        {tab==='film'&&<span className="sr-only" role="status">{status}</span>}
+        </div>
+        </div>
         <HorizontalChoiceRail key={tab} label={tab==='layout'?'Kiểu bố cục':tab==='frame'?'Bộ khung ảnh':'Bộ lọc màu phim'} light={light}
           selectionKey={tab==='layout'?design.layout:tab==='frame'?design.frame:`${filmFamily}:${design.film}`}>
           {tab==='layout'&&visibleLayouts.map(item=><Choice key={item.id} accessibleLabel={item.label} label={item.label} selected={design.layout===item.id}
@@ -245,7 +251,6 @@ export const PhotoBoothStudioControls = React.memo(function PhotoBoothStudioCont
           {tab==='film'&&BOOTH_FILMS.filter(item=>filmFamily==='all'||item.family===filmFamily||item.id==='natural'||item.id===design.film).map(item=><Choice key={item.id} accessibleLabel={`Màu phim ${item.label}`} label={item.label} selected={design.film===item.id}
             light={light} disabled={disabled} title={`${item.label}: ${getBoothFilmDescription(item.id)}`} onClick={()=>onChange({...design,film:item.id})}><FilmThumbnail film={item}/></Choice>)}
         </HorizontalChoiceRail>
-        {tab==='layout'&&Boolean(countConstraint)&&<p className={cn('text-center text-[11px] leading-tight py-0.5',light?'text-[#626269]':'text-white/70')}>Chụp lại để đổi số ảnh</p>}
         {capturedCount&&!partialCount?<div className={cn('@min-[650px]:hidden text-[11px] text-center h-4 font-medium',light?'text-black/55':'text-white/65')} aria-hidden="true">{status}</div>:
           <div className="relative flex min-w-0 items-center justify-center gap-1.5 @min-[400px]:gap-3">
             <CountdownGroup countdown={countdown} onCountdown={onCountdown} disabled={disabled} light={light}/>

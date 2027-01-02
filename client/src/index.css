@@ -3492,33 +3492,6 @@ summary:focus-visible,
 .camera-shutter-bounce {
   animation: cameraShutterBounce var(--motion-duration-spatial) var(--motion-ease-spring) both;
 }
-/* Fixed live surface: only panels move; mode changes never recreate video.
- * In short landscape the scrolling control column cannot crush the viewfinder. */
-.camera-mode-controls { display: contents; }
-.camera-mode-controls > [data-camera-tools] { order:-2; }
-.camera-mode-controls > [data-camera-options] { order:-1; }
-@media (orientation:landscape) and (max-height:560px) and (min-width:560px) {
-  .camera-mode-body[data-booth-side="true"] {
-    display:grid;
-    grid-template-columns:minmax(0,1fr) minmax(265px,46%);
-    grid-template-rows:minmax(0,1fr);
-  }
-  .camera-mode-body[data-booth-side="true"] > [data-camera-surround] { min-width:0; height:100%; }
-  .camera-mode-body[data-booth-side="true"] > .camera-mode-controls {
-    display:flex; flex-direction:column; min-width:0; min-height:0;
-    overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
-  }
-  .camera-mode-body[data-booth-side="true"] [data-camera-tools] { padding-block:0 4px; }
-  .camera-mode-body[data-booth-side="true"] [data-camera-shutterbar] { margin-top:auto; position:sticky; bottom:0; z-index:25; }
-  .camera-mode-body[data-booth-side="true"] [data-camera-shutter] { width:56px; height:56px; }
-}
-@keyframes cameraModePanelEnter {
-  from { opacity:0; transform:translate3d(0,8px,0); }
-  to { opacity:1; transform:translate3d(0,0,0); }
-}
-.camera-mode-body [data-photo-booth-controls] {
-  animation:cameraModePanelEnter var(--motion-duration-popover) var(--motion-ease-fluid) both;
-}
 /* Studio cards/countdown use tokenized compositor feedback without animating
  * the viewfinder layout. The shared motion policy also covers these effects. */
 @keyframes photoBoothRailEnter {

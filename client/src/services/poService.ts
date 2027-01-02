@@ -1,5 +1,6 @@
 import {
   STORES,
+  getActiveDbName,
   idbGetAll,
   idbGetById,
   idbPut,
@@ -22,6 +23,7 @@ import type {
 import { PO_FOLDER_COLORS } from '@/types/po';
 import type { CompanyProfile } from '@/types/workspace';
 import {
+  addDaysToISO,
   computePOStatus,
   formatISODateVi,
   getVietnamTodayISO,
@@ -318,6 +320,52 @@ class POService {
       notifyCrossTabStorageChange(['po']);
       autoBackupManager.scheduleSync();
       return merged;
+    });
+  }
+
+  /** Claim only still-eligible reminders against the current persisted PO state.
+   * A digest commits all markers together or none; concurrent edits/restores
+   * cannot attach a stale reminder to a different delivery date. */
+  async claimPOReminders(
+    candidates: readonly PurchaseOrderRecord[],
+    kind: 'd0' | 'dMinus1' | 'overdue',
+    todayISO: string,
+    expectedDbName: string,
+    canClaim: () => boolean,
+  ): Promise<PurchaseOrderRecord[]> {
+    return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
+      const allowed = () => getActiveDbName() === expectedDbName && getVietnamTodayISO() === todayISO && canClaim();
+      if (!allowed()) return [];
+      // A previous digest's persisted markers survive the short-lived log and
+      // process restart. Check the whole workspace, not only new candidates.
+      const current = kind === 'overdue'
+        ? await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS)
+        : await idbGetManyByIds<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, candidates.map(po => po.id));
+      if (!allowed()) return [];
+      if (kind === 'overdue' && current.some(po => po?.remindedAt?.lastOverdueDate === todayISO)) return [];
+      const expected = new Map(candidates.map(po => [po.id, po.deliveryDate]));
+      const eligible = current.filter((po): po is PurchaseOrderRecord => {
+        if (!po || (kind !== 'overdue' && expected.get(po.id) !== po.deliveryDate) || !po.deliveryDate ||
+          (po.status !== 'scheduled' && po.status !== 'partially_received')) return false;
+        if (kind === 'd0') return computePOStatus(po, todayISO) === 'due_today' && !po.remindedAt?.d0;
+        if (kind === 'dMinus1') return po.deliveryDate === addDaysToISO(todayISO, 1) && !po.remindedAt?.dMinus1;
+        return computePOStatus(po, todayISO) === 'overdue';
+      });
+      if (!eligible.length || !allowed()) return [];
+      const nowISO = new Date().toISOString();
+      const claimed = eligible.map(po => ({ ...po,
+        remindedAt: { ...po.remindedAt, ...(kind === 'overdue' ? {lastOverdueDate: todayISO} : {[kind]: nowISO}) },
+        updatedAt: nowISO,
+      }));
+      await idbMutateStoresAtomic({ [STORES.PURCHASE_ORDERS]: {
+        puts: claimed,
+        checks: eligible.map(po => ({ id: po.id, test: value => allowed() && samePersistedValue(po, value) })),
+      } });
+      if (getActiveDbName() === expectedDbName) {
+        notifyCrossTabStorageChange(['po']);
+        autoBackupManager.scheduleSync();
+      }
+      return kind === 'overdue' ? sortPurchaseOrders(claimed) : claimed;
     });
   }
 

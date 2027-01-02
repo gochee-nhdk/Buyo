@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { noteService } from './noteService';
-import { STORAGE_SYNC_EVENT } from './storage/indexedDb';
+import { getActiveDbName, STORAGE_SYNC_EVENT } from './storage/indexedDb';
 import { QuickNoteItem, TaskReminder, EmailProviderType } from '@/types/workspace';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
@@ -68,6 +68,19 @@ function createTabId(): string {
   return `tab_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+// PO delivery reminders are scheduled by calendar day, not by a ten-minute
+// interval. Retain scoped markers throughout the Vietnam day, including
+// reloads and restoration of earlier PO data. Note reminders keep their TTL.
+function isFiredMarkerCurrent(key: string, ts: number, now: number): boolean {
+  if (!Number.isFinite(ts)) return false;
+  if (key.startsWith('po:')) {
+    const today = getVietnamTodayISO(new Date(now));
+    if (key.startsWith('po:overdue_digest:')) return key.endsWith(`:${today}`);
+    return getVietnamTodayISO(new Date(ts)) === today;
+  }
+  return now - ts < FIRED_DEDUPE_TTL_MS;
+}
+
 function readFiredLog(): Record<string, number> {
   try {
     const raw = localStorage.getItem(REMINDER_FIRED_LOG_KEY);
@@ -77,7 +90,7 @@ function readFiredLog(): Record<string, number> {
     const now = Date.now();
     const cleaned: Record<string, number> = {};
     for (const [k, ts] of Object.entries(parsed)) {
-      if (typeof ts === 'number' && now - ts < FIRED_DEDUPE_TTL_MS) {
+      if (typeof ts === 'number' && isFiredMarkerCurrent(k, ts, now)) {
         cleaned[k] = ts;
       }
     }
@@ -255,12 +268,12 @@ export class ReminderService {
   private hasRecentlyFired(dedupeKey: string): boolean {
     const now = Date.now();
     const memTs = this.recentlyFired.get(dedupeKey);
-    if (memTs && now - memTs < FIRED_DEDUPE_TTL_MS) {
+    if (memTs !== undefined && isFiredMarkerCurrent(dedupeKey, memTs, now)) {
       return true;
     }
     const log = readFiredLog();
     const storedTs = log[dedupeKey];
-    if (storedTs && now - storedTs < FIRED_DEDUPE_TTL_MS) {
+    if (storedTs !== undefined && isFiredMarkerCurrent(dedupeKey, storedTs, now)) {
       this.recentlyFired.set(dedupeKey, storedTs);
       return true;
     }
@@ -272,7 +285,7 @@ export class ReminderService {
     this.recentlyFired.set(dedupeKey, now);
     // Prune stale in-memory entries
     for (const [k, ts] of this.recentlyFired.entries()) {
-      if (now - ts >= FIRED_DEDUPE_TTL_MS) {
+      if (!isFiredMarkerCurrent(k, ts, now)) {
         this.recentlyFired.delete(k);
       }
     }
@@ -1050,6 +1063,7 @@ export class ReminderService {
     const settings = getPOReminderSettings();
     if (!settings.enabled) return;
 
+    const dbName = getActiveDbName();
     let orders: PurchaseOrderRecord[];
     try {
       orders = await poService.getAllPOs();
@@ -1057,15 +1071,14 @@ export class ReminderService {
       this.nextAuthoritativeScanAt = 0;
       return;
     }
-    if (orders.length === 0 || useSecurityStore.getState().isLocked) return;
+    if (orders.length === 0 || useSecurityStore.getState().isLocked || getActiveDbName() !== dbName) return;
 
     const todayISO = getVietnamTodayISO();
     const tomorrowISO = addDaysToISO(todayISO, 1);
     const currentMinutes = getVietnamCurrentMinuteOfDay();
     const targetMinutes = settings.notifyHour * 60 + (settings.notifyMinute ?? 0);
-    const nowISO = new Date().toISOString();
-
     const overdueForDigest: PurchaseOrderRecord[] = [];
+    const digestAlreadyMarked = orders.some(po => po.remindedAt?.lastOverdueDate === todayISO);
 
     for (const po of orders) {
       if (useSecurityStore.getState().isLocked) return;
@@ -1081,7 +1094,7 @@ export class ReminderService {
         currentMinutes >= targetMinutes &&
         !po.remindedAt?.d0
       ) {
-        await this.firePOReminder(po, 'd0', settings, nowISO);
+        await this.firePOReminder(po, 'd0', settings, todayISO, dbName);
       }
 
       // 2. D-1: Heads-up reminder at 16:00+ the day before
@@ -1091,12 +1104,13 @@ export class ReminderService {
         currentMinutes >= 16 * 60 &&
         !po.remindedAt?.dMinus1
       ) {
-        await this.firePOReminder(po, 'dMinus1', settings, nowISO);
+        await this.firePOReminder(po, 'dMinus1', settings, todayISO, dbName);
       }
 
       // 3. D+1+: Collect overdue POs for 1 daily consolidated digest
       if (
         settings.notifyOverdueDigest &&
+        !digestAlreadyMarked &&
         status === 'overdue' &&
         currentMinutes >= targetMinutes &&
         po.remindedAt?.lastOverdueDate !== todayISO
@@ -1106,7 +1120,7 @@ export class ReminderService {
     }
 
     if (overdueForDigest.length > 0) {
-      await this.firePOOverdueDigest(overdueForDigest, todayISO, settings);
+      await this.firePOOverdueDigest(overdueForDigest, todayISO, settings, dbName);
     }
   }
 
@@ -1114,21 +1128,20 @@ export class ReminderService {
     po: PurchaseOrderRecord,
     kind: 'd0' | 'dMinus1',
     settings: POReminderSettings,
-    nowISO: string
+    todayISO: string,
+    dbName: string,
   ): Promise<void> {
-    if (useSecurityStore.getState().isLocked) return;
-    const dedupeKey = `po:${po.id}:${kind}:${po.deliveryDate}`;
+    const allowed = () => !useSecurityStore.getState().isLocked && getActiveDbName() === dbName;
+    if (!allowed()) return;
+    const dedupeKey = `po:${encodeURIComponent(dbName)}:${po.id}:${kind}:${po.deliveryDate}`;
     if (this.hasRecentlyFired(dedupeKey)) return;
-    // Persist reminder marker BEFORE showing toast/email so concurrent tabs never double-fire
-    await poService.updatePO(po.id, {
-      remindedAt: {
-        ...po.remindedAt,
-        ...(kind === 'd0' ? { d0: nowISO } : { dMinus1: nowISO }),
-      },
-    });
+    const [claimed] = await poService.claimPOReminders([po], kind, todayISO, dbName, allowed);
+    if (!claimed) return;
+    po = claimed;
     this.markReminderFired(dedupeKey, po.id);
+    if (!allowed()) return;
     await usePOStore.getState().loadOrders({ silent: true, refresh: true }).catch(() => {});
-    if (useSecurityStore.getState().isLocked) return;
+    if (!allowed()) return;
 
     const isToday = kind === 'd0';
     const cleanPoNumber = stripPOPrefix(po.poNumber);
@@ -1223,23 +1236,21 @@ export class ReminderService {
   private async firePOOverdueDigest(
     overdueList: PurchaseOrderRecord[],
     todayISO: string,
-    settings: POReminderSettings
+    settings: POReminderSettings,
+    dbName: string,
   ): Promise<void> {
-    if (useSecurityStore.getState().isLocked) return;
-    const dedupeKey = `po:overdue_digest:${todayISO}`;
+    const allowed = () => !useSecurityStore.getState().isLocked && getActiveDbName() === dbName;
+    if (!allowed()) return;
+    const dedupeKey = `po:overdue_digest:${encodeURIComponent(dbName)}:${todayISO}`;
     if (this.hasRecentlyFired(dedupeKey)) return;
+    // Never publish a local firing marker before durable PO markers commit;
+    // interrupted/quota-failed batches must be retryable without a partial digest.
+    overdueList = await poService.claimPOReminders(overdueList, 'overdue', todayISO, dbName, allowed);
+    if (!overdueList.length) return;
     this.markReminderFired(dedupeKey, overdueList[0].id);
-
-    for (const po of overdueList) {
-      await poService.updatePO(po.id, {
-        remindedAt: {
-          ...po.remindedAt,
-          lastOverdueDate: todayISO,
-        },
-      });
-    }
+    if (!allowed()) return;
     await usePOStore.getState().loadOrders({ silent: true, refresh: true }).catch(() => {});
-    if (useSecurityStore.getState().isLocked) return;
+    if (!allowed()) return;
 
     const count = overdueList.length;
     const preview = overdueList

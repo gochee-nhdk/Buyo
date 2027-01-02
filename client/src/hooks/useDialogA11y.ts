@@ -87,24 +87,15 @@ export function useDialogA11y({
 
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  // Scroll lock + focus save/restore across mount lifecycle
+  const initiallyFocusedPanelRef = useRef<HTMLElement | null>(null);
+
+  // Preserve the opener across the entire dialog lifetime. Scroll locking can
+  // change independently (e.g. anchored calendar switches to a mobile sheet).
   useEffect(() => {
     if (!active) return;
-
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-    const releaseScrollLock = lockScroll ? acquireBodyScrollLock() : () => {};
-
-    if (initialFocus) {
-      const panel = containerRef.current;
-      if (panel && !panel.contains(document.activeElement)) {
-        panel.focus({ preventScroll: true });
-      }
-    }
-
     return () => {
-      releaseScrollLock();
       if (restoreFocus) {
         const prevEl = previousFocusRef.current;
         if (prevEl && prevEl.isConnected) {
@@ -112,8 +103,27 @@ export function useDialogA11y({
         }
       }
       previousFocusRef.current = null;
+      initiallyFocusedPanelRef.current = null;
     };
-  }, [active, lockScroll, initialFocus, restoreFocus, containerRef]);
+  }, [active, restoreFocus, containerRef]);
+
+  useEffect(() => {
+    if (!active || !lockScroll) return;
+    return acquireBodyScrollLock();
+  }, [active, lockScroll]);
+
+  // A portal may not exist on the first active commit: anchored positioning
+  // must first resolve its coordinates. Reconcile the actual panel on React
+  // commits, but focus only once per DOM panel, not on every rerender or frame.
+  useEffect(() => {
+    if (!active || isExiting || !initialFocus) return;
+    const panel = containerRef.current;
+    if (!panel || panel === initiallyFocusedPanelRef.current) return;
+    initiallyFocusedPanelRef.current = panel;
+    if (!panel.contains(document.activeElement)) {
+      panel.focus({ preventScroll: true });
+    }
+  });
 
   // Register on top-most dialog stack while open & not exiting, and bind Escape + Tab trap
   useEffect(() => {

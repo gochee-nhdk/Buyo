@@ -573,15 +573,37 @@ export const noteService = {
         .filter(img => img.originalAttachmentId)
         .map(img => [img.originalAttachmentId!, { size: img.originalSize, sha: img.originalSha256 }]));
       const priorOriginalRefs = new Set((existing?.images ?? []).map(img => img.originalAttachmentId));
+      const documentRefs = new Set(Array.from(noteToSave.content.matchAll(/\bdata-file-id=(["'])([^"']+)\1/gi), m => m[2]));
+      const stagedDocumentRefs = new Set(Array.from(noteToSave.content.matchAll(/<[^>]+\bdata-file-occurrence-id=(?:"[^"]+"|'[^']+')[^>]*>/gi))
+        .flatMap(m => Array.from(m[0].matchAll(/\bdata-file-id=(["'])([^"']+)\1/gi), value => value[2])));
+      const priorDocumentRefs = new Set(Array.from((existing?.content ?? '').matchAll(/\bdata-file-id=(["'])([^"']+)\1/gi), m => m[2]));
       const pendingOriginals = new Map(originals.map(original => [original.id, original]));
-      if (pendingOriginals.size !== originals.length || originals.some(original =>
-        originalRefs.get(original.id)?.size !== original.size || original.blob?.size !== original.size || originalRefs.get(original.id)?.sha !== original.hash)) {
-        throw new Error('Ảnh gốc không khớp với ảnh hiển thị.');
+      if (originals.some(original =>
+        original.blob?.size !== original.size || !/^[a-f0-9]{64}$/.test(original.hash ?? '') ||
+        pendingOriginals.get(original.id)?.hash !== original.hash ||
+        (original.id.startsWith('att_doc_sha256_') && original.id !== 'att_doc_sha256_' + original.hash) ||
+        (originalRefs.has(original.id)
+          ? originalRefs.get(original.id)?.size !== original.size || originalRefs.get(original.id)?.sha !== original.hash
+          : !documentRefs.has(original.id)))) {
+        throw new Error('Tệp gốc không khớp với nội dung hiển thị.');
       }
       const originalChecks = [
-        ...originals.map(original => ({ id: original.id, test: (current: unknown) => current == null })),
-        // Other optimistic saves may include a just-created image. Reject
-        // a new dangling reference if its earlier write failed or was aborted.
+        ...[...pendingOriginals.values()].map(original => ({
+          id: original.id, test: (current: unknown) => {
+            if (current == null) return true;
+            const record = current as StoredAttachment;
+            // A document deduplicated by hash may already be referenced by
+            // another note/tab. Never replace an ID with different bytes.
+            return !originalRefs.has(original.id) && record.hash === original.hash && record.size === original.size;
+          },
+        })),
+        ...[...documentRefs].filter(ref => (ref.startsWith('att_doc_sha256_') || stagedDocumentRefs.has(ref)) && !pendingOriginals.has(ref) && !priorDocumentRefs.has(ref))
+          .map(ref => ({ id: ref, test: (current: unknown) => {
+            const record = current as StoredAttachment | undefined;
+            return record?.blob instanceof Blob && record.blob.size === record.size &&
+              (!ref.startsWith('att_doc_sha256_') || 'att_doc_sha256_' + record.hash === ref);
+          } })),
+        // Other optimistic saves may include a just-created image.
         ...[...originalRefs].filter(([ref]) => !pendingOriginals.has(ref) && !priorOriginalRefs.has(ref))
           .map(([ref, expected]) => ({ id: ref, test: (current: unknown) => {
             const record = current as StoredAttachment | undefined;
@@ -594,7 +616,7 @@ export const noteService = {
           checks: [{ id, test: (current) => samePersistedValue(rawIdbExisting, current) }],
         },
         ...(originalChecks.length ? {
-          [STORES.ATTACHMENTS]: { puts: [...originals], checks: originalChecks },
+          [STORES.ATTACHMENTS]: { puts: [...pendingOriginals.values()], checks: originalChecks },
         } : {}),
       });
     } catch (err) {

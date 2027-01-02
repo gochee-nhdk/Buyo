@@ -19,8 +19,6 @@ interface SegmentedNavigationProps {
   /** Optical light sources need literal light controls, independent of app theme. */
   forceLight?: boolean;
   disabled?: boolean;
-  /** Theme controls use one visible selected surface; inactive hover only changes ink. */
-  quietInactiveHover?: boolean;
   className?: string;
 }
 
@@ -42,7 +40,6 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   forceDark = false,
   forceLight = false,
   disabled = false,
-  quietInactiveHover = false,
   className,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -100,6 +97,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
     <div
       ref={trackRef}
       role="tablist"
+      data-single-pill
       aria-label={label}
       onKeyDown={handleKeyDown}
       className={cn(
@@ -136,17 +134,17 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
             data-tab-id={item.id}
             onClick={(event) => { if (!disabled) onChange(item.id, event); }}
             className={cn(
-              'group touch-manipulation transform-gpu relative z-10 inline-flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 py-1 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[0.8125rem] leading-snug select-none cursor-pointer disabled:cursor-default active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 py-1 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[0.8125rem] leading-snug select-none cursor-pointer disabled:cursor-default active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,transform] duration-hover ease-spring',
               fullWidth ? 'flex-1 min-w-0 justify-center' : 'shrink-0 sm:min-w-[96px]',
               forceDark
                 ? isActive
                   ? 'font-semibold text-white'
-                  : 'font-medium text-[#b5b5be] hover:text-white hover:bg-white/[0.06]'
+                  : 'font-medium text-[#b5b5be] hover:text-white'
                 : forceLight
-                  ? isActive?'font-semibold text-[#0066cc]':'font-medium text-[#48484d] hover:bg-black/[0.04]'
+                  ? isActive?'font-semibold text-[#0066cc]':'font-medium text-[#48484d] hover:text-[#1d1d1f]'
                 : isActive
                 ? 'font-semibold text-[#0066cc] dark:text-white'
-                : cn('font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white', !quietInactiveHover && 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]')
+                : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white'
             )}
           >
             <span

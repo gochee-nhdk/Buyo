@@ -2075,6 +2075,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           <div
             ref={tabTrackRef}
             role="tablist"
+            data-single-pill
             aria-label="Lọc trạng thái đơn mua hàng"
             className="liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex w-max items-center self-start shrink-0 relative select-none"
           >
@@ -2109,10 +2110,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   data-tab-id={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+                    'group touch-manipulation transform-gpu relative z-10 inline-flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 py-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                     active
                       ? 'font-semibold text-[#0066cc] dark:text-white'
-                      : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                      : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white'
                   )}
                 >
                   <span className="inline-grid">
@@ -2295,6 +2296,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           <div
             ref={viewTrackRef}
             role="tablist"
+            data-single-pill
             aria-label="Chế độ hiển thị danh sách PO"
             className="liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex w-fit max-w-full items-center self-start shrink-0 relative select-none"
           >
@@ -2310,10 +2312,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               data-tab-id="list"
               onClick={() => handleSwitchViewMode('list')}
               className={cn(
-                'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+                'group touch-manipulation transform-gpu relative z-10 inline-flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 py-1 items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                 viewMode === 'list'
                   ? 'font-semibold text-[#0066cc] dark:text-white'
-                  : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                  : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white'
               )}
             >
               <span className="inline-grid">
@@ -2333,10 +2335,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               data-tab-id="supplier"
               onClick={() => handleSwitchViewMode('supplier')}
               className={cn(
-                'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+                'group touch-manipulation transform-gpu relative z-10 inline-flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 py-1 items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                 viewMode === 'supplier'
                   ? 'font-semibold text-[#0066cc] dark:text-white'
-                  : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                  : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white'
               )}
             >
               <span className="inline-grid">

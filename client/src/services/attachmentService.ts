@@ -221,6 +221,26 @@ export async function computeBlobSha256(blob: Blob): Promise<string> {
 }
 
 export const attachmentService = {
+  /** Prepare bytes without publishing an orphan. The owning note commits
+   * this record in the same indexedDB transaction as the new file card.
+   * Existing content-addressed files retain deduplication (including legacy IDs).
+   */
+  async prepareNoteAttachment(file: File | Blob, name: string): Promise<{ record: StoredAttachment; sizeStr: string }> {
+    const type = file.type || 'application/octet-stream';
+    const buffer = await file.arrayBuffer();
+    if (buffer.byteLength !== file.size) throw new Error('Không thể đọc trọn vẹn dữ liệu tệp.');
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buffer)), b => b.toString(16).padStart(2, '0')).join('');
+    const duplicate = await idbGetByIndex<StoredAttachment>(STORES.ATTACHMENTS, 'hash', hash);
+    const same = duplicate?.size === file.size && !duplicate.id.startsWith('att_img_') ? duplicate : undefined;
+    const record: StoredAttachment = {
+      id: same?.id ?? 'att_doc_sha256_' + hash,
+      name: same?.name ?? name, type: same?.type ?? type,
+      size: file.size, blob: new Blob([buffer], { type: same?.type ?? type }),
+      hash, createdAt: same?.createdAt ?? new Date().toISOString(),
+    };
+    return { record, sizeStr: formatFileSize(record.size) };
+  },
+
   /**
    * Save a heavy file or blob directly into IndexedDB as an immutable, detached in-memory Blob
    * (never persisting disk-backed File handles that can throw NotReadableError on Chromium/Windows).
