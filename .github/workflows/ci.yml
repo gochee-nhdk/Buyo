@@ -131,6 +131,7 @@ jobs:
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-folder-undo-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-folder-status-race-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-tracking-browser.mjs
+          BUYO_URL=http://127.0.0.1:4196/ node scripts/po-reminder-daily-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/po-import-browser.mjs
 
       - name: Install Gitleaks (pinned and verified)

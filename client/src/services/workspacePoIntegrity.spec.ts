@@ -93,7 +93,7 @@ vi.mock('./poParser', async () => ({
   }),
 }));
 
-import { STORES, idbGetAll, idbGetById, idbPut } from './storage/indexedDb';
+import { STORES, getActiveDbName, idbGetAll, idbGetById, idbPut } from './storage/indexedDb';
 import { dataService, WORKSPACE_SEARCH_CHANGED_EVENT } from './dataService';
 import { autoBackupManager } from './autoBackupManager';
 import { excelService, MASKED_ACCOUNT_PASSWORD_PLACEHOLDER, parseImportedAccountPassword, ATTACHMENT_ONLY_NOTE_PLACEHOLDER, LOCKED_NOTE_MASK_PLACEHOLDER } from './excelService';
@@ -105,7 +105,7 @@ import { poService, sortPurchaseOrders } from './poService';
 import { usePOStore } from '@/stores/po-store';
 import { useNoteStore } from '@/stores/note-store';
 import { carryPOReceipts } from './poRevision';
-import { getVietnamTodayISO, normalizeVietnameseDate, parseMoneyNumber, computePOStatus } from './poDateUtils';
+import { addDaysToISO, getVietnamTodayISO, normalizeVietnameseDate, parseMoneyNumber, computePOStatus } from './poDateUtils';
 
 const stamp = '2026-12-30T00:00:00.000Z';
 const poItem = (lineNo: number, code: string, qtyOrdered: number, qtyReceived: number | null = null): PurchaseOrderItem => ({
@@ -607,5 +607,42 @@ describe('settings counts avoid expensive PO reads', () => {
     expect(countReads.filter(name => name === STORES.PURCHASE_ORDERS)).toHaveLength(1);
     expect(fullReads).not.toContain(STORES.PURCHASE_ORDERS);
     expect(poRows.get('0').poNumber).toBe('PO-90000');
+  });
+});
+
+
+describe('atomic PO reminder claims', () => {
+  it('claims a whole daily overdue digest atomically and refuses a second digest that day', async () => {
+    const today=getVietnamTodayISO(), yesterday=addDaysToISO(today,-1), db=getActiveDbName();
+    const first=record({id:'overdue-a',deliveryDate:yesterday}), second=record({id:'overdue-b', deliveryDate:yesterday, poNumber:'98765402'});
+    await idbPut(STORES.PURCHASE_ORDERS,first); await idbPut(STORES.PURCHASE_ORDERS,second);
+    fault.atomic=true;
+    await expect(poService.claimPOReminders([first,second],'overdue',today,db,()=>true)).rejects.toThrow('Injected quota');
+    expect(await idbGetAll(STORES.PURCHASE_ORDERS)).toEqual([first,second]);
+    fault.atomic=false;
+    expect((await poService.claimPOReminders([first,second],'overdue',today,db,()=>true)).map(p=>p.remindedAt?.lastOverdueDate)).toEqual([today,today]);
+    const third=record({id:'overdue-c',deliveryDate:yesterday,poNumber:'98765403'});
+    await idbPut(STORES.PURCHASE_ORDERS,third);
+    expect(await poService.claimPOReminders([third],'overdue',today,db,()=>true)).toEqual([]);
+    expect(await idbGetById(STORES.PURCHASE_ORDERS,third.id)).toEqual(third);
+  });
+  it('rejects stale due reminders after rescheduling or receiving, and preserves the current metadata', async () => {
+    const today=getVietnamTodayISO(), db=getActiveDbName();
+    const original=record({deliveryDate:today});
+    const modified={...original,deliveryDate:addDaysToISO(today,1),vendorName:'New vendor'};
+    await idbPut(STORES.PURCHASE_ORDERS,modified);
+    expect(await poService.claimPOReminders([original],'d0',today,db,()=>true)).toEqual([]);
+    const done={...original,status:'received' as const};await idbPut(STORES.PURCHASE_ORDERS,done);
+    expect(await poService.claimPOReminders([original],'d0',today,db,()=>true)).toEqual([]);
+    await idbPut(STORES.PURCHASE_ORDERS,{...original,vendorName:'Updated vendor',remindedAt:{dMinus1:stamp}});
+    const [claimed]=await poService.claimPOReminders([original],'d0',today,db,()=>true);
+    expect(claimed.vendorName).toBe('Updated vendor');expect(claimed.remindedAt?.dMinus1).toBe(stamp);expect(claimed.remindedAt?.d0).toBeTruthy();
+    expect(await poService.claimPOReminders([original],'d0',today,db,()=>true)).toEqual([]);
+  });
+  it('rejects workspace mismatch and locked state without changing any PO',async()=>{
+    const today=getVietnamTodayISO(), original=record({deliveryDate:today});await idbPut(STORES.PURCHASE_ORDERS,original);
+    expect(await poService.claimPOReminders([original],'d0',today,'another-workspace',()=>true)).toEqual([]);
+    expect(await poService.claimPOReminders([original],'d0',today,getActiveDbName(),()=>false)).toEqual([]);
+    expect(await idbGetById(STORES.PURCHASE_ORDERS,original.id)).toEqual(original);
   });
 });
