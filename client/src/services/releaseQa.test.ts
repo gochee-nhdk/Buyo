@@ -922,7 +922,8 @@ async function runTests() {
   );
   assert(
     appearanceTabSrc.includes('<SegmentedNavigation') &&
-      appearanceTabSrc.includes('quietInactiveHover') &&
+      segNavSource.includes('data-single-pill') &&
+      !/hover:bg-/.test(segNavSource) &&
       segNavSource.includes('liquid-glass-segmented-track') &&
       segNavSource.includes('liquid-lens-pill-active') &&
       !appearanceTabSrc.includes('text-emerald-700'),

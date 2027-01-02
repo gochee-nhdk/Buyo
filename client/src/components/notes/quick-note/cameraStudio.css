@@ -1,0 +1,86 @@
+/* Camera-only chrome, lazy loaded with the camera. Options above the stage
+ * do not participate in its flex sizing. The same video stays mounted. */
+.camera-mode-controls { display: contents; }
+.camera-mode-controls > [data-camera-tools] { order:-2; }
+.camera-choice-popover {
+  position:absolute; z-index:25; bottom:10px; left:0; right:0;
+  margin-inline:auto; width:calc(100% - 24px); max-width:800px;
+  padding:8px 6px; border-radius:16px;
+  border:1px solid rgb(128 128 128 / .22);
+  box-shadow:0 6px 18px rgb(0 0 0 / .25);
+}
+.camera-choice-caption {font-size:12px;font-weight:600;text-align:center;padding-block:0 3px;}
+/* On wider windows put tools beside the mode selector, not on a second row. */
+@media (min-width:780px) {
+  .camera-mode-body:not([data-booth-side="true"]) .camera-mode-controls > [data-camera-tools],
+  .camera-mode-body[data-booth-side="true"] .camera-mode-controls > [data-camera-tools] {
+    position:absolute; top:max(8px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); padding:0;
+  }
+}
+@media (orientation:landscape) and (max-height:560px) and (min-width:560px) {
+  .camera-mode-body[data-booth-side="true"] {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,46%);grid-template-rows:minmax(0,1fr);
+  }
+  .camera-mode-body[data-booth-side="true"] > [data-camera-surround] {min-width:0;height:100%;}
+  .camera-mode-body[data-booth-side="true"] > .camera-mode-controls {
+    display:flex;flex-direction:column;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  }
+  .camera-mode-body[data-booth-side="true"] .camera-mode-controls > [data-camera-tools] {padding-block:0 4px;}
+  .camera-mode-body[data-booth-side="true"] [data-camera-shutterbar] {margin-top:auto;position:sticky;bottom:0;z-index:25;}
+  .camera-mode-body[data-booth-side="true"] [data-camera-shutter] {width:56px;height:56px;}
+}
+@keyframes cameraModePanelEnter {
+  from {opacity:0;transform:translate3d(0,8px,0);}
+  to {opacity:1;transform:translate3d(0,0,0);}
+}
+.camera-mode-body [data-photo-booth-controls] {
+  z-index:21;
+  animation:cameraModePanelEnter var(--motion-duration-popover) var(--motion-ease-fluid) both;
+}
+.booth-editor-heading {display:grid;gap:4px;align-items:center;}
+.booth-editor-context {min-width:0;display:flex;align-items:center;justify-content:center;min-height:40px;}
+.booth-editor-context > * {min-width:0;}
+.booth-editor-context > [data-booth-rail-shell] {width:100%;}
+.booth-editor-summary {font-size:12px;font-weight:500;text-align:center;line-height:1.25;}
+@media (pointer:coarse) {
+  .booth-editor-context {min-height:54px;}
+  .booth-editor-context button {min-height:44px;}
+}
+@container (min-width:780px) {
+  .booth-editor-heading {grid-template-columns:minmax(0,1fr) 340px minmax(0,1fr);gap:12px;}
+  .booth-editor-heading > :first-child {grid-column:2;}
+  .booth-editor-summary {text-align:right;width:100%;}
+}
+
+/* All option kinds share two text lines and the same art area. A rail's
+ * tallest item cannot move the live preview or shutter on tab changes. */
+.booth-choice {min-height:84px;}
+@media (max-height:560px) {
+  .booth-choice {min-height:58px;}
+}
+
+/* On narrow portrait windows the secondary controls sit at the bottom
+ * edge of the preview, rather than consuming a second full toolbar row. */
+@media (min-height:561px) {
+  @container (max-width:779px) {
+    .booth-editor-heading {position:static;}
+    .booth-editor-context {
+      position:absolute;bottom:100%;left:8px;right:8px;z-index:24;
+      min-height:0;padding:3px 4px;border-radius:12px 12px 0 0;
+      background:#141416;
+    }
+    .booth-editor-context[data-booth-light="true"] {background:#fff;}
+    .booth-editor-context:not([data-booth-film="true"]) {left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - 16px);padding:4px 10px;}
+  }
+}
+
+.camera-mode-selector {min-width:0;}
+@media (max-width:359px) {
+  .camera-mode-selector [role="tab"] {padding-inline:6px;}
+  .camera-mode-selector [role="tab"] > span:first-child {display:none;}
+}
+
+@media (pointer:coarse) {
+  [data-camera-header-actions] > button,
+  [data-camera-tools] > button {min-height:44px;min-width:44px;}
+}

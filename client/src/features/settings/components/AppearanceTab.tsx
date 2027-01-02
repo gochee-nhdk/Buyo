@@ -23,7 +23,6 @@ export const ThemeSegmentedControl: React.FC = React.memo(() => {
           items={themeOptions}
           activeId={theme}
           label="Tùy chọn giao diện hệ thống"
-          quietInactiveHover
           onChange={(id, event) => toggleThemeWithIris(id as Theme, event)}
         />
       </div>

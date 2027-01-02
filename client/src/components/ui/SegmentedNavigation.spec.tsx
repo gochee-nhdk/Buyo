@@ -57,15 +57,16 @@ describe('SegmentedNavigation width & empty-tail invariant', () => {
     }
   });
 
-  it('keeps only the selected theme surface visible while retaining accessible tabs', () => {
-    const html = renderToStaticMarkup(
-      <SegmentedNavigation items={SAMPLE_ITEMS} activeId="dark" label="Giao diện" quietInactiveHover onChange={() => {}} />,
-    );
-    expect(html).not.toContain('hover:bg-black/[0.04]');
-    expect(html).not.toContain('dark:hover:bg-white/[0.06]');
-    expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
-    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
-    expect(html).toContain('liquid-lens-pill-active');
+  it('keeps only the selected surface visible for every theme and presentation', () => {
+    for (const mode of [{}, { forceDark: true }, { forceLight: true }]) {
+      const html = renderToStaticMarkup(
+        <SegmentedNavigation items={SAMPLE_ITEMS} activeId="dark" label="Giao diện" onChange={() => {}} {...mode} />,
+      );
+      expect(html).not.toMatch(/hover:bg-/);
+      expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
+      expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+      expect(html).toContain('data-single-pill');
+    }
   });
 
   it('enforces flex w-full on the track and flex-1 justify-center on every tab button when fullWidth is enabled', () => {

@@ -1,6 +1,8 @@
 import { BrowserRouter } from 'react-router-dom';
-import toast, { Toaster, resolveValue, useToasterStore } from 'react-hot-toast';
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import toast, { resolveValue, useToaster } from 'react-hot-toast';
+import type { Toast, ToastPosition } from 'react-hot-toast';
+import { isExclusiveToastGateHeld, subscribeExclusiveToastGate } from '@/lib/exclusiveToastGate';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SFCheckmarkCircleFill, SFExclamationmarkCircle, SFInfoCircle, SFArrowClockwise, SFXmark } from 'sf-symbols-lib';
 import { Analytics } from '@vercel/analytics/react';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -604,13 +606,52 @@ function ServiceWorkerUpdater() {
 
 const MAX_VISIBLE_TOASTS = 2;
 
+// Own the react-hot-toast renderer so independent pause reasons (hover and
+// fullscreen ownership) cannot resume one another's timer. Slot positions
+// still use the library's measured offsets and existing enter/exit tokens.
+function WorkspaceToastSlot({toastItem, position, offset, updateHeight, children}: {
+  toastItem: Toast; position: ToastPosition; offset: number;
+  updateHeight:(id:string,height:number)=>void; children:React.ReactNode;
+}) {
+  const ref=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const el=ref.current;if(!el)return;
+    let height=-1;
+    const measure=()=>{const next=el.getBoundingClientRect().height;if(next!==height){height=next;updateHeight(toastItem.id,next);}};
+    measure();
+    const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(measure);
+    observer?.observe(el);return()=>observer?.disconnect();
+  },[toastItem.id,updateHeight]);
+  const top=position.startsWith('top');
+  return <div ref={ref} style={{position:'absolute',left:0,right:0,top:top?0:undefined,bottom:top?undefined:0,
+    display:'flex',justifyContent:position.endsWith('center')?'center':position.endsWith('right')?'flex-end':'flex-start',
+    transform:`translateY(${offset*(top?1:-1)}px)`,transition:'transform var(--motion-duration-popover) var(--motion-ease-fluid)',
+    zIndex:toastItem.visible?9999:undefined,pointerEvents:'none'}}>{children}</div>;
+}
+const WORKSPACE_TOAST_OPTIONS={duration:2200,success:{duration:1800},error:{duration:4200}};
+
 function WorkspaceToaster() {
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(max-width: 767px)').matches
       : false
   );
-  const { toasts } = useToasterStore();
+  const { toasts, handlers } = useToaster(WORKSPACE_TOAST_OPTIONS);
+  const exclusive = useSyncExternalStore(subscribeExclusiveToastGate,isExclusiveToastGateHeld,()=>false);
+  const [hoveredId,setHoveredId]=useState<string|null>(null);
+  const pausedRef=useRef(false);
+  const endPauseRef=useRef(handlers.endPause);endPauseRef.current=handlers.endPause;
+  useEffect(()=>()=>{if(pausedRef.current){pausedRef.current=false;endPauseRef.current();}},[]);
+  const hoverActive=hoveredId!==null&&toasts.some(t=>t.visible&&t.id===hoveredId);
+  // An exclusive viewport is invisible/inert to the HUD, but the original
+  // notification remains in the same store and its timer is paused.
+  useLayoutEffect(()=>{
+    if(exclusive&&hoveredId!==null)setHoveredId(null);
+    const pause=exclusive||hoverActive;
+    if(pause===pausedRef.current)return;
+    pausedRef.current=pause;
+    if(pause)handlers.startPause();else handlers.endPause();
+  },[exclusive,hoverActive,hoveredId,handlers.startPause,handlers.endPause]);
   const isLocked = useSecurityStore((s) => s.isLocked);
 
   useEffect(() => {
@@ -644,34 +685,30 @@ function WorkspaceToaster() {
   const mobileInset = 'max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))';
 
   return (
-    <Toaster
-      position={isMobileViewport ? 'bottom-center' : 'top-center'}
-      gutter={8}
-      containerClassName="apple-toaster-container pointer-events-none"
-      containerStyle={
-        isMobileViewport
+    <div
+      data-rht-toaster=""
+      data-toast-exclusive={exclusive}
+      inert={exclusive || undefined}
+      aria-hidden={exclusive || undefined}
+      className="apple-toaster-container pointer-events-none"
+      style={{
+        ...(isMobileViewport
           ? {
               bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)',
               left: mobileInset,
               right: mobileInset,
-              zIndex: zIndexTokens.toast,
-              pointerEvents: 'none',
             }
           : {
               top: 'calc(env(safe-area-inset-top, 0px) + 10px)',
               left: desktopInset,
               right: desktopInset,
-              zIndex: zIndexTokens.toast,
-              pointerEvents: 'none',
-            }
-      }
-      toastOptions={{
-        duration: 2200,
-        success: { duration: 1800 },
-        error: { duration: 4200 },
+            }),
+        zIndex:zIndexTokens.toast,
+        pointerEvents: 'none',
+        visibility:exclusive?'hidden':undefined,
       }}
     >
-      {(t) => {
+      {toasts.map((t) => {
         const isSuccess = t.type === 'success';
         const isError = t.type === 'error';
         const isLoading = t.type === 'loading';
@@ -698,12 +735,17 @@ function WorkspaceToaster() {
               .join(' ')
           : '';
 
+        const defaultPosition:ToastPosition=isMobileViewport ? 'bottom-center' : 'top-center';
+        const position=t.position||defaultPosition;
         return (
+          <WorkspaceToastSlot key={t.id} toastItem={t} position={position} offset={handlers.calculateOffset(t,{gutter:8,defaultPosition})} updateHeight={handlers.updateHeight}>
           <div
             role={isError ? 'alert' : 'status'}
             aria-live={isError ? 'assertive' : 'polite'}
             data-toast-interactive={interactiveToast}
-            style={{ pointerEvents: t.visible && interactiveToast ? 'auto' : 'none' }}
+            style={{ pointerEvents: t.visible && interactiveToast && !exclusive ? 'auto' : 'none' }}
+            onPointerEnter={interactiveToast&&!exclusive?e=>{if(e.pointerType==='mouse')setHoveredId(t.id);}:undefined}
+            onPointerLeave={interactiveToast?()=>setHoveredId(id=>id===t.id?null:id):undefined}
             onClick={interactiveToast && !isUpdateToast ? () => toast.dismiss(t.id) : undefined}
             className={`liquid-glass-macos27-toast ${variantClass} ${extraClassName} group ${
               isUpdateToast || !interactiveToast ? 'cursor-default' : 'cursor-pointer'
@@ -746,9 +788,10 @@ function WorkspaceToaster() {
               </>
             )}
           </div>
+          </WorkspaceToastSlot>
         );
-      }}
-    </Toaster>
+      })}
+    </div>
   );
 }
 

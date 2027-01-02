@@ -1,3 +1,4 @@
+import { holdExclusiveToastGate } from '@/lib/exclusiveToastGate';
 import React, { useRef, useCallback, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
@@ -24,6 +25,8 @@ export interface AppleLiquidDialogProps {
   closeOnBackdropClick?: boolean;
   exitDurationMs?: number;
   fullscreen?: boolean;
+  /** Defer global notifications until exclusive fullscreen work ends. */
+  suspendGlobalToasts?: boolean;
   enterClassName?: string;
   exitClassName?: string;
 }
@@ -51,6 +54,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   closeOnBackdropClick = true,
   exitDurationMs,
   fullscreen = false,
+  suspendGlobalToasts = false,
   enterClassName = 'apple-modal-enter',
   exitClassName = 'apple-modal-exit',
 }) => {
@@ -245,6 +249,10 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     restoreFocus: true,
     ignoreEscWhenListboxOpen: true,
   });
+
+  useLayoutEffect(() => {
+    if (shouldRender && effectiveFullscreen && suspendGlobalToasts) return holdExclusiveToastGate();
+  }, [shouldRender, effectiveFullscreen, suspendGlobalToasts]);
 
   if (!shouldRender) return null;
 

@@ -34,6 +34,7 @@ import { BOOTH_COUNTDOWN, BOOTH_COUNTDOWN_CHOICES, boothBounded, boothPause, boo
 import { boothFilmCss, BOOTH_FILMS, DEFAULT_BOOTH_DESIGN, getBoothLayout, type BoothDesign, type BoothFilmId } from './photoBoothDesign';
 import { FilmThumbnail, HorizontalChoiceRail, PhotoBoothStudioControls } from './PhotoBoothStudioControls';
 import { PhotoBoothReview } from './PhotoBoothReview';
+import './cameraStudio.css';
 import { prepareBoothPreviewFrames, type BoothPreviewFrames } from './photoBoothPreview';
 
 export interface QuickNoteCameraModalProps {
@@ -385,6 +386,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
     const isCurrent = () => ownsEpoch() && Boolean(streamRef.current);
     capturingRef.current = true;
     setIsCapturing(true);
+    setCameraOptions(null);
     setCaptureNotice(null);
     if(!boothMode||!partialBoothRef.current)clearBoothSession();
     const flash = lightEnabled && !torchAvailable && stillFlashAvailable;
@@ -710,6 +712,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       zIndex={10025}
       title="Chụp hình chèn vào ghi chú"
       fullscreen
+      suspendGlobalToasts
       backdropClassName="bg-black"
       closeOnEsc={!isSaving}
       closeOnBackdropClick={false}
@@ -719,13 +722,13 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
         <h3 className="sr-only">Chụp hình</h3>
         <SegmentedNavigation items={CAMERA_MODE_ITEMS} activeId={boothMode?'booth':'camera'} label="Chế độ chụp" fullWidth forceDark={!fillActive} forceLight={fillActive}
           disabled={isCapturing||isSaving||Boolean(capturedPhoto)||isRecomposing||lightBusy||partialCount>0}
-          className="max-w-[300px] h-[42px] [&_button]:h-[36px]"
+          className="max-w-[300px] h-[42px] [&_button]:h-[36px] camera-mode-selector"
           onChange={id=>{
             if(capturingRef.current||savingRef.current||recomposingRef.current||previewRef.current||lightBusyRef.current||partialBoothRef.current?.frames.length)return;
             const next=id==='booth';if(next===boothMode)return;
             clearBoothSession();setCaptureNotice(null);setBoothMode(next);setCameraOptions(null);setShowBoothControls(true);
           }}/>
-        <div className="flex items-center gap-1.5 shrink-0 sm:absolute sm:right-[max(0.75rem,env(safe-area-inset-right))]">
+        <div data-camera-header-actions className="flex items-center gap-1.5 shrink-0 sm:absolute sm:right-[max(0.75rem,env(safe-area-inset-right))]">
           {showLiveTools && (
             <button type="button" disabled={isStarting || isSaving || isCapturing || lightBusy || partialCount>0}
               onClick={handleSwitchCamera} aria-label="Đổi camera trước / sau" title="Đổi camera trước / sau"
@@ -796,6 +799,11 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
             </div>
           )}
         </div>
+      {showLiveTools&&!boothMode&&cameraOptions&&<div data-camera-options key={cameraOptions} className={`camera-choice-popover photo-booth-rail-enter ${controlBar}`}>
+        <div className="camera-choice-caption">{cameraOptions==='timer'?'Hẹn giờ chụp':'Màu chụp'}</div>
+        {cameraOptions==='timer'?<HorizontalChoiceRail label="Thời gian hẹn giờ Camera" selectionKey={String(cameraCountdown)} light={fillActive} compact>{CAMERA_COUNTDOWN_CHOICES.map(seconds=><button key={seconds} type="button" disabled={isCapturing} aria-label={seconds?`Camera ${seconds} giây`:'Camera không hẹn giờ'} aria-pressed={cameraCountdown===seconds} onClick={()=>{setCameraCountdown(seconds);setCameraOptions(null);}} className={`${toolButton} ${cameraCountdown===seconds?activeTool:inactiveTool}`}>{seconds?`${seconds}s`:'Tắt'}</button>)}</HorizontalChoiceRail>:
+        <HorizontalChoiceRail label="Filter Camera" selectionKey={cameraFilm} light={fillActive} compact>{BOOTH_FILMS.map(item=><button type="button" key={item.id} disabled={isCapturing} aria-label={`Camera màu ${item.label}`} aria-pressed={cameraFilm===item.id} onClick={()=>setCameraFilm(item.id)} className={`${toolButton} ${cameraFilm===item.id?activeTool:inactiveTool}`}><FilmThumbnail film={item} className="w-9 h-6 [@media(max-height:560px)]:w-9 [@media(max-height:560px)]:h-6"/>{item.label}</button>)}</HorizontalChoiceRail>}
+      </div>}
       </div>
 
         <div className="camera-mode-controls">
@@ -823,10 +831,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
               </>}
             </>
       </div>}
-      {showLiveTools&&!boothMode&&cameraOptions&&<div data-camera-options key={cameraOptions} className={`photo-booth-rail-enter shrink-0 w-full max-w-[1088px] mx-auto px-2 pb-2 ${controlBar}`}>
-        {cameraOptions==='timer'?<HorizontalChoiceRail label="Thời gian hẹn giờ Camera" selectionKey={String(cameraCountdown)} light={fillActive} compact>{CAMERA_COUNTDOWN_CHOICES.map(seconds=><button key={seconds} type="button" disabled={isCapturing} aria-label={seconds?`Camera ${seconds} giây`:'Camera không hẹn giờ'} aria-pressed={cameraCountdown===seconds} onClick={()=>{setCameraCountdown(seconds);setCameraOptions(null);}} className={`${toolButton} ${cameraCountdown===seconds?activeTool:inactiveTool}`}>{seconds?`${seconds}s`:'Tắt'}</button>)}</HorizontalChoiceRail>:
-        <HorizontalChoiceRail label="Filter Camera" selectionKey={cameraFilm} light={fillActive} compact>{BOOTH_FILMS.map(item=><button type="button" key={item.id} disabled={isCapturing} aria-label={`Camera màu ${item.label}`} aria-pressed={cameraFilm===item.id} onClick={()=>setCameraFilm(item.id)} className={`${toolButton} ${cameraFilm===item.id?activeTool:inactiveTool}`}><FilmThumbnail film={item} className="w-9 h-6 [@media(max-height:560px)]:w-9 [@media(max-height:560px)]:h-6"/>{item.label}</button>)}</HorizontalChoiceRail>}
-      </div>}
+
 
       {capturedPhoto && (
         <div className="sr-only" role="status">
@@ -839,7 +844,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       {boothMode&&partialCount>0&&!isCapturing&&!capturedPhoto&&<div className={`shrink-0 flex justify-center gap-2 ${controlBar}`}><button type="button" className={`${toolButton} ${inactiveTool}`} onClick={()=>{clearBoothSession();setCaptureNotice(null);}}>Bỏ chuỗi · {partialCount} ảnh</button></div>}
       {isSaving&&capturedPhoto?.booth&&<p role="status" className="shrink-0 text-center text-[12px] text-white/65">Đang xuất ảnh chất lượng cao…</p>}
       {captureNotice && <p role="status" className={`shrink-0 px-4 pt-2 text-center text-[12px] ${fillActive ? 'text-amber-800' : 'text-amber-300'}`}>{captureNotice}</p>}
-      <div data-camera-shutterbar className={`relative px-4 pt-2 sm:pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 flex items-center justify-center gap-4 transition-colors duration-hover ${controlBar}`}>
+      <div data-camera-shutterbar className={`relative px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 flex items-center justify-center gap-4 transition-colors duration-hover ${controlBar}`}>
         {!capturedPhoto&&!errorMessage&&(boothProgress||isCapturing)&&(
           <div data-booth-countdown role="status" aria-live="polite"
             className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-[calc((100%-80px)/2)] flex items-center justify-center gap-1.5 pointer-events-none select-none">
