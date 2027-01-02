@@ -316,45 +316,62 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   },
 
   createNote: async (type: 'note' | 'checklist' = 'note', initialContent?: string, initialTitle?: string, selectAfterCreate = true) => {
-    if (selectAfterCreate) { ++openNoteIntent; set({resolvingOpen:false}); }
+    const intent = selectAfterCreate ? ++openNoteIntent : null;
+    const dbName = getActiveDbName();
+    // The previous editor is no longer an editable target when the user
+    // requests a new page. Keep its record selected until creation commits,
+    // while exposing an explicit transition to the UI.
+    if (intent !== null) set({ resolvingOpen: true });
     const isChecklist = type === 'checklist';
     const defaultChecklist = isChecklist ? (initialContent ?? '') : '';
     const defaultContent = isChecklist ? '<p><br></p>' : (initialContent ?? '');
     const trimmedTitle = initialTitle?.trim();
     const defaultTitle = trimmedTitle || (isChecklist ? 'Danh sách việc mới' : 'Ghi chú mới');
 
-    const newNote = await noteService.saveNote({
-      title: defaultTitle,
-      content: defaultContent,
-      checklistContent: defaultChecklist,
-      noteType: type,
-      color: isChecklist ? 'blue' : 'amber',
-      pinned: false,
-      images: [],
-    });
+    try {
+      const newNote = await noteService.saveNote({
+        title: defaultTitle,
+        content: defaultContent,
+        checklistContent: defaultChecklist,
+        noteType: type,
+        color: isChecklist ? 'blue' : 'amber',
+        pinned: false,
+        images: [],
+      });
 
-    noteUpdateRevisions.set(newNote.id, 1);
-    set((state) => ({
-      noteSaveStatuses: { ...state.noteSaveStatuses, [newNote.id]: 'saved' },
-      notes: [newNote, ...state.notes.filter(note => note.id !== newNote.id)],
-      ...(selectAfterCreate ? {
-        activeNoteId: newNote.id,
-        activeTextNoteId: isChecklist ? state.activeTextNoteId : newNote.id,
-        activeChecklistId: isChecklist ? newNote.id : state.activeChecklistId,
-        isOpen: true,
-      } : {}),
-    }));
-
-    return newNote;
+      // A committed page may remain in the list after a subsequent close,
+      // mode switch or note selection, but it must not steal the newer intent.
+      if (getActiveDbName() !== dbName) return newNote;
+      noteUpdateRevisions.set(newNote.id, 1);
+      const shouldSelect = intent !== null && intent === openNoteIntent;
+      set((state) => ({
+        noteSaveStatuses: { ...state.noteSaveStatuses, [newNote.id]: 'saved' },
+        notes: [newNote, ...state.notes.filter(note => note.id !== newNote.id)],
+        ...(shouldSelect ? {
+          activeNoteId: newNote.id,
+          activeTextNoteId: isChecklist ? state.activeTextNoteId : newNote.id,
+          activeChecklistId: isChecklist ? newNote.id : state.activeChecklistId,
+          requestedMode: isChecklist ? 'checklist' : 'text',
+          resolvingOpen: false,
+          isOpen: true,
+        } : {}),
+      }));
+      return newNote;
+    } finally {
+      // Failure restores the previous editor; stale completion cannot clear
+      // another in-flight open/create transition.
+      if (intent !== null && intent === openNoteIntent) set({ resolvingOpen: false });
+    }
   },
 
   selectNote: (id: string) => {
-    ++openNoteIntent; set({resolvingOpen:false});
+    ++openNoteIntent;
     const { notes } = get();
     const target = notes.find((n) => n.id === id);
     const isChecklist = target?.noteType === 'checklist';
     set((state) => ({
       activeNoteId: id,
+      resolvingOpen: false,
       activeTextNoteId: isChecklist ? state.activeTextNoteId : id,
       activeChecklistId: isChecklist ? id : state.activeChecklistId,
     }));

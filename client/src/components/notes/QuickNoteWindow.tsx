@@ -473,6 +473,8 @@ export const QuickNoteWindow: React.FC = () => {
   }, []);
 
   const noteOpening = useNoteStore(s => s.loading || s.resolvingOpen);
+  const resolvingNote = useNoteStore(s => s.resolvingOpen);
+  const noteTransitionPending = resolvingNote || Boolean(requestedMode && requestedMode !== editorMode);
   const [isMobileScreen, setIsMobileScreen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
@@ -839,7 +841,8 @@ export const QuickNoteWindow: React.FC = () => {
   const [hydratedDraftOwner, setHydratedDraftOwner] = useState<string | null>(null);
   const editorHydration = useRef(new NoteEditorHydrationCache());
   const editorDomCache = useRef(new NoteEditorDomCache());
-  const creatingNewNoteRef = useRef(false);
+  const creatingNewNoteRef = useRef<symbol | null>(null);
+  const [createdTitleFocusId, setCreatedTitleFocusId] = useState<string | null>(null);
   const lastEditorRangeRef = useRef<Range | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1086,7 +1089,7 @@ export const QuickNoteWindow: React.FC = () => {
   // global picker layer. Suppress it before a child surface can mount, and
   // stop selection/resize callbacks from recreating a stale portal.
   const selectionToolbarBlocked = Boolean(
-    showCameraModal || imagePickerPresence.shouldRender || lightboxPresence.shouldRender ||
+    noteTransitionPending || showCameraModal || imagePickerPresence.shouldRender || lightboxPresence.shouldRender ||
     isEditingImage || filePreviewModal || showReminderModal || todoReminderTarget ||
     showLockConfigModal || showLockRemoveModal || showCustomTemplateModal ||
     noteToDelete || showSmtpConfig || showTemplatesMenu || showZaloMenu ||
@@ -1340,7 +1343,7 @@ export const QuickNoteWindow: React.FC = () => {
       mutationObserver?.disconnect();
       window.removeEventListener('resize', schedule);
     };
-  }, [isOpen, isWindowClosing, isNoteLocked, editorMode, activeNoteId, isCompactWindow]);
+  }, [isOpen, isWindowClosing, isNoteLocked, editorMode, activeNoteId, isCompactWindow, noteTransitionPending]);
 
   useLayoutEffect(() => {
     const list = checklistViewportRef.current;
@@ -1375,7 +1378,7 @@ export const QuickNoteWindow: React.FC = () => {
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && list.contains(focused)) revealChecklistControl(next, focused);
 
-  }, [isOpen, isWindowClosing, isNoteLocked, editorMode, checklistScrollWholeCanvas, activeNoteId]);
+  }, [isOpen, isWindowClosing, isNoteLocked, editorMode, checklistScrollWholeCanvas, activeNoteId, noteTransitionPending]);
 
   const focusPendingChecklistRow = useCallback(() => {
     const pending = pendingChecklistFocusRef.current;
@@ -1630,14 +1633,15 @@ export const QuickNoteWindow: React.FC = () => {
   }, [updateNote]);
 
   // ──────── Image, Camera, File & Voice Dictation Handlers ────────
-  const mediaContextRef = useRef({ noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen, epoch: 0 });
+  const mediaOpen = isOpen && !noteTransitionPending;
+  const mediaContextRef = useRef({ noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen: mediaOpen, epoch: 0 });
   const previousMediaContext = mediaContextRef.current;
   const mediaContextChanged = previousMediaContext.noteId !== activeNote?.id || previousMediaContext.mode !== editorMode ||
-    previousMediaContext.locked !== isNoteLocked || previousMediaContext.isOpen !== isOpen;
-  mediaContextRef.current = { noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen, epoch: previousMediaContext.epoch + Number(mediaContextChanged) };
+    previousMediaContext.locked !== isNoteLocked || previousMediaContext.isOpen !== mediaOpen;
+  mediaContextRef.current = { noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen: mediaOpen, epoch: previousMediaContext.epoch + Number(mediaContextChanged) };
   const isMediaTarget = (noteId: string, epoch: number) => {
     const context = mediaContextRef.current;
-    return context.epoch === epoch && context.noteId === noteId && activeNoteIdRef.current === noteId &&
+    return !useNoteStore.getState().resolvingOpen && context.epoch === epoch && context.noteId === noteId && activeNoteIdRef.current === noteId &&
       context.mode === 'text' && !context.locked && context.isOpen && !!editorRef.current;
   };
   const rollbackImageInsertion = (noteId: string, beforeHtml: string, insertedHtml: string, inserted: NoteImageAttachment[], fileOccurrences: string[] = []) => {
@@ -2583,6 +2587,7 @@ export const QuickNoteWindow: React.FC = () => {
   }, []);
 
   const syncSmartEntitiesInEditor = useCallback(() => {
+    if (useNoteStore.getState().resolvingOpen) return;
     const targetEl = editorRef.current;
     if (!targetEl) return;
     const hydrated = lastHydratedRef.current;
@@ -2969,7 +2974,7 @@ export const QuickNoteWindow: React.FC = () => {
 
     const handleGlobalPaste = async (e: ClipboardEvent) => {
       if (!isOpen || !activeNote || isNoteLocked || !windowRef.current?.contains(e.target as Node)) return;
-      if (textModeOpening) {
+      if (textModeOpening || noteTransitionPending || useNoteStore.getState().resolvingOpen) {
         // There is no editable target yet. Preserve the user's clipboard and
         // explain why this paste cannot be inserted in another record.
         toast('Ghi chú đang mở. Vui lòng dán lại khi nội dung sẵn sàng.', { id: 'note-opening-paste' });
@@ -3066,7 +3071,7 @@ export const QuickNoteWindow: React.FC = () => {
 
     window.addEventListener('paste', handleGlobalPaste);
     return () => window.removeEventListener('paste', handleGlobalPaste);
-  }, [isOpen, activeNote, editorMode, isNoteLocked, textModeOpening, insertHtmlIntoEditor, localChecklist, updateNote]);
+  }, [isOpen, activeNote, editorMode, isNoteLocked, textModeOpening, noteTransitionPending, insertHtmlIntoEditor, localChecklist, updateNote]);
 
   // Load and parse in-app file preview when filePreviewModal changes
   useEffect(() => {
@@ -3414,24 +3419,31 @@ export const QuickNoteWindow: React.FC = () => {
   savePendingDraftRef.current = savePendingDraft;
 
   const handleCreateNewNote = async (type: 'note' | 'checklist' = 'note') => {
-    if (creatingNewNoteRef.current) return;
-    creatingNewNoteRef.current = true;
+    if (useNoteStore.getState().resolvingOpen) return;
+    const intent = Symbol('create-note');
+    creatingNewNoteRef.current = intent;
     handleDiscardAiDraft();
     savePendingDraft(activeNoteIdRef.current);
     try {
-      await createNote(type);
-      // Only change the visible compartment after the new record is durable.
-      setTypeFilter(type);
-      setEditorMode(type === 'checklist' ? 'checklist' : 'text');
+      const created = await createNote(type);
+      const state = useNoteStore.getState();
+      // The store's latest open intent decides which durable record is active.
+      // Do not reverse a subsequent mode change, selection or close here.
+      if (creatingNewNoteRef.current === intent && state.isOpen && state.activeNoteId === created.id) {
+        setTypeFilter(type);
+        setEditorMode(type === 'checklist' ? 'checklist' : 'text');
+        if (isMobileScreen && showSidebar) closeNoteList();
+        setCreatedTitleFocusId(created.id);
+      }
     } catch {
       toast.error('Chưa tạo được ghi chú. Ghi chú hiện tại vẫn được giữ; hãy thử lại.', { id: 'note-create-failed' });
     } finally {
-      creatingNewNoteRef.current = false;
+      if (creatingNewNoteRef.current === intent) creatingNewNoteRef.current = null;
     }
   };
 
   const handleSelectNote = (id: string) => {
-    if (id === activeNote?.id) {
+    if (id === activeNote?.id && !useNoteStore.getState().resolvingOpen) {
       if (isMobileScreen && showSidebar) closeNoteList();
       return;
     }
@@ -3564,7 +3576,7 @@ export const QuickNoteWindow: React.FC = () => {
   // Sync the selected record and its local draft before the next paint; a new
   // title, checklist or HTML must never appear with the previous record.
   useLayoutEffect(() => {
-    if (isOpen && !isWindowClosing && activeNote) {
+    if (isOpen && !isWindowClosing && activeNote && !noteTransitionPending) {
       const modeMismatch = (activeNote.noteType === 'checklist' && editorMode !== 'checklist') ||
                            (activeNote.noteType !== 'checklist' && editorMode === 'checklist');
 
@@ -3697,7 +3709,7 @@ export const QuickNoteWindow: React.FC = () => {
         }
       }
     }
-  }, [activeNote, editorMode, savePendingDraft, hydratedDraftOwner, textModeOpening, isOpen, isWindowClosing, externalRevision, isNoteLocked]);
+  }, [activeNote, editorMode, savePendingDraft, hydratedDraftOwner, textModeOpening, isOpen, isWindowClosing, externalRevision, isNoteLocked, noteTransitionPending]);
 
   // Ensure editorRef.current has the content when mounted, switching to text mode, active note changes, OR when unlocked!
   // IMPORTANT: Never overwrite innerHTML while the editor is actively focused, otherwise the cursor jumps to start of note
@@ -3716,7 +3728,7 @@ export const QuickNoteWindow: React.FC = () => {
   };
   useLayoutEffect(() => {
     const editor = editorRef.current;
-    if (isOpen && editorMode === 'text' && !isNoteLocked && !textModeOpening && activeNote && editor) {
+    if (isOpen && editorMode === 'text' && !isNoteLocked && !textModeOpening && !noteTransitionPending && activeNote && editor) {
       const last = lastHydratedRef.current;
       if (last?.editor === editor && last.id === activeNote.id &&
           (document.activeElement === editor || useNoteStore.getState().hasPendingDraft(activeNote.id,'content'))) return;
@@ -3745,7 +3757,7 @@ export const QuickNoteWindow: React.FC = () => {
         editorDomCache.current.clear();
       }
     }
-  }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.images, textModeOpening, externalRevision]);
+  }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.images, textModeOpening, externalRevision, noteTransitionPending]);
 
 
   // Protected or deleted records must not survive as detached document nodes.
@@ -3769,7 +3781,7 @@ export const QuickNoteWindow: React.FC = () => {
     };
     editor.addEventListener('error', handleImgError, true);
     return () => editor.removeEventListener('error', handleImgError, true);
-  }, [activeNote?.id, isOpen, isNoteLocked]);
+  }, [activeNote?.id, isOpen, isNoteLocked, noteTransitionPending]);
 
   // Clean up and flush ONLY genuine pending drafts on true unmount or pagehide (never on every notes store update)
   useEffect(() => {
@@ -3811,7 +3823,25 @@ export const QuickNoteWindow: React.FC = () => {
       });
   }, [notes, editorMode, typeFilter, deferredSearchTerm, unlockedNoteIds]);
 
+  useLayoutEffect(() => {
+    if (!createdTitleFocusId) return;
+    if (!isOpen || isWindowClosing || useNoteStore.getState().activeNoteId !== createdTitleFocusId) {
+      setCreatedTitleFocusId(null);
+      return;
+    }
+    if (noteTransitionPending || activeNote?.id !== createdTitleFocusId || hydratedDraftOwner !== createdTitleFocusId) return;
+    const input = windowRef.current?.querySelector<HTMLInputElement>('[data-note-title-input]');
+    const focused = document.activeElement;
+    if (input && (!focused || focused === document.body || focused.hasAttribute('data-note-header-create'))) {
+      input.focus({ preventScroll: true });
+      input.select();
+    }
+    setCreatedTitleFocusId(null);
+  }, [createdTitleFocusId, isOpen, isWindowClosing, noteTransitionPending, activeNote?.id, hydratedDraftOwner]);
+
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (noteTransitionPending || useNoteStore.getState().resolvingOpen ||
+        activeNoteIdRef.current !== activeNote?.id || hydratedDraftOwner !== activeNote?.id) return;
     const val = e.target.value;
     setLocalTitle(val);
     localTitleRef.current = val;
@@ -3827,6 +3857,8 @@ export const QuickNoteWindow: React.FC = () => {
 
   const handleEditorInput = (e: { currentTarget: HTMLDivElement; nativeEvent: Event }) => {
     const target = e.currentTarget;
+    if (noteTransitionPending || useNoteStore.getState().resolvingOpen || target !== editorRef.current ||
+        activeNoteIdRef.current !== activeNote?.id || hydratedDraftOwner !== activeNote?.id) return;
     const html = target.innerHTML;
 
     // Safety guard: If target.innerHTML is suddenly empty, but localContentRef had existing content (>20 chars),
@@ -5022,27 +5054,11 @@ export const QuickNoteWindow: React.FC = () => {
         tplType === 'checklist'
           ? template.checklistContent || '- [ ] '
           : sanitizeNoteHTML(template.contentHtml);
-      const created = await createNote(tplType, initialPayload);
-      setEditorMode(tplType === 'checklist' ? 'checklist' : 'text');
-      setLocalTitle(template.title);
-      localTitleRef.current = template.title;
-      if (tplType === 'checklist') {
-        setLocalChecklist(initialPayload);
-        localChecklistRef.current = initialPayload;
-        updateNote(created.id, {
-          title: template.title,
-          checklistContent: initialPayload,
-        });
-      } else {
-        setLocalContent(initialPayload);
-        localContentRef.current = initialPayload;
-        if (editorRef.current) {
-          editorRef.current.innerHTML = sanitizeNoteHTML(initialPayload);
-        }
-        updateNote(created.id, {
-          title: template.title,
-          content: initialPayload,
-        });
+      const created = await createNote(tplType, initialPayload, template.title);
+      const state = useNoteStore.getState();
+      if (state.isOpen && state.activeNoteId === created.id) {
+        setEditorMode(tplType === 'checklist' ? 'checklist' : 'text');
+        setTypeFilter(tplType);
       }
       toast.success(
         `Đã tạo ${tplType === 'checklist' ? 'To-do' : 'ghi chú'} mới từ mẫu "${template.name}" (dữ liệu cũ vẫn nguyên vẹn)`,
@@ -5515,7 +5531,7 @@ export const QuickNoteWindow: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => {
           if (!e.dataTransfer?.types?.includes('Files')) return;
-          if (isNoteLocked || textModeOpening) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; return; }
+          if (isNoteLocked || textModeOpening || noteTransitionPending || useNoteStore.getState().resolvingOpen) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; return; }
           e.preventDefault();
           e.dataTransfer.dropEffect = editorMode === 'checklist' ? 'none' : 'copy';
           if (!isDraggingFile) setIsDraggingFile(true);
@@ -5529,7 +5545,7 @@ export const QuickNoteWindow: React.FC = () => {
         onDrop={async (e) => {
           e.preventDefault();
           setIsDraggingFile(false);
-          if (!activeNote || isNoteLocked || textModeOpening) return;
+          if (!activeNote || isNoteLocked || textModeOpening || noteTransitionPending || useNoteStore.getState().resolvingOpen) return;
           const targetNoteId = activeNote.id;
           const epoch = mediaContextRef.current.epoch;
 
@@ -5785,6 +5801,7 @@ export const QuickNoteWindow: React.FC = () => {
                 type="button"
                 onClick={() => handleCreateNewNote(editorMode === 'checklist' ? 'checklist' : 'note')}
                 data-note-header-create
+                disabled={noteTransitionPending}
                 className="w-9 h-9 sm:w-7 sm:h-7 shrink-0 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#0071e3]/15 hover:text-[#0071e3] dark:hover:text-[#2997ff] text-[#76767b] flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-micro ease-spring touch-manipulation cursor-pointer active:scale-90 ml-0.5 shadow-2xs"
                 title="Tạo ghi chú / to-do mới (+)"
               >
@@ -5794,7 +5811,7 @@ export const QuickNoteWindow: React.FC = () => {
             {/* Right Window Controls: Thứ tự chuẩn Apple: Khóa -> Phóng to thu nhỏ -> Đóng ngoài cùng (Hình 5) */}
             <div data-note-header-actions className="flex items-center gap-1.5 shrink-0 pl-2 ml-auto">
               {/* 1. Lock / Password Protection Button */}
-              {activeNote && (
+              {activeNote && !noteTransitionPending && (
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -5872,8 +5889,14 @@ export const QuickNoteWindow: React.FC = () => {
             </div>
           </div>
 
-          {/* Note Editor Area */}
-          {activeNote ? (
+          {/* No old title/body or file controls remain editable during a
+              pending durable selection. A later event sees only the new owner. */}
+          {noteTransitionPending ? (
+            <div data-note-transition-pending role="status" aria-busy="true" className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2 text-[13px] text-fm-textSecondary">
+              <SFArrowClockwise size={18} className="apple-continuous-spin text-[#0071e3]" />
+              <span>{activeNote ? 'Đang mở ghi chú…' : 'Đang tải ghi chú…'}</span>
+            </div>
+          ) : activeNote ? (
             isNoteLocked ? (
               <React.Suspense fallback={null}>
                 <QuickNoteLockScreen
@@ -5912,6 +5935,7 @@ export const QuickNoteWindow: React.FC = () => {
               <div className="mb-1 shrink-0">
                 <input
                   type="text"
+                  data-note-title-input
                   value={localTitle}
                   onChange={handleTitleChange}
                   aria-label={editorMode === 'checklist' ? 'Tiêu đề danh sách To-do' : 'Tiêu đề ghi chú'}
