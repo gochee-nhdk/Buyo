@@ -261,6 +261,28 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     expect(await getNoteImageOriginal({})).toBeUndefined();
   });
 
+  it('stages document bytes without a write and commits only referenced documents atomically', async () => {
+    const note = await noteService.saveNote({ title: 'Synthetic document', content: '<p>before</p>' });
+    const source = new Blob(['synthetic staged data'], { type: 'text/plain' });
+    const first = await attachmentService.prepareNoteAttachment(source, 'qa.txt');
+    const second = await attachmentService.prepareNoteAttachment(source, 'qa-copy.txt');
+    expect(first.record.id).toBe(second.record.id);
+    expect(memStores.get(STORES.ATTACHMENTS)?.size ?? 0).toBe(0);
+    const html = generateFileCardHtml(first.record.id, 'qa.txt', 'txt', first.sizeStr, 'occurrence-a');
+    await expect(noteService.saveNote({ id: note.id, content: html })).rejects.toThrow('guarded write conflict');
+    await expect(noteService.saveNote({ id: note.id, content: '<p>unrelated</p>' }, undefined,[first.record])).rejects.toThrow('không khớp');
+    const saved = await noteService.saveNote({ id: note.id, content: html }, undefined, [first.record]);
+    expect(saved.content).toContain('occurrence-a');
+    expect(memStores.get(STORES.ATTACHMENTS)?.size).toBe(1);
+    const other = await noteService.saveNote({ title: 'Other note' });
+    const duplicate = await attachmentService.prepareNoteAttachment(source, 'qa-copy.txt');
+    expect(duplicate.record.id).toBe(first.record.id);
+    await noteService.saveNote({ id: other.id, content: generateFileCardHtml(duplicate.record.id, 'qa-copy.txt', 'txt', duplicate.sizeStr, 'occurrence-b') }, undefined, [duplicate.record]);
+    expect(memStores.get(STORES.ATTACHMENTS)?.size).toBe(1);
+    await expect(noteService.saveNote({ id: note.id, content: html }, undefined, [{...first.record, hash:'f'.repeat(64)}])).rejects.toThrow('không khớp');
+    expect(memStores.get(STORES.ATTACHMENTS)?.get(first.record.id)?.hash).toBe(first.record.hash);
+  });
+
   it('originals survive deduplicated full backup, lightweight replace, and a merge ID collision', async () => {
     const stamp = '2027-01-01T00:00:00.000Z';
     const originalA = new Blob(['AAAA'], { type: 'image/png' });

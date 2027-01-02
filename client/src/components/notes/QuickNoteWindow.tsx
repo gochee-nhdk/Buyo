@@ -207,11 +207,17 @@ import { clampChecklistScrollTop, getChecklistKeyboardScrollTop, getChecklistWhe
 import { captureNoteMediaVanish, createMediaDeletionGate, persistNoteMediaRemoval, type MediaVanish, type MediaVanishKind } from './quick-note/noteMediaDeletionMotion';
 import { logRecoveredError } from '@/lib/logger';
 
+async function prepareNoteDocument(file: File, name = file.name, ext = name.split('.').pop()?.toLowerCase() || '') {
+  const { record, sizeStr } = await attachmentService.prepareNoteAttachment(file, name);
+  const occurrenceId = crypto.randomUUID();
+  return { record, occurrenceId, html: generateFileCardHtml(record.id, name, ext, sizeStr, occurrenceId) };
+}
+
 // Every insertion represents its own occurrence, even for identical image bytes.
 const prepareNoteImage = async (
   file: File,
   fallbackName: string,
-): Promise<{ image?: NoteImageAttachment; original?: StoredAttachment; html: string; originalOnly: boolean }> => {
+): Promise<{ image?: NoteImageAttachment; original?: StoredAttachment; html: string; originalOnly: boolean; fileOccurrenceId?: string }> => {
   const name = file.name || fallbackName;
   try {
     // Keep all regular camera/BuyoBooth/import paths on the same HD preview
@@ -220,9 +226,8 @@ const prepareNoteImage = async (
     return { image, original, html: generateInlineImageHtml(image.url, name, image.id), originalOnly: false };
   } catch (err) {
     if (!(err instanceof InlineImageUnsupportedError)) throw err;
-    const { id, sizeStr } = await attachmentService.saveAttachment(file, name);
-    const ext = name.split('.').pop()?.toLowerCase() || '';
-    return { html: generateFileCardHtml(id, name, ext, sizeStr), originalOnly: true };
+    const prepared = await prepareNoteDocument(file, name);
+    return { html: prepared.html, original: prepared.record, originalOnly: true, fileOccurrenceId: prepared.occurrenceId };
   }
 };
 
@@ -1625,9 +1630,17 @@ export const QuickNoteWindow: React.FC = () => {
   }, [updateNote]);
 
   // ──────── Image, Camera, File & Voice Dictation Handlers ────────
-  const mediaContextRef = useRef({ noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen });
-  mediaContextRef.current = { noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen };
-  const rollbackImageInsertion = (noteId: string, beforeHtml: string, insertedHtml: string, inserted: NoteImageAttachment[]) => {
+  const mediaContextRef = useRef({ noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen, epoch: 0 });
+  const previousMediaContext = mediaContextRef.current;
+  const mediaContextChanged = previousMediaContext.noteId !== activeNote?.id || previousMediaContext.mode !== editorMode ||
+    previousMediaContext.locked !== isNoteLocked || previousMediaContext.isOpen !== isOpen;
+  mediaContextRef.current = { noteId: activeNote?.id, mode: editorMode, locked: isNoteLocked, isOpen, epoch: previousMediaContext.epoch + Number(mediaContextChanged) };
+  const isMediaTarget = (noteId: string, epoch: number) => {
+    const context = mediaContextRef.current;
+    return context.epoch === epoch && context.noteId === noteId && activeNoteIdRef.current === noteId &&
+      context.mode === 'text' && !context.locked && context.isOpen && !!editorRef.current;
+  };
+  const rollbackImageInsertion = (noteId: string, beforeHtml: string, insertedHtml: string, inserted: NoteImageAttachment[], fileOccurrences: string[] = []) => {
     const editor = editorRef.current;
     if (activeNoteIdRef.current !== noteId || !editor) return;
     const records = useNoteStore.getState().notes.find(note => note.id === noteId)?.images ?? [];
@@ -1647,6 +1660,13 @@ export const QuickNoteWindow: React.FC = () => {
         node.remove();
         if (parent?.tagName === 'P' && !parent.textContent?.trim() && !parent.children.length) parent.remove();
       }
+      const occurrenceIds = new Set(fileOccurrences);
+      for (const card of doc.querySelectorAll('.apple-file-attachment[data-file-occurrence-id]')) {
+        if (!occurrenceIds.has(card.getAttribute('data-file-occurrence-id') || '')) continue;
+        const parent = card.parentElement;
+        card.remove();
+        if (parent?.tagName === 'P' && !parent.textContent?.trim() && !parent.children.length) parent.remove();
+      }
       restored = sanitizeNoteHTML(doc.body.innerHTML);
     }
     const hadPending = Boolean(debounceTimerRef.current);
@@ -1662,6 +1682,7 @@ export const QuickNoteWindow: React.FC = () => {
     async (files: File[]) => {
       if (!files.length || !activeNote || isNoteLocked) return false;
       const targetNoteId = activeNote.id;
+      const epoch = mediaContextRef.current.epoch;
       if (editorMode === 'checklist') {
         toast('Chế độ To-do chỉ quản lý việc cần làm, vui lòng chuyển sang Ghi chú để chèn hình ảnh.', { id: 'note-img-mode' });
         return false;
@@ -1676,6 +1697,7 @@ export const QuickNoteWindow: React.FC = () => {
       try {
         const newAttachments: NoteImageAttachment[] = [];
           const originals: StoredAttachment[] = [];
+        const fileOccurrences: string[] = [];
         let combinedHtml = '';
 
         const originalOnlyNames: string[] = [];
@@ -1684,13 +1706,12 @@ export const QuickNoteWindow: React.FC = () => {
           const prepared = await prepareNoteImage(file, `Anh_${i + 1}.jpg`);
           if (prepared.image) newAttachments.push(prepared.image);
           if (prepared.original) originals.push(prepared.original);
+          if (prepared.fileOccurrenceId) fileOccurrences.push(prepared.fileOccurrenceId);
           if (prepared.originalOnly) originalOnlyNames.push(file.name);
           combinedHtml += prepared.html;
         }
 
-        const context = mediaContextRef.current;
-        if (combinedHtml && activeNoteIdRef.current === targetNoteId && context.noteId === targetNoteId &&
-          context.mode === 'text' && !context.locked && context.isOpen && editorRef.current) {
+        if (combinedHtml && isMediaTarget(targetNoteId, epoch) && editorRef.current) {
           const beforeHtml = editorRef.current.innerHTML;
           const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
           const currentImages = useNoteStore.getState().notes.find((note) => note.id === targetNoteId)?.images || [];
@@ -1699,7 +1720,7 @@ export const QuickNoteWindow: React.FC = () => {
           try {
             await updateNote(targetNoteId, { content: updatedHtml, images: nextImages }, undefined, originals);
           } catch (error) {
-            rollbackImageInsertion(targetNoteId, beforeHtml, updatedHtml, newAttachments);
+            rollbackImageInsertion(targetNoteId, beforeHtml, updatedHtml, newAttachments, fileOccurrences);
             throw error;
           }
 
@@ -1789,6 +1810,7 @@ export const QuickNoteWindow: React.FC = () => {
     const files = e.target.files ? Array.from(e.target.files) : [];
     if (files.length === 0 || !activeNote || isNoteLocked) return;
     const targetNoteId = activeNote.id;
+    const epoch = mediaContextRef.current.epoch;
 
     if (editorMode === 'checklist') {
       toast('Chế độ To-do chỉ quản lý việc cần làm, vui lòng chuyển sang Ghi chú để đính kèm tệp tin.', { id: 'note-file-mode' });
@@ -1806,18 +1828,27 @@ export const QuickNoteWindow: React.FC = () => {
 
     try {
       let combinedHtml = '';
+      const originals: StoredAttachment[] = [];
+      const fileOccurrences: string[] = [];
       for (let i = 0; i < validDocuments.length; i += 1) {
         const file = validDocuments[i];
-        const { id, sizeStr } = await attachmentService.saveAttachment(file, file.name);
-        const ext = file.name.split('.').pop()?.toLowerCase() || '';
-        combinedHtml += generateFileCardHtml(id, file.name, ext, sizeStr);
+        const prepared = await prepareNoteDocument(file);
+        originals.push(prepared.record);
+        fileOccurrences.push(prepared.occurrenceId);
+        combinedHtml += prepared.html;
       }
 
-      if (combinedHtml && activeNoteIdRef.current === targetNoteId && !mediaContextRef.current.locked && mediaContextRef.current.isOpen && mediaContextRef.current.mode === 'text') {
+      if (combinedHtml && isMediaTarget(targetNoteId, epoch) && editorRef.current) {
+        const beforeHtml = editorRef.current.innerHTML;
         const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
-        await updateNote(targetNoteId, { content: updatedHtml });
+        try {
+          await updateNote(targetNoteId, { content: updatedHtml }, undefined, originals);
+        } catch (error) {
+          rollbackImageInsertion(targetNoteId, beforeHtml, updatedHtml, [], fileOccurrences);
+          throw error;
+        }
         playAppleChime();
-      }
+      } else toast('Ghi chú đã thay đổi. Tệp chưa được đính kèm.', { id: 'note-file-cancelled' });
     } catch (err: any) {
       toast.error(err.message || 'Lỗi khi đính kèm tệp tin', { id: 'note-file-process' });
     } finally {
@@ -2945,6 +2976,7 @@ export const QuickNoteWindow: React.FC = () => {
         return;
       }
       const targetNoteId = activeNote.id;
+      const epoch = mediaContextRef.current.epoch;
       const items = e.clipboardData?.items;
       if (!items) return;
 
@@ -2998,16 +3030,18 @@ export const QuickNoteWindow: React.FC = () => {
         try {
           const newAttachments: NoteImageAttachment[] = [];
           const originals: StoredAttachment[] = [];
+          const fileOccurrences: string[] = [];
           let combinedHtml = '';
           const originalOnlyNames: string[] = [];
           for (const f of imageFiles) {
             const prepared = await prepareNoteImage(f, 'Anh_dan.jpg');
             if (prepared.image) newAttachments.push(prepared.image);
             if (prepared.original) originals.push(prepared.original);
+            if (prepared.fileOccurrenceId) fileOccurrences.push(prepared.fileOccurrenceId);
             if (prepared.originalOnly) originalOnlyNames.push(f.name || 'Ảnh dán');
             combinedHtml += prepared.html;
           }
-          if (activeNoteIdRef.current !== targetNoteId || mediaContextRef.current.locked || !mediaContextRef.current.isOpen || mediaContextRef.current.mode !== 'text') return;
+          if (!isMediaTarget(targetNoteId, epoch)) return;
           const beforeHtml = editorRef.current?.innerHTML ?? localContentRef.current ?? '';
           const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
           const currentImages = useNoteStore.getState().notes.find((note) => note.id === targetNoteId)?.images || [];
@@ -3015,7 +3049,7 @@ export const QuickNoteWindow: React.FC = () => {
           try {
             await updateNote(targetNoteId, { content: updatedHtml, images: nextImages }, undefined, originals);
           } catch (err) {
-            rollbackImageInsertion(targetNoteId, beforeHtml, updatedHtml, newAttachments);
+            rollbackImageInsertion(targetNoteId, beforeHtml, updatedHtml, newAttachments, fileOccurrences);
             throw err;
           }
           triggerPrefetchImagesLiveText(
@@ -4297,6 +4331,20 @@ export const QuickNoteWindow: React.FC = () => {
   const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
 
+    const occurrence = target.closest('.apple-file-attachment')?.getAttribute('data-file-occurrence-id');
+    const owner = activeNoteIdRef.current;
+    if (occurrence && owner) {
+      const store = useNoteStore.getState();
+      const status = store.noteSaveStatuses[owner];
+      if ((status === 'saving' || status === 'dirty' || status === 'error') &&
+          !store.notes.find(note => note.id === owner)?.content.includes(`data-file-occurrence-id="${occurrence}"`)) {
+        e.preventDefault();
+        e.stopPropagation();
+        toast('Đang lưu tệp gốc. Vui lòng thử lại.', { id: 'note-file-pending' });
+        return;
+      }
+    }
+
     // 1. Remove the exact clicked document card, not its deduplicated blob.
     const fileDeleteBtn = target.closest('.apple-file-delete-btn');
     if (fileDeleteBtn) {
@@ -5483,6 +5531,7 @@ export const QuickNoteWindow: React.FC = () => {
           setIsDraggingFile(false);
           if (!activeNote || isNoteLocked || textModeOpening) return;
           const targetNoteId = activeNote.id;
+          const epoch = mediaContextRef.current.epoch;
 
           if (editorMode === 'checklist') {
             toast('Chế độ To-do chỉ quản lý danh sách việc cần làm. Vui lòng chuyển sang Ghi chú để đính kèm tệp tin.', {
@@ -5498,6 +5547,7 @@ export const QuickNoteWindow: React.FC = () => {
           try {
             const newAttachments: NoteImageAttachment[] = [];
             const originals: StoredAttachment[] = [];
+            const fileOccurrences: string[] = [];
             let combinedHtml = '';
 
             const originalOnlyNames: string[] = [];
@@ -5506,16 +5556,18 @@ export const QuickNoteWindow: React.FC = () => {
                 const prepared = await prepareNoteImage(file, `Anh_${newAttachments.length + 1}.jpg`);
                 if (prepared.image) newAttachments.push(prepared.image);
                 if (prepared.original) originals.push(prepared.original);
+                if (prepared.fileOccurrenceId) fileOccurrences.push(prepared.fileOccurrenceId);
                 if (prepared.originalOnly) originalOnlyNames.push(file.name);
                 combinedHtml += prepared.html;
               } else {
-                const { id, sizeStr } = await attachmentService.saveAttachment(file, file.name);
-                const ext = file.name.split('.').pop()?.toLowerCase() || '';
-                combinedHtml += generateFileCardHtml(id, file.name, ext, sizeStr);
+                const prepared = await prepareNoteDocument(file);
+                originals.push(prepared.record);
+                fileOccurrences.push(prepared.occurrenceId);
+                combinedHtml += prepared.html;
               }
             }
 
-            if (combinedHtml && activeNoteIdRef.current === targetNoteId && !mediaContextRef.current.locked && mediaContextRef.current.isOpen && mediaContextRef.current.mode === 'text') {
+            if (combinedHtml && isMediaTarget(targetNoteId, epoch)) {
               const beforeHtml = editorRef.current?.innerHTML ?? localContentRef.current ?? '';
               const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
               const currentImages = useNoteStore.getState().notes.find((note) => note.id === targetNoteId)?.images || [];
@@ -5523,7 +5575,7 @@ export const QuickNoteWindow: React.FC = () => {
               try {
                 await updateNote(targetNoteId, { content: updatedHtml, images: nextImages }, undefined, originals);
               } catch (err) {
-                rollbackImageInsertion(targetNoteId, beforeHtml, updatedHtml, newAttachments);
+                rollbackImageInsertion(targetNoteId, beforeHtml, updatedHtml, newAttachments, fileOccurrences);
                 throw err;
               }
               if (newAttachments.length > 0) {
@@ -7365,36 +7417,43 @@ export const QuickNoteWindow: React.FC = () => {
                         pendingReattachTargetRef.current = null;
                         if (!picked || !targetInfo ||
                             !isCurrentFileCard(editorRef.current, activeNoteIdRef.current, targetInfo)) return;
-                        void attachmentService
-                          .saveAttachment(picked, picked.name)
-                          .then((saved) => {
+                        const epoch = mediaContextRef.current.epoch;
+                        void (async () => {
+                          try {
+                            const nextExt = picked.name.includes('.') ? picked.name.split('.').pop()?.toLowerCase() || '' : targetInfo.ext;
+                            const prepared = await prepareNoteDocument(picked, picked.name, nextExt);
                             const editor = editorRef.current;
-                            const targetCard = targetInfo.badge;
-                            if (editor && isCurrentFileCard(editor, activeNoteIdRef.current, targetInfo)) {
-                              const nextExt = picked.name.includes('.')
-                                ? picked.name.split('.').pop()?.toLowerCase() || ''
-                                : targetInfo.ext;
-                              const temp = document.createElement('div');
-                              temp.innerHTML = sanitizeNoteHTML(generateFileCardHtml(saved.id, picked.name, nextExt, saved.sizeStr));
-                              const freshCard = temp.querySelector('.apple-file-attachment');
-                              if (freshCard) {
-                                targetCard.replaceWith(freshCard);
-                              } else {
-                                targetCard.setAttribute('data-file-id', saved.id);
-                                targetCard.setAttribute('data-file-name', picked.name);
-                                targetCard.setAttribute('data-file-ext', nextExt);
-                                targetCard.setAttribute('data-file-size', saved.sizeStr);
+                            if (!editor || !isMediaTarget(targetInfo.noteId, epoch) ||
+                              !isCurrentFileCard(editor, activeNoteIdRef.current, targetInfo)) return;
+                            const before = editor.innerHTML;
+                            const temp = document.createElement('div');
+                            temp.innerHTML = sanitizeNoteHTML(prepared.html);
+                            const freshCard = temp.querySelector('.apple-file-attachment');
+                            if (!freshCard) throw new Error('Không thể tạo thẻ tệp.');
+                            targetInfo.badge.replaceWith(freshCard);
+                            const updated = editor.innerHTML;
+                            setLocalContent(updated);
+                            localContentRef.current = updated;
+                            try {
+                              await updateNote(targetInfo.noteId, { content: updated }, undefined, [prepared.record]);
+                            } catch (error) {
+                              if (isMediaTarget(targetInfo.noteId, epoch)) {
+                                if (localContentRef.current === updated) {
+                                  rollbackImageInsertion(targetInfo.noteId, before, updated, [], [prepared.occurrenceId]);
+                                } else if (editor.contains(freshCard)) {
+                                  freshCard.replaceWith(targetInfo.badge);
+                                  const restored = editor.innerHTML;
+                                  setLocalContent(restored);
+                                  localContentRef.current = restored;
+                                }
                               }
-                              const updated = editor.innerHTML || '';
-                              setLocalContent(updated);
-                              localContentRef.current = updated;
-                              void updateNote(targetInfo.noteId, { content: updated });
-                              toast.success(`Đã đính kèm lại "${picked.name}"`, { id: 'quicknote-attachment-missing' });
+                              throw error;
                             }
-                          })
-                          .catch(() => {
+                            toast.success(`Đã đính kèm lại "${picked.name}"`, { id: 'quicknote-attachment-missing' });
+                          } catch {
                             toast.error('Không thể đính kèm lại tệp. Vui lòng thử lại.', { id: 'quicknote-attachment-missing' });
-                          });
+                          }
+                        })();
                       }}
                       accept={DOCUMENT_FILE_ACCEPT}
                       className="hidden"

@@ -657,7 +657,7 @@ const isExternalOrSpecialUrl = (value: string): boolean => {
   );
 };
 
-export const generateFileCardHtml = (fileIdOrUrl: string, fileName: string, ext: string, sizeStr: string): string => {
+export const generateFileCardHtml = (fileIdOrUrl: string, fileName: string, ext: string, sizeStr: string, occurrenceId?: string): string => {
   const docSvg = getAppleDocSvg(ext);
   const trimmedTarget = (fileIdOrUrl || '').trim();
   const isAttachmentId = !isExternalOrSpecialUrl(trimmedTarget);
@@ -669,9 +669,10 @@ export const generateFileCardHtml = (fileIdOrUrl: string, fileName: string, ext:
   const metaText = safeSize ? `${extUpper} • ${safeSize}` : extUpper;
   const fileIdAttr = isAttachmentId ? `data-file-id="${safeIdOrUrl}"` : '';
   const fileUrlAttr = !isAttachmentId ? `data-file-url="${safeIdOrUrl}"` : '';
+  const occurrenceAttr = occurrenceId ? `data-file-occurrence-id="${escapeHtmlAttr(occurrenceId)}"` : '';
   const downloadHref = isAttachmentId ? '#' : safeIdOrUrl;
 
-  return `<p><span class="apple-file-attachment" contenteditable="false" data-media-type="file" ${fileIdAttr} ${fileUrlAttr} data-file-name="${safeName}" data-file-ext="${safeExt}" data-file-size="${safeSize}">
+  return `<p><span class="apple-file-attachment" contenteditable="false" data-media-type="file" ${fileIdAttr} ${fileUrlAttr} ${occurrenceAttr} data-file-name="${safeName}" data-file-ext="${safeExt}" data-file-size="${safeSize}">
     ${docSvg}
     <span class="apple-file-attachment-meta">
       <span class="apple-file-attachment-title" title="${safeName}">${safeName}</span>
@@ -857,7 +858,7 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
             if (!ext && fileName.includes('.')) ext = fileName.split('.').pop() || '';
             const sizeStr = card.getAttribute('data-file-size') || card.querySelector('.apple-file-attachment-size')?.textContent?.trim() || '';
 
-            const freshHtml = sanitizeNoteHTML(generateFileCardHtml(fileId || fileUrl || '#', fileName, ext, sizeStr));
+            const freshHtml = sanitizeNoteHTML(generateFileCardHtml(fileId || fileUrl || '#', fileName, ext, sizeStr, card.getAttribute('data-file-occurrence-id') || undefined));
             const tempDiv = document.createElement('div');
             tempDiv.innerHTML = freshHtml;
             const freshCard = tempDiv.querySelector('.apple-file-attachment');

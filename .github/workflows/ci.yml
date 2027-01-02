@@ -125,6 +125,12 @@ jobs:
           BUYO_URL=http://127.0.0.1:4196/ node scripts/theme-segment-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-camera-overlay-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-image-original-browser.mjs
+          for mode in switch return close quota success mixed mixed-quota remote-delete remote-edit reattach reattach-quota; do
+            BUYO_CASE="$mode" BUYO_URL=http://127.0.0.1:4196/ node scripts/note-attachment-race-browser.mjs
+          done
+          for mode in switch quota success; do
+            BUYO_MOBILE=1 BUYO_CASE="$mode" BUYO_URL=http://127.0.0.1:4196/ node scripts/note-attachment-race-browser.mjs
+          done
           BUYO_URL=http://127.0.0.1:4196/ node scripts/note-mode-switch-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/vault-integrity-browser.mjs
           BUYO_URL=http://127.0.0.1:4196/ node scripts/vault-mode-recovery-browser.mjs
