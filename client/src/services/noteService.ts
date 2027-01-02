@@ -216,27 +216,24 @@ async function mutateNoteMetadata(
 
 /**
  * Deletes candidate attachment IDs that are no longer referenced by any remaining note in IDB.
- * Uses `attachmentService.deleteAttachment` so cached blob URLs are revoked simultaneously.
+ * Rechecks the entire note membership in the same transaction as the deletion batch;
+ * stale scans retain the blob instead of risking a newly committed reference.
  */
 export async function cleanupOrphanedAttachments(candidateAttachmentIds: string[]): Promise<string[]> {
   if (!Array.isArray(candidateAttachmentIds) || candidateAttachmentIds.length === 0) return [];
-  const deleted: string[] = [];
   try {
+    const dbName = getActiveDbName();
     const remainingNotes = await idbGetAll<QuickNoteItem>(STORES.NOTES);
     const stillReferenced = new Set<string>();
     for (const n of remainingNotes) {
-      for (const attId of extractAttachmentIdsFromNote(n)) {
-        stillReferenced.add(attId);
-      }
+      for (const attId of extractAttachmentIdsFromNote(n)) stillReferenced.add(attId);
     }
-    for (const attId of candidateAttachmentIds) {
-      if (!stillReferenced.has(attId)) {
-        const ok = await attachmentService.deleteAttachment(attId).catch(() => false);
-        if (ok) deleted.push(attId);
-      }
-    }
-  } catch (err) { logRecoveredError('noteService', err); }
-  return deleted;
+    const orphans = candidateAttachmentIds.filter(attId => !stillReferenced.has(attId));
+    return await attachmentService.deleteAttachmentsAfterReferenceScan(orphans, remainingNotes, dbName);
+  } catch (err) {
+    logRecoveredError('noteService', err);
+    return [];
+  }
 }
 
 export const noteService = {

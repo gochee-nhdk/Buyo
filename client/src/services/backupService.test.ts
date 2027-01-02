@@ -1723,6 +1723,46 @@ async function runTests() {
     await idbReplaceAllStoresAtomic(rollbackBase);
     noteService.saveLocalStorageNotesDirect(rollbackBase[STORES.NOTES] as QuickNoteItem[]);
 
+    // 27.3: a phantom row added after a clean restore captures its snapshot
+    // must block the entire transaction, even if no previously touched row changed.
+    const phantomBefore = await idbSnapshotAllStores();
+    const phantomTarget = { ...phantomBefore,
+      [STORES.NOTES]: phantomBefore[STORES.NOTES].filter((row) =>
+        (row as QuickNoteItem).id !== concurrentNote.id) };
+    const phantomNote = { ...concurrentNote, id: 'qa-phantom-note', content: '<p>Newly committed note</p>' };
+    await idbPut(STORES.NOTES, phantomNote);
+    const phantomExpected = await snapshotDigest(await idbSnapshotAllStores());
+    let phantomRejected = false;
+    try {
+      await idbReplaceAllStoresAtomic(phantomTarget, phantomBefore, [STORES.NOTES]);
+    } catch (error) {
+      phantomRejected = error instanceof Error && error.message.includes('Dữ liệu đã thay đổi');
+    }
+    assert(phantomRejected && await snapshotDigest(await idbSnapshotAllStores()) === phantomExpected,
+      '27.3: Whole-store precondition blocks phantom insert and preserves all data');
+    await idbMutateStoresAtomic({ [STORES.NOTES]: { deletes: [phantomNote.id] } });
+    // 27.4: verify an unchanged guard-only store, even when a separate store is written.
+    const binaryBefore = await idbSnapshotAllStores();
+    const guardedTarget = { ...binaryBefore, [STORES.NOTES]: phantomTarget[STORES.NOTES] };
+    const guardBlob = new Blob(['synthetic guard source'], {type:'text/plain'});
+    const lateBinary = { id:'qa-phantom-binary', name:'late.txt', type:guardBlob.type,
+      size:guardBlob.size, hash:'late-fixture-hash', blob:guardBlob, createdAt:new Date().toISOString() };
+    await idbPut(STORES.ATTACHMENTS, lateBinary);
+    const binaryExpected = await snapshotDigest(await idbSnapshotAllStores());
+    let binaryRejected = false;
+    try {
+      await idbReplaceAllStoresAtomic(guardedTarget, binaryBefore, [STORES.ATTACHMENTS]);
+    } catch (error) {
+      binaryRejected = error instanceof Error && error.message.includes('Dữ liệu đã thay đổi');
+    }
+    assert(binaryRejected && await snapshotDigest(await idbSnapshotAllStores()) === binaryExpected,
+      '27.4: Guard-only binary store is checked in the same transaction');
+    await idbMutateStoresAtomic({ [STORES.ATTACHMENTS]: { deletes: [lateBinary.id] } });
+    // Strict guard with unchanged complete data must allow a valid commit.
+    await idbReplaceAllStoresAtomic(binaryBefore, binaryBefore, [STORES.NOTES,STORES.ATTACHMENTS]);
+    assert(await snapshotDigest(await idbSnapshotAllStores()) === await snapshotDigest(binaryBefore),
+      '27.5: Unchanged guarded stores are accepted without data mutation');
+
     // 28. Restore a deliberately redacted local-folder mirror against the real
     // locked note fixture, and against a locked note that no longer exists locally.
     const originalLockedNote = (await idbGetById<QuickNoteItem>(STORES.NOTES, 'note_rich_1'))!;

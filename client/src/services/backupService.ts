@@ -1232,7 +1232,8 @@ async function restoreWorkspaceSnapshot(
   const failures: string[] = [];
   let idbRestored = false;
   try {
-    await idbReplaceAllStoresAtomic(snapshot.stores, committedStores);
+    await idbReplaceAllStoresAtomic(snapshot.stores, committedStores,
+      committedStores ? [STORES.NOTES, STORES.ATTACHMENTS, STORES.PURCHASE_ORDERS, STORES.PO_FILES, STORES.PO_FOLDERS] : []);
     idbRestored = true;
   } catch (err) {
     logRecoveredError('backupService', err);
@@ -2324,7 +2325,12 @@ async function importFullBackup(
         }
       }
       progress('Đang ghi nguyên tử các thay đổi vào cơ sở dữ liệu...');
-      await idbReplaceAllStoresAtomic(committedStoreData, preStores);
+      // A clean restore's promised exact snapshot and binary reference
+      // graph depend on *all* original records, including new records created
+      // while staging. Merge/overwrite preserve unrelated metadata edits but
+      // must not consume stale binary/folder identities validated earlier.
+      await idbReplaceAllStoresAtomic(committedStoreData, preStores,
+        isReplaceMode ? ALL_STORE_NAMES : [STORES.ATTACHMENTS, STORES.PO_FILES, STORES.PO_FOLDERS]);
       idbCommitted = true;
 
       // Step 6: Restore Company Profile (logo PNG + enterprise details)
